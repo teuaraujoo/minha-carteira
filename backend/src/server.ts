@@ -3,7 +3,7 @@ import { createCompositionRoot } from "./app/compositon-root.js";
 
 try {
   const { app, logger } = createCompositionRoot();
-  const PORT = process.env.PORT ?? 3000;
+  const PORT = process.env.PORT ?? 8080;
 
   const server = app.listen(PORT, () => {
     logger.info({
