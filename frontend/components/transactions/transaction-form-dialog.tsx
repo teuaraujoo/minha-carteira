@@ -83,6 +83,7 @@ interface TransactionFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   defaultKind: TransactionKind;
+  defaultAccountId?: string;
   accounts: AccountDto[];
   categories: CategoryDto[];
   onSaved?: (transaction: TransactionDto) => void;
@@ -100,9 +101,15 @@ function buildDefaultValues(
   kind: TransactionKind,
   accounts: AccountDto[],
   categories: CategoryDto[],
+  preferredAccountId?: string,
 ): TransactionFormValues {
   const activeAccounts = accounts.filter((item) => item.status === "ACTIVE");
-  const defaultAccountId = activeAccounts[0]?.id ?? accounts[0]?.id ?? "";
+  const hasPreferredAccount =
+    Boolean(preferredAccountId) &&
+    accounts.some((item) => item.id === preferredAccountId);
+  const defaultAccountId = hasPreferredAccount
+    ? preferredAccountId!
+    : (activeAccounts[0]?.id ?? accounts[0]?.id ?? "");
   const activeCategories = categories.filter((item) => item.status === "ACTIVE");
   const defaultCategoryId = activeCategories[0]?.id ?? "NONE";
 
@@ -122,6 +129,7 @@ export function TransactionFormDialog({
   open,
   onOpenChange,
   defaultKind,
+  defaultAccountId,
   accounts,
   categories,
   onSaved,
@@ -162,16 +170,29 @@ export function TransactionFormDialog({
       defaultKind,
       selectableAccounts,
       selectableCategories,
+      defaultAccountId,
     ),
   });
 
   useEffect(() => {
     if (open) {
       reset(
-        buildDefaultValues(defaultKind, selectableAccounts, selectableCategories),
+        buildDefaultValues(
+          defaultKind,
+          selectableAccounts,
+          selectableCategories,
+          defaultAccountId,
+        ),
       );
     }
-  }, [open, defaultKind, selectableAccounts, selectableCategories, reset]);
+  }, [
+    open,
+    defaultKind,
+    defaultAccountId,
+    selectableAccounts,
+    selectableCategories,
+    reset,
+  ]);
 
   const selectedKind = useWatch({ control, name: "kind" }) ?? defaultKind;
   const selectedAccountId = useWatch({ control, name: "accountId" }) ?? "";

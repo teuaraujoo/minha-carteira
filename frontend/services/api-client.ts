@@ -1,7 +1,7 @@
 "use client";
 
 export const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3333"
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080"
 ).replace(/\/+$/, "");
 
 const MUTATING_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);

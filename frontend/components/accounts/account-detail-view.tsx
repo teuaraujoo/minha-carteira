@@ -32,6 +32,7 @@ import {
 import { AccountFormDialog } from "@/components/accounts/account-form-dialog";
 import { AccountMetricCard } from "@/components/accounts/account-metric-card";
 import { AccountWalletCard } from "@/components/accounts/account-wallet-card";
+import { TransactionFormDialog } from "@/components/transactions/transaction-form-dialog";
 import { Badge } from "@/components/ui/badge";
 import {
   toggleHideValuesPreference,
@@ -159,6 +160,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
   const [notFound, setNotFound] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
   const [editOpen, setEditOpen] = useState(false);
+  const [transactionDialogOpen, setTransactionDialogOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   const reloadAccountDetails = useCallback(() => {
@@ -355,17 +357,16 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
             )}
           </Button>
 
-          <Link
-            href={`/transactions?accountId=${account.id}`}
-            className={cn(
-              buttonVariants({ variant: "default", size: "sm" }),
-              account.status === "INACTIVE" && "pointer-events-none opacity-50",
-            )}
-            aria-disabled={account.status === "INACTIVE"}
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            disabled={account.status === "INACTIVE"}
+            onClick={() => setTransactionDialogOpen(true)}
           >
             <Plus className="size-4" aria-hidden="true" />
             Nova movimentação
-          </Link>
+          </Button>
 
           <Button
             type="button"
@@ -829,6 +830,16 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
         open={editOpen}
         onOpenChange={setEditOpen}
         accountToEdit={account}
+        onSaved={reloadAccountDetails}
+      />
+
+      <TransactionFormDialog
+        open={transactionDialogOpen}
+        onOpenChange={setTransactionDialogOpen}
+        defaultKind="EXPENSE"
+        defaultAccountId={account.id}
+        accounts={[account]}
+        categories={categories}
         onSaved={reloadAccountDetails}
       />
 
