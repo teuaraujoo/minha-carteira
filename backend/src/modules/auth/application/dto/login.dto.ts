@@ -1,8 +1,10 @@
 import type { AuthUser } from "../../../users/index.js";
+import type { RequestMetadata } from "../../domain/interfaces/auth.interfaces.js";
 
 export interface LoginInput {
   identifier: string;
   password: string;
+  metadata?: RequestMetadata | undefined;
 }
 
 export interface LoginOutput {

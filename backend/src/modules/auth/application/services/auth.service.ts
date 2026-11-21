@@ -12,8 +12,16 @@ import { CHALLENGE_FLOW_POLICIES } from "../../domain/constants/challenge-polici
 import { Challenge } from "../../domain/entities/challenge.entity.js";
 import { RefreshToken } from "../../domain/entities/refresh-token.entity.js";
 import type { ChallengeMetadata, ChallengeTokenPayloadMetadata, RequestMetadata } from "../../domain/interfaces/auth.interfaces.js";
-import type { LoginInput, LoginSessionResult } from "../dto/login.dto.js";
-import type { RequestMfaInput, RequestMfaOutput, ValidateMfaInput, ValidateMfaOutput } from "../dto/mfa.dto.js";
+import type { LoginInput } from "../dto/login.dto.js";
+import type {
+  IdentifyEmailInput,
+  IdentifyEmailOutput,
+  OnboardingStatusOutput,
+  RequestMfaInput,
+  RequestMfaOutput,
+  ValidateMfaInput,
+  ValidateMfaOutput,
+} from "../dto/mfa.dto.js";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
 import { RefreshTokenRevokeReason } from "../../domain/enums/auth.enums.js";
 import type { PasswordHasher } from "../../../../shared/application/security/password-hasher.js";
@@ -316,7 +324,7 @@ export class AuthService {
     return this.emailFlows;
   }
 
-  async login(input: LoginInput): Promise<LoginSessionResult> {
+  async login(input: LoginInput): Promise<RequestMfaOutput> {
     if (typeof input?.identifier !== "string" || !input.identifier.trim()
       || typeof input.password !== "string") {
       throw invalidCredentials();
@@ -335,37 +343,60 @@ export class AuthService {
     const user = await this.userService.findActiveUserById(credentials.id);
     if (!user || user.status !== "ACTIVE") throw invalidCredentials();
 
-    const now = new Date();
-    const sessionId = randomUUID();
-    const tokenSubject = { userId: credentials.id, sessionId };
-    const [accessToken, refreshToken] = await Promise.all([
-      this.jwtProvider.signAccessToken(tokenSubject),
-      this.jwtProvider.signRefreshToken(tokenSubject),
-    ]);
-    const tokenHash = await this.tokenHasher.hash(refreshToken);
-    if (typeof tokenHash !== "string" || !tokenHash.trim()) {
-      throw new TypeError("O hash do refresh token é obrigatório.");
+    // Emite desafio MFA somente após validar a senha para usuários cadastrados.
+    return this.issueEmailMfaChallenge(
+      user.email,
+      input.metadata ?? { location: null, userAgent: null, ipAddress: null, deviceId: null },
+      true,
+    );
+  }
+
+  async identifyEmail(input: IdentifyEmailInput): Promise<IdentifyEmailOutput> {
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const existingUser = await this.userService.findAuthStatusByEmail(normalizedEmail);
+    if (existingUser && existingUser.status !== UserStatus.ACTIVE) {
+      throw new AppError({
+        status: 403,
+        code: ErrorCode.FORBIDDEN,
+        message: "Sua conta está inativa. Reative-a para continuar.",
+      });
+    }
+    if (existingUser) {
+      return { isRegistered: true };
     }
 
-    const session = new RefreshToken({
-      id: sessionId,
-      userId: credentials.id,
-      tokenHash,
-      issuedAt: now,
-      expiresAt: new Date(now.getTime() + REFRESH_TOKEN_TTL_MS),
-      lastUsedAt: null,
-      revokedAt: null,
-      userAgent: null,
-      ipAddress: null,
-      revokeReason: null,
-      createdAt: now,
-      updatedAt: now,
-    });
-    if (!await this.createSessionIfAccountActive(session)) {
-      throw invalidCredentials();
+    const mfa = await this.issueEmailMfaChallenge(normalizedEmail, input.metadata, false);
+    return {
+      isRegistered: false,
+      ...mfa,
+    };
+  }
+
+  async getOnboardingStatus(onboardingToken: string | undefined): Promise<OnboardingStatusOutput> {
+    if (typeof onboardingToken !== "string" || !onboardingToken.trim()) {
+      return { active: false };
     }
 
-    return { user, accessToken, refreshToken };
+    let verified;
+    try {
+      verified = await this.jwtProvider.verifyOnboardingToken(onboardingToken);
+    } catch {
+      return { active: false, clearCookie: true };
+    }
+
+    if (verified.type !== "onboarding") {
+      return { active: false, clearCookie: true };
+    }
+
+    const existingUser = await this.userService.findAuthStatusByEmail(verified.email);
+    if (existingUser) {
+      return { active: false, clearCookie: true };
+    }
+
+    return {
+      active: true,
+      email: verified.email,
+    };
   }
 
   async logout(input: LogoutSessionInput): Promise<void> {
@@ -408,11 +439,50 @@ export class AuthService {
   }
 
   async requestMfa(input: RequestMfaInput): Promise<RequestMfaOutput> {
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const existingUser = await this.userService.findAuthStatusByEmail(normalizedEmail);
+    if (existingUser) {
+      if (existingUser.status !== UserStatus.ACTIVE) {
+        throw new AppError({
+          status: 403,
+          code: ErrorCode.FORBIDDEN,
+          message: "Sua conta está inativa. Reative-a para continuar.",
+        });
+      }
+      const previousChallenge = input.challengeId
+        ? await this.challengeRepository.findById(input.challengeId)
+        : null;
+      const canResendForRegisteredUser = Boolean(
+        previousChallenge
+        && previousChallenge.purpose === ChallengePurpose.EMAIL_VERIFICATION
+        && previousChallenge.subjectType === ChallengeSubjectType.EMAIL
+        && previousChallenge.targetEmail === normalizedEmail
+        && previousChallenge.consumedAt === null
+        && previousChallenge.metadata.issued.passwordVerified === true,
+      );
+      if (!canResendForRegisteredUser) {
+        throw new AppError({
+          status: 403,
+          code: ErrorCode.FORBIDDEN,
+          message: "Informe sua senha antes de solicitar o código de verificação.",
+        });
+      }
+      return this.issueEmailMfaChallenge(normalizedEmail, input.metadata, true);
+    }
+
+    return this.issueEmailMfaChallenge(normalizedEmail, input.metadata, false);
+  }
+
+  private async issueEmailMfaChallenge(
+    normalizedEmail: string,
+    rawMetadata: RequestMetadata,
+    passwordVerified: boolean,
+  ): Promise<RequestMfaOutput> {
     const dependencies = this.requireEmailFlows();
     const policy = CHALLENGE_FLOW_POLICIES[ChallengePurpose.EMAIL_VERIFICATION];
-    const normalizedEmail = input.email.trim().toLowerCase();
     const now = new Date();
-    const metadata = snapshotMetadata(input.metadata);
+    const metadata = snapshotMetadata(rawMetadata);
+    const issuedMetadata = passwordVerified ? { ...metadata, passwordVerified: true } : metadata;
     const challengeId = randomUUID();
     const code = generateNumericOtp(MFA_CODE_LENGTH);
     const secretHash = await this.tokenHasher.hash(`${challengeId}:${code}`);
@@ -466,7 +536,7 @@ export class AuthService {
         attempts: 0,
         maxAttempts: policy.maxAttempts,
         nextAttemptAt: calculatedNextAttemptAt,
-        metadata: { issued: metadata, consumed: null },
+        metadata: { issued: issuedMetadata, consumed: null },
         expiresAt,
         consumedAt: null,
         createdAt: now,
@@ -547,6 +617,13 @@ export class AuthService {
     }
 
     if (existingUser) {
+      if (challenge.metadata.issued.passwordVerified !== true) {
+        throw new AppError({
+          status: 403,
+          code: ErrorCode.FORBIDDEN,
+          message: "Validação de senha obrigatória antes do MFA.",
+        });
+      }
       const sessionId = randomUUID();
       const tokenSubject = { userId: existingUser.id, sessionId };
       const [accessToken, refreshToken] = await Promise.all([

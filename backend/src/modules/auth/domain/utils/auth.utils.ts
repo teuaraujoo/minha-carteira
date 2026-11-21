@@ -56,8 +56,9 @@ function cloneTokenPayloadMetadata(value: ChallengeTokenPayloadMetadata | null):
 
 export function cloneChallengeMetadata(value: ChallengeMetadata): ChallengeMetadata {
     if (!value || typeof value !== "object") throw new TypeError("A metadata do desafio é obrigatória.");
+    const issued = cloneRequestMetadata(value.issued);
     return {
-        issued: cloneRequestMetadata(value.issued),
+        issued: value.issued.passwordVerified === true ? { ...issued, passwordVerified: true } : issued,
         consumed: value.consumed === null ? null : cloneRequestMetadata(value.consumed),
         ...(value.tokenPayload !== undefined ? { tokenPayload: cloneTokenPayloadMetadata(value.tokenPayload) } : {}),
     };

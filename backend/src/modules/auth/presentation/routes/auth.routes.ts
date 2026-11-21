@@ -4,8 +4,7 @@ import { sendCreated, sendNoContent, sendSuccess } from "../../../../shared/pres
 import type { RegisterUserInput } from "../../../users/index.js";
 import type { JwtProvider, TokenHasher } from "../../application/contracts/auth.contracts.js";
 import type { RequestMetadata } from "../../domain/interfaces/auth.interfaces.js";
-import { mapLoginOutput } from "../../application/dto/login.dto.js";
-import { mapRequestMfaOutput, mapValidateMfaOutput } from "../../application/dto/mfa.dto.js";
+import { mapIdentifyEmailOutput, mapRequestMfaOutput, mapValidateMfaOutput } from "../../application/dto/mfa.dto.js";
 import type { AuthService } from "../../application/services/auth.service.js";
 import { createAuthenticationMiddleware } from "../middlewares/authentication.middleware.js";
 import { createCsrfToken, createCsrfValidationMiddleware, createOriginValidationMiddleware } from "../middlewares/csrf.middleware.js";
@@ -13,6 +12,7 @@ import { createUserSchema } from "../../../users/presentation/schemas/users.sche
 import {
   confirmAccountReactivationSchema,
   confirmPasswordResetSchema,
+  identifyEmailSchema,
   loginSchema,
   requestAccountReactivationSchema,
   requestMfaSchema,
@@ -60,15 +60,29 @@ export function createAuthRouter(
     const parsed = createUserSchema.safeParse(request.body);
     if (!parsed.success) throw validationError("Dados de cadastro inválidos.", parsed.error);
     const user = await userService.registerUser(parsed.data as RegisterUserInput);
+    clearOnboardingCookie(response);
     sendCreated(response, user);
+  });
+
+  router.post("/identify", validateCsrf, async (request, response) => {
+    const parsed = identifyEmailSchema.safeParse(request.body);
+    if (!parsed.success) throw validationError("Dados para identificação de e-mail inválidos.", parsed.error);
+    const result = await authService.identifyEmail({
+      email: parsed.data.email,
+      metadata: buildRequestMetadata(parsed.data.metadata, request),
+    });
+    sendSuccess(response, mapIdentifyEmailOutput(result));
   });
 
   router.post("/login", validateCsrf, async (request, response) => {
     const parsed = loginSchema.safeParse(request.body);
     if (!parsed.success) throw validationError("Dados de login inválidos.", parsed.error);
-    const result = await authService.login(parsed.data);
-    setAuthenticationCookies(response, result.accessToken, result.refreshToken);
-    sendSuccess(response, mapLoginOutput(result.user));
+    const result = await authService.login({
+      identifier: parsed.data.identifier,
+      password: parsed.data.password,
+      metadata: buildRequestMetadata(parsed.data.metadata, request),
+    });
+    sendSuccess(response, mapRequestMfaOutput(result));
   });
 
   router.post("/refresh", validateCsrf, async (request, response) => {
@@ -136,11 +150,24 @@ export function createAuthRouter(
     sendSuccess(response, { userId: context.userId, sessionId: context.sessionId });
   });
 
+  router.get("/onboarding", async (request, response) => {
+    const onboardingToken = request.cookies?.[AUTH_COOKIE_NAMES.onboarding];
+    const result = await authService.getOnboardingStatus(
+      typeof onboardingToken === "string" ? onboardingToken : undefined,
+    );
+    if (result.clearCookie) {
+      clearOnboardingCookie(response);
+    }
+    response.setHeader("Cache-Control", "no-store, private");
+    sendSuccess(response, result.active ? { active: true, email: result.email } : { active: false });
+  });
+
   router.post("/request-mfa", validateCsrf, async (request, response) => {
     const parsed = requestMfaSchema.safeParse(request.body);
     if (!parsed.success) throw validationError("Dados para solicitação de código MFA inválidos.", parsed.error);
     const result = await authService.requestMfa({
       email: parsed.data.email,
+      ...(parsed.data.challengeId !== undefined ? { challengeId: parsed.data.challengeId } : {}),
       metadata: buildRequestMetadata(parsed.data.metadata, request),
     });
     sendSuccess(response, mapRequestMfaOutput(result));

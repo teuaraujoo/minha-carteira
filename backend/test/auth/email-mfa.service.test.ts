@@ -169,12 +169,35 @@ function createMfaFixture(options: {
     revokeAllFromUser: async () => undefined,
   };
   const tokenHasher: TokenHasher = new Sha256TokenHasher();
-  const passwordHasher: PasswordHasher = { hash: async (v) => v, compare: async () => false };
+  const passwordHasher: PasswordHasher = {
+    hash: async (v) => v,
+    compare: async (password, hash) => password === hash,
+  };
   const jwtProvider: JwtProvider = new JsonWebTokenProvider("segredo-mfa-testes-unitario", "minha-carteira-api");
   const userService = {
     findAuthStatusByEmail: async (email: string) => {
       if (!options.existingUser) return null;
       return options.existingUser.email === email ? options.existingUser : null;
+    },
+    findCredentialsByIdentifier: async (identifier: string) => {
+      if (!options.existingUser || options.existingUser.email !== identifier) return null;
+      return {
+        id: options.existingUser.id,
+        passwordHash: "SenhaForte@123",
+        status: options.existingUser.status,
+      };
+    },
+    findActiveUserById: async (userId: string) => {
+      if (!options.existingUser || options.existingUser.id !== userId) return null;
+      return {
+        id: options.existingUser.id,
+        username: "usuario.teste",
+        name: "Usuário Teste",
+        email: options.existingUser.email,
+        role: "USER",
+        capabilities: [],
+        status: options.existingUser.status,
+      };
     },
   } as unknown as UserService;
 
@@ -309,14 +332,26 @@ test("validateMfa emite token de onboarding e grava payload JWT completo em meta
   assert.equal(savedChallenge.metadata.tokenPayload?.iss, "minha-carteira-api");
 });
 
-test("validateMfa inicia sessão com RefreshToken para usuário ACTIVE existente e rejeita reutilização", async (t) => {
+test("validateMfa inicia sessão com RefreshToken para usuário ACTIVE após login com senha e rejeita reutilização", async (t) => {
   const start = new Date("2026-11-15T12:00:00.000Z");
   t.mock.timers.enable({ apis: ["Date"], now: start });
   const fixture = createMfaFixture({
     existingUser: { id: "user-active-1", email: "ativo@example.com", status: UserStatus.ACTIVE },
   });
 
-  const requested = await fixture.service.requestMfa({ email: "ativo@example.com", metadata: requestMetadata });
+  await assert.rejects(
+    fixture.service.requestMfa({ email: "ativo@example.com", metadata: requestMetadata }),
+    (error: unknown) => error instanceof AppError && error.status === 403 && error.code === ErrorCode.FORBIDDEN,
+  );
+
+  const identified = await fixture.service.identifyEmail({ email: "ativo@example.com", metadata: requestMetadata });
+  assert.deepEqual(identified, { isRegistered: true });
+
+  const requested = await fixture.service.login({
+    identifier: "ativo@example.com",
+    password: "SenhaForte@123",
+    metadata: requestMetadata,
+  });
   const code = fixture.sentEmails[0]!.code;
 
   const validated = await fixture.service.validateMfa({
@@ -341,20 +376,19 @@ test("validateMfa inicia sessão com RefreshToken para usuário ACTIVE existente
   );
 });
 
-test("validateMfa bloqueia conta INACTIVE com 403 e registra tentativas incorretas até FAILED na 3ª falha", async (t) => {
+test("identifyEmail e requestMfa bloqueiam conta INACTIVE com 403 e validateMfa registra tentativas incorretas até FAILED na 3ª falha", async (t) => {
   const start = new Date("2026-11-15T12:00:00.000Z");
   t.mock.timers.enable({ apis: ["Date"], now: start });
 
   const inactiveFixture = createMfaFixture({
     existingUser: { id: "user-inactive-1", email: "inativo@example.com", status: UserStatus.INACTIVE },
   });
-  const inactiveReq = await inactiveFixture.service.requestMfa({ email: "inativo@example.com", metadata: requestMetadata });
   await assert.rejects(
-    inactiveFixture.service.validateMfa({
-      challengeId: inactiveReq.challengeId,
-      code: inactiveFixture.sentEmails[0]!.code,
-      metadata: requestMetadata,
-    }),
+    inactiveFixture.service.identifyEmail({ email: "inativo@example.com", metadata: requestMetadata }),
+    (error: unknown) => error instanceof AppError && error.status === 403 && error.code === ErrorCode.FORBIDDEN,
+  );
+  await assert.rejects(
+    inactiveFixture.service.requestMfa({ email: "inativo@example.com", metadata: requestMetadata }),
     (error: unknown) => error instanceof AppError && error.status === 403 && error.code === ErrorCode.FORBIDDEN,
   );
   assert.equal(inactiveFixture.savedSessions.length, 0);
@@ -411,4 +445,30 @@ test("requestMfa gera código fixo 000000 fora de produção e código numérico
   const prodFixture = createMfaFixture();
   await prodFixture.service.requestMfa({ email: "prod-mfa@example.com", metadata: requestMetadata });
   assert.match(prodFixture.sentEmails[0]!.code, /^\d{6}$/);
+});
+
+test("getOnboardingStatus retorna active=true enquanto token é válido e active=false após cadastro ou token inválido", async () => {
+  const unregFixture = createMfaFixture({ existingUser: null });
+  const token = await unregFixture.jwtProvider.signOnboardingToken({
+    email: "novo@example.com",
+    challengeId: "11111111-1111-4111-8111-111111111111",
+  });
+
+  assert.deepEqual(await unregFixture.service.getOnboardingStatus(undefined), { active: false });
+  assert.deepEqual(await unregFixture.service.getOnboardingStatus(token), {
+    active: true,
+    email: "novo@example.com",
+  });
+  assert.deepEqual(await unregFixture.service.getOnboardingStatus("token-invalido"), {
+    active: false,
+    clearCookie: true,
+  });
+
+  const regFixture = createMfaFixture({
+    existingUser: { id: "user-1", email: "novo@example.com", status: UserStatus.ACTIVE },
+  });
+  assert.deepEqual(await regFixture.service.getOnboardingStatus(token), {
+    active: false,
+    clearCookie: true,
+  });
 });

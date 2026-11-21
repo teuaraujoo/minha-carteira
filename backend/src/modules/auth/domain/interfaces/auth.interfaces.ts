@@ -57,7 +57,7 @@ export interface ChallengeTokenPayloadMetadata {
 }
 
 export interface ChallengeMetadata {
-  issued: RequestMetadata;
+  issued: RequestMetadata & { passwordVerified?: boolean | undefined };
   consumed: RequestMetadata | null;
   tokenPayload?: ChallengeTokenPayloadMetadata | null | undefined;
 }

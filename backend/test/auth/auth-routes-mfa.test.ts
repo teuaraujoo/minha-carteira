@@ -30,6 +30,8 @@ async function withServer(
       challengeId: "11111111-1111-4111-8111-111111111111",
       nextAttemptAt: new Date("2026-11-15T12:00:45.000Z"),
     }),
+    identifyEmail: async () => ({ isRegistered: true as const }),
+    getOnboardingStatus: async () => ({ active: false }),
     validateMfa: async () => ({
       accessToken: "onboarding-jwt",
       isRegistered: false,
@@ -221,5 +223,97 @@ test("POST /validate-mfa rejeita payload inválido com 400", async () => {
       }),
     });
     assert.equal(response.status, 400);
+  });
+});
+
+test("POST /identify retorna isRegistered=true para cadastrado e desafio MFA para novo usuário", async () => {
+  await withServer(async (baseUrl) => {
+    const csrf = await issueCsrf(baseUrl);
+    const response = await fetch(`${baseUrl}/identify`, {
+      method: "POST",
+      headers: {
+        Origin: origin,
+        "Content-Type": "application/json",
+        Cookie: csrf.cookie,
+        "X-CSRF-Token": csrf.token,
+      },
+      body: JSON.stringify({ email: "novo@example.com" }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { data: Record<string, unknown> };
+    assert.deepEqual(body.data, {
+      isRegistered: false,
+      sent: true,
+      challengeId: "22222222-2222-4222-8222-222222222222",
+      nextAttemptAt: "2026-11-15T12:00:45.000Z",
+    });
+  }, {
+    identifyEmail: async () => ({
+      isRegistered: false,
+      sent: true,
+      challengeId: "22222222-2222-4222-8222-222222222222",
+      nextAttemptAt: new Date("2026-11-15T12:00:45.000Z"),
+    }),
+  });
+});
+
+test("POST /login valida senha e retorna desafio MFA sem definir cookies de sessão", async () => {
+  await withServer(async (baseUrl) => {
+    const csrf = await issueCsrf(baseUrl);
+    const response = await fetch(`${baseUrl}/login`, {
+      method: "POST",
+      headers: {
+        Origin: origin,
+        "Content-Type": "application/json",
+        Cookie: csrf.cookie,
+        "X-CSRF-Token": csrf.token,
+      },
+      body: JSON.stringify({ identifier: "ativo@example.com", password: "SenhaForte@123" }),
+    });
+    assert.equal(response.status, 200);
+    const setCookie = response.headers.get("set-cookie") ?? "";
+    assert.ok(!setCookie.includes(AUTH_COOKIE_NAMES.access));
+    assert.ok(!setCookie.includes(AUTH_COOKIE_NAMES.refresh));
+    const body = await response.json() as { data: Record<string, unknown> };
+    assert.deepEqual(body.data, {
+      sent: true,
+      challengeId: "33333333-3333-4333-8333-333333333333",
+      nextAttemptAt: "2026-11-15T12:00:45.000Z",
+    });
+  }, {
+    login: async () => ({
+      sent: true,
+      challengeId: "33333333-3333-4333-8333-333333333333",
+      nextAttemptAt: new Date("2026-11-15T12:00:45.000Z"),
+    }),
+  });
+});
+
+test("GET /onboarding lê cookie HttpOnly e limpa cookie quando indicado", async () => {
+  await withServer(async (baseUrl) => {
+    const activeRes = await fetch(`${baseUrl}/onboarding`, {
+      headers: { Cookie: `${AUTH_COOKIE_NAMES.onboarding}=token-valido` },
+    });
+    assert.equal(activeRes.status, 200);
+    const activeBody = await activeRes.json() as { data: Record<string, unknown> };
+    assert.deepEqual(activeBody.data, { active: true, email: "novo@example.com" });
+  }, {
+    getOnboardingStatus: async (token) => {
+      assert.equal(token, "token-valido");
+      return { active: true, email: "novo@example.com" };
+    },
+  });
+
+  await withServer(async (baseUrl) => {
+    const expiredRes = await fetch(`${baseUrl}/onboarding`, {
+      headers: { Cookie: `${AUTH_COOKIE_NAMES.onboarding}=token-expirado` },
+    });
+    assert.equal(expiredRes.status, 200);
+    const expiredBody = await expiredRes.json() as { data: Record<string, unknown> };
+    assert.deepEqual(expiredBody.data, { active: false });
+    const setCookie = expiredRes.headers.get("set-cookie") ?? "";
+    assert.ok(setCookie.includes(`${AUTH_COOKIE_NAMES.onboarding}=;`));
+  }, {
+    getOnboardingStatus: async () => ({ active: false, clearCookie: true }),
   });
 });
