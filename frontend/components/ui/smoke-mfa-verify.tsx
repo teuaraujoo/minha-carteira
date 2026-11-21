@@ -273,7 +273,11 @@ export function SmokeMfaVerify({
           setStatusMessage("Informe seu e-mail novamente na tela de acesso.");
           return;
         }
-        const result = await authService.requestMfa({ email: targetEmail });
+        const pendingChallenge = readPendingMfaChallenge();
+        const result = await authService.requestMfa({
+          email: targetEmail,
+          challengeId: pendingChallenge?.challengeId,
+        });
         savePendingMfaChallenge({
           challengeId: result.challengeId,
           nextAttemptAt: result.nextAttemptAt,

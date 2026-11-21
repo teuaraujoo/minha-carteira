@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useEffect,
   useId,
   useState,
   type ButtonHTMLAttributes,
@@ -10,8 +11,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { motion, useReducedMotion } from "motion/react";
-import { LoaderCircle } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { ArrowLeft, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import {
@@ -36,6 +37,7 @@ const loginFormSchema = z.object({
     .trim()
     .min(1, "Informe seu e-mail de acesso.")
     .email("Informe um e-mail válido."),
+  password: z.string().optional(),
 });
 
 export type SmokeLoginFormValues = z.infer<typeof loginFormSchema>;
@@ -72,28 +74,79 @@ export function SmokeLogin({
   className,
 }: SmokeLoginProps) {
   const router = useRouter();
+  const [step, setStep] = useState<"email" | "password">("email");
+  const [showPassword, setShowPassword] = useState(false);
+  const [checkingOnboarding, setCheckingOnboarding] = useState(!onSubmit);
   const [busy, setBusy] = useState<null | "form" | "google">(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const reduce = useReducedMotion();
 
   const emailId = useId();
   const emailErrorId = useId();
+  const passwordId = useId();
+  const passwordErrorId = useId();
 
   const {
     register,
     handleSubmit,
+    setError,
+    setValue,
+    control,
     formState: { errors },
   } = useForm<SmokeLoginFormValues>({
     resolver: zodResolver(loginFormSchema),
     defaultValues: {
       email: "",
+      password: "",
     },
   });
 
+  const currentEmail = useWatch({ control, name: "email" }) ?? "";
+
+  useEffect(() => {
+    if (onSubmit) return;
+
+    let active = true;
+    authService
+      .getOnboardingStatus()
+      .then((status) => {
+        if (!active) return;
+        if (status.active) {
+          savePendingAuthEmail(status.email);
+          router.replace(`/register?email=${encodeURIComponent(status.email)}`);
+          return;
+        }
+        setCheckingOnboarding(false);
+      })
+      .catch(() => {
+        if (active) setCheckingOnboarding(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [onSubmit, router]);
+
+  const handleBackToEmail = () => {
+    setStep("email");
+    setValue("password", "");
+    setShowPassword(false);
+    setErrorMessage(null);
+  };
+
   const submitForm = handleSubmit(async (values) => {
     if (busy) return;
-    setBusy("form");
     setErrorMessage(null);
+
+    if (step === "password" && (!values.password || values.password.length === 0)) {
+      setError("password", {
+        type: "manual",
+        message: "Informe sua senha de acesso.",
+      });
+      return;
+    }
+
+    setBusy("form");
     try {
       savePendingAuthEmail(values.email);
 
@@ -102,17 +155,35 @@ export function SmokeLogin({
         return;
       }
 
-      const result = await authService.requestMfa({ email: values.email });
+      if (step === "email") {
+        const result = await authService.identifyEmail({ email: values.email });
+        if (!result.isRegistered) {
+          savePendingMfaChallenge({
+            challengeId: result.challengeId,
+            nextAttemptAt: result.nextAttemptAt,
+          });
+          router.push(`${mfaHref}?email=${encodeURIComponent(values.email)}`);
+          return;
+        }
+
+        setStep("password");
+        return;
+      }
+
+      const mfaResult = await authService.login({
+        identifier: values.email,
+        password: values.password ?? "",
+      });
       savePendingMfaChallenge({
-        challengeId: result.challengeId,
-        nextAttemptAt: result.nextAttemptAt,
+        challengeId: mfaResult.challengeId,
+        nextAttemptAt: mfaResult.nextAttemptAt,
       });
       router.push(`${mfaHref}?email=${encodeURIComponent(values.email)}`);
     } catch (error) {
       setErrorMessage(
         error instanceof ApiClientError
           ? error.message
-          : "Não foi possível enviar o código de verificação.",
+          : "Não foi possível continuar com o acesso.",
       );
     } finally {
       setBusy(null);
@@ -171,54 +242,125 @@ export function SmokeLogin({
       </motion.div>
 
       <form onSubmit={submitForm} noValidate className="space-y-4">
-        <motion.div {...createRiseMotion(reduce, 6)}>
-          <AuthLabel htmlFor={emailId}>E-mail de acesso</AuthLabel>
-          <input
-            id={emailId}
-            type="email"
-            autoComplete="email"
-            placeholder="voce@exemplo.com"
-            aria-invalid={errors.email ? "true" : "false"}
-            aria-describedby={errors.email ? emailErrorId : undefined}
-            className={cn(
-              AUTH_FIELD_CLASS,
-              errors.email &&
-                "border-[var(--error)] focus:border-[var(--error)]",
+        {checkingOnboarding ? (
+          <div className="flex items-center justify-center gap-2 py-8 text-[13px] text-[var(--muted)]">
+            <LoaderCircle className="size-4 animate-spin" />
+            <span>Verificando sessão de cadastro...</span>
+          </div>
+        ) : step === "email" ? (
+          <motion.div {...createRiseMotion(reduce, 6)}>
+            <AuthLabel htmlFor={emailId}>E-mail de acesso</AuthLabel>
+            <input
+              id={emailId}
+              type="email"
+              autoComplete="email"
+              placeholder="voce@exemplo.com"
+              aria-invalid={errors.email ? "true" : "false"}
+              aria-describedby={errors.email ? emailErrorId : undefined}
+              className={cn(
+                AUTH_FIELD_CLASS,
+                errors.email &&
+                  "border-[var(--error)] focus:border-[var(--error)]",
+              )}
+              {...register("email")}
+            />
+            {errors.email && (
+              <p
+                id={emailErrorId}
+                role="alert"
+                className="mt-1.5 text-[12px] font-medium text-[var(--error)]"
+              >
+                {errors.email.message}
+              </p>
             )}
-            {...register("email")}
-          />
-          {errors.email && (
-            <p
-              id={emailErrorId}
-              role="alert"
-              className="mt-1.5 text-[12px] font-medium text-[var(--error)]"
-            >
-              {errors.email.message}
-            </p>
-          )}
-          {errorMessage && (
-            <p
-              role="alert"
-              className="mt-1.5 text-[12px] font-medium text-[var(--error)]"
-            >
-              {errorMessage}
-            </p>
-          )}
-        </motion.div>
+          </motion.div>
+        ) : (
+          <motion.div {...createRiseMotion(reduce, 6)} className="space-y-3">
+            <div className="flex items-center justify-between gap-2 rounded-[12px] border border-[var(--line)] bg-[var(--field)] px-3.5 py-2.5 text-[13px]">
+              <span className="truncate font-medium text-[var(--ink)]">
+                {currentEmail}
+              </span>
+              <button
+                type="button"
+                onClick={handleBackToEmail}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[12px] font-medium text-[var(--accent)] hover:underline"
+              >
+                <ArrowLeft className="size-3.5" aria-hidden="true" />
+                Alterar
+              </button>
+            </div>
 
-        <motion.div {...createRiseMotion(reduce, 7)} className="pt-2">
-          <button
-            type="submit"
-            disabled={!!busy}
-            className={AUTH_PRIMARY_BUTTON_CLASS}
+            <div>
+              <AuthLabel htmlFor={passwordId}>Senha de acesso</AuthLabel>
+              <div className="relative">
+                <input
+                  id={passwordId}
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  autoFocus
+                  placeholder="Digite sua senha"
+                  aria-invalid={errors.password ? "true" : "false"}
+                  aria-describedby={errors.password ? passwordErrorId : undefined}
+                  className={cn(
+                    AUTH_FIELD_CLASS,
+                    "pr-11",
+                    errors.password &&
+                      "border-[var(--error)] focus:border-[var(--error)]",
+                  )}
+                  {...register("password")}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Ocultar senha" : "Exibir senha"}
+                  className="absolute inset-y-0 right-3 flex cursor-pointer items-center text-[var(--muted)] hover:text-[var(--ink)]"
+                >
+                  {showPassword ? (
+                    <EyeOff className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="size-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+              {errors.password && (
+                <p
+                  id={passwordErrorId}
+                  role="alert"
+                  className="mt-1.5 text-[12px] font-medium text-[var(--error)]"
+                >
+                  {errors.password.message}
+                </p>
+              )}
+            </div>
+          </motion.div>
+        )}
+
+        {errorMessage && (
+          <p
+            role="alert"
+            className="text-[12px] font-medium text-[var(--error)]"
           >
-            {busy === "form" ? (
-              <LoaderCircle className="size-[18px] animate-spin" />
-            ) : (
-              "Enviar código"
-            )}
-          </button>
-        </motion.div>
+            {errorMessage}
+          </p>
+        )}
+
+        {!checkingOnboarding && (
+          <motion.div {...createRiseMotion(reduce, 7)} className="pt-2">
+            <button
+              type="submit"
+              disabled={!!busy}
+              className={AUTH_PRIMARY_BUTTON_CLASS}
+            >
+              {busy === "form" ? (
+                <LoaderCircle className="size-[18px] animate-spin" />
+              ) : step === "email" ? (
+                "Continuar"
+              ) : (
+                "Entrar"
+              )}
+            </button>
+          </motion.div>
+        )}
       </form>
 
       <motion.p

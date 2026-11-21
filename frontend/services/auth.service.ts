@@ -8,6 +8,7 @@ import {
 
 export interface RequestMfaPayload {
   email: string;
+  challengeId?: string;
 }
 
 export interface RequestMfaResponse {
@@ -15,6 +16,14 @@ export interface RequestMfaResponse {
   challengeId: string;
   nextAttemptAt: string;
 }
+
+export type IdentifyEmailResponse =
+  | { isRegistered: true }
+  | ({ isRegistered: false } & RequestMfaResponse);
+
+export type OnboardingStatusResponse =
+  | { active: false }
+  | { active: true; email: string };
 
 export interface ValidateMfaPayload {
   challengeId: string;
@@ -53,6 +62,31 @@ export const authService = {
     return ensureCsrfToken();
   },
 
+  async identifyEmail(
+    payload: { email: string },
+  ): Promise<IdentifyEmailResponse> {
+    const { data } = await apiRequest<IdentifyEmailResponse>(
+      "/api/v1/auth/identify",
+      {
+        method: "POST",
+        body: payload,
+        skipAuthRefresh: true,
+      },
+    );
+    return data;
+  },
+
+  async getOnboardingStatus(): Promise<OnboardingStatusResponse> {
+    const { data } = await apiRequest<OnboardingStatusResponse>(
+      "/api/v1/auth/onboarding",
+      {
+        method: "GET",
+        skipAuthRefresh: true,
+      },
+    );
+    return data;
+  },
+
   async requestMfa(payload: RequestMfaPayload): Promise<RequestMfaResponse> {
     const { data } = await apiRequest<RequestMfaResponse>(
       "/api/v1/auth/request-mfa",
@@ -89,10 +123,8 @@ export const authService = {
     return data;
   },
 
-  async login(
-    payload: LoginPayload,
-  ): Promise<{ user: AuthenticatedUserSummary }> {
-    const { data } = await apiRequest<{ user: AuthenticatedUserSummary }>(
+  async login(payload: LoginPayload): Promise<RequestMfaResponse> {
+    const { data } = await apiRequest<RequestMfaResponse>(
       "/api/v1/auth/login",
       {
         method: "POST",

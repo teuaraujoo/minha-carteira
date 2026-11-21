@@ -132,8 +132,27 @@ export function SmokeRegister({
     const trimmed = initialEmail.trim();
     if (trimmed) {
       savePendingAuthEmail(trimmed);
+      return;
     }
-  }, [initialEmail]);
+    if (persistedEmail) return;
+
+    let active = true;
+    authService
+      .getOnboardingStatus()
+      .then((status) => {
+        if (!active) return;
+        if (status.active) {
+          savePendingAuthEmail(status.email);
+        }
+      })
+      .catch(() => {
+        // Ignora falha ao consultar onboarding como fallback.
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [initialEmail, persistedEmail]);
 
   const resolvedEmail = initialEmail.trim().toLowerCase() || persistedEmail;
 
