@@ -119,6 +119,7 @@ export function SmokeRegister({
   const router = useRouter();
   const [theme, setTheme] = useState<AuthTheme>(defaultTheme);
   const [step, setStep] = useState<1 | 2>(1);
+  const [step2Submitted, setStep2Submitted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showPasswordConfirmation, setShowPasswordConfirmation] =
     useState(false);
@@ -171,10 +172,13 @@ export function SmokeRegister({
     control,
     register,
     trigger,
+    clearErrors,
     handleSubmit,
     formState: { errors },
   } = useForm<RegisterFormFields>({
     resolver: zodResolver(registerFormSchema),
+    mode: "onSubmit",
+    reValidateMode: "onSubmit",
     defaultValues: {
       name: "",
       username: "",
@@ -188,6 +192,8 @@ export function SmokeRegister({
     setStatusMessage(null);
     const valid = await trigger(["name", "username", "phone"]);
     if (valid) {
+      clearErrors(["password", "passwordConfirmation"]);
+      setStep2Submitted(false);
       setStep(2);
     }
   };
@@ -226,17 +232,7 @@ export function SmokeRegister({
       });
 
       clearPendingAuthSession();
-
-      // Autentica automaticamente o usuário recém-cadastrado para abrir o painel já logado.
-      try {
-        await authService.login({
-          identifier: payload.email,
-          password: payload.password,
-        });
-        router.push("/accounts");
-      } catch {
-        router.push(loginHref);
-      }
+      router.replace("/accounts");
     } catch (error) {
       setStatusMessage(
         error instanceof ApiClientError
@@ -356,7 +352,15 @@ export function SmokeRegister({
 
           <form
             id="smoke-register-form"
-            onSubmit={submitForm}
+            onSubmit={(event) => {
+              if (step === 1) {
+                event.preventDefault();
+                void handleNextStep();
+                return;
+              }
+              setStep2Submitted(true);
+              void submitForm(event);
+            }}
             noValidate
             className="mt-8"
           >
@@ -498,7 +502,7 @@ export function SmokeRegister({
                     placeholder="Mínimo de 8 caracteres"
                     visible={showPassword}
                     onToggleVisibility={() => setShowPassword((prev) => !prev)}
-                    error={errors.password?.message}
+                    error={step2Submitted ? errors.password?.message : undefined}
                     helperText="Utilize uma senha com pelo menos 8 caracteres para proteger o acesso à sua conta."
                     registration={register("password")}
                   />
@@ -512,7 +516,11 @@ export function SmokeRegister({
                     onToggleVisibility={() =>
                       setShowPasswordConfirmation((prev) => !prev)
                     }
-                    error={errors.passwordConfirmation?.message}
+                    error={
+                      step2Submitted
+                        ? errors.passwordConfirmation?.message
+                        : undefined
+                    }
                     registration={register("passwordConfirmation")}
                   />
 
@@ -547,6 +555,7 @@ export function SmokeRegister({
         <div className="mx-auto flex w-full max-w-[360px] flex-col items-center gap-3">
           {step === 1 ? (
             <button
+              key="step-1-continue"
               type="button"
               onClick={handleNextStep}
               className={AUTH_PRIMARY_BUTTON_CLASS}
@@ -556,6 +565,7 @@ export function SmokeRegister({
             </button>
           ) : (
             <button
+              key="step-2-submit"
               type="submit"
               form="smoke-register-form"
               disabled={busy}
@@ -578,6 +588,7 @@ export function SmokeRegister({
               disabled={busy}
               onClick={() => {
                 setStatusMessage(null);
+                setStep2Submitted(false);
                 setStep(1);
               }}
               className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-medium text-[var(--muted)] transition-colors hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]"

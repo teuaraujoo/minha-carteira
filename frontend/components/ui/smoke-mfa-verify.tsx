@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/auth-smoke-shell";
 import {
   clearPendingAuthSession,
+  clearPendingMfaChallenge,
   readPendingMfaChallenge,
   savePendingAuthEmail,
   savePendingMfaChallenge,
@@ -99,6 +100,28 @@ export function SmokeMfaVerify({
       savePendingAuthEmail(trimmed);
     }
   }, [email]);
+
+  useEffect(() => {
+    if (onSubmit) return;
+
+    let active = true;
+    authService
+      .getOnboardingStatus()
+      .then((status) => {
+        if (!active) return;
+        if (status.active) {
+          savePendingAuthEmail(status.email);
+          router.replace(`/register?email=${encodeURIComponent(status.email)}`);
+        }
+      })
+      .catch(() => {
+        // Ignora falha ao consultar onboarding na verificação de rota.
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [onSubmit, router]);
 
   const groupId = useId();
   const codeErrorId = useId();
@@ -240,10 +263,11 @@ export function SmokeMfaVerify({
 
       if (result.isRegistered) {
         clearPendingAuthSession();
-        router.push("/accounts");
+        router.replace("/accounts");
       } else {
+        clearPendingMfaChallenge();
         const targetEmail = email?.trim() || persistedEmail;
-        router.push(
+        router.replace(
           targetEmail
             ? `/register?email=${encodeURIComponent(targetEmail)}`
             : "/register",

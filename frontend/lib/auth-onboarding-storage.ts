@@ -90,6 +90,16 @@ export function readPendingMfaChallenge(): PendingMfaChallenge | null {
   }
 }
 
+/** Remove apenas o desafio MFA pendente após o código ser validado. */
+export function clearPendingMfaChallenge(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(PENDING_MFA_CHALLENGE_KEY);
+  } catch {
+    // Ignora indisponibilidade de sessionStorage em ambientes restritos.
+  }
+}
+
 /** Limpa os dados temporários do fluxo de autenticação/onboarding. */
 export function clearPendingAuthSession(): void {
   if (typeof window === "undefined") return;
