@@ -183,6 +183,7 @@ function createMfaFixture(options: {
       if (!options.existingUser || options.existingUser.email !== identifier) return null;
       return {
         id: options.existingUser.id,
+        email: options.existingUser.email,
         passwordHash: "SenhaForte@123",
         status: options.existingUser.status,
       };

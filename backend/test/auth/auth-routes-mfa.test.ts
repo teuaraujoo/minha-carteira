@@ -32,6 +32,7 @@ async function withServer(
     }),
     identifyEmail: async () => ({ isRegistered: true as const }),
     getOnboardingStatus: async () => ({ active: false }),
+    issueSessionForUser: async () => ({ accessToken: "access-jwt", refreshToken: "refresh-jwt" }),
     validateMfa: async () => ({
       accessToken: "onboarding-jwt",
       isRegistered: false,
@@ -316,4 +317,87 @@ test("GET /onboarding lê cookie HttpOnly e limpa cookie quando indicado", async
   }, {
     getOnboardingStatus: async () => ({ active: false, clearCookie: true }),
   });
+});
+
+test("POST /register com cookie de onboarding válido inicia sessão e limpa __Secure-mc_onboarding", async () => {
+  const csrfToken = "csrf-register-test";
+  let issuedForUserId: string | undefined;
+  const authRouter = createAuthRouter(
+    {
+      issueSessionForUser: async (userId: string) => {
+        issuedForUserId = userId;
+        return { accessToken: "reg-access-jwt", refreshToken: "reg-refresh-jwt" };
+      },
+    } as unknown as AuthService,
+    { hash: async () => "hash", matches: async () => false },
+    {
+      signAccessToken: async () => "access",
+      signRefreshToken: async () => "refresh",
+      signOnboardingToken: async () => "onboarding",
+      verifyAccessToken: async () => { throw new Error("Não esperado."); },
+      verifyRefreshToken: async () => { throw new Error("Não esperado."); },
+      verifyOnboardingToken: async () => ({
+        email: "novo@example.com",
+        challengeId: "11111111-1111-4111-8111-111111111111",
+        tokenId: "jti-1",
+        issuer: "minha-carteira-api",
+        type: "onboarding",
+        issuedAt: new Date(),
+        expiresAt: new Date(Date.now() + 60_000),
+      }),
+    },
+    {
+      registerUser: async () => ({
+        id: "user-created-1",
+        username: "novo.usuario",
+        name: "Novo Usuário",
+        email: "novo@example.com",
+        role: "USER",
+        capabilities: [],
+      }),
+    } as unknown as UserService,
+    {
+      save: async () => undefined,
+      findActiveById: async () => null,
+      registerUse: async () => undefined,
+      revoke: async () => undefined,
+      revokeAllFromUser: async () => undefined,
+    },
+    [origin],
+  );
+  const app = createApp({
+    logger: noopLogger,
+    authRouter,
+    usersRouter: Router(),
+    allowedOrigins: [origin],
+  });
+  const server = app.listen(0);
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address() as AddressInfo;
+  try {
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/v1/auth/register`, {
+      method: "POST",
+      headers: {
+        Origin: origin,
+        "Content-Type": "application/json",
+        Cookie: `${AUTH_COOKIE_NAMES.csrf}=${csrfToken}; ${AUTH_COOKIE_NAMES.onboarding}=valid-onboarding-jwt`,
+        "X-CSRF-Token": csrfToken,
+      },
+      body: JSON.stringify({
+        name: "Novo Usuário",
+        username: "novo.usuario",
+        email: "novo@example.com",
+        phone: "+5511999998888",
+        password: "Password@123",
+      }),
+    });
+    assert.equal(response.status, 201);
+    assert.equal(issuedForUserId, "user-created-1");
+    const setCookie = response.headers.get("set-cookie") ?? "";
+    assert.ok(setCookie.includes(`${AUTH_COOKIE_NAMES.access}=reg-access-jwt`));
+    assert.ok(setCookie.includes(`${AUTH_COOKIE_NAMES.refresh}=reg-refresh-jwt`));
+    assert.ok(setCookie.includes(`${AUTH_COOKIE_NAMES.onboarding}=;`));
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
 });

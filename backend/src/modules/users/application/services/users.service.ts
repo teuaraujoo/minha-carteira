@@ -194,7 +194,7 @@ export class UserService {
   async findCredentialsByIdentifier(identifier: string): Promise<AuthUserCredentials | null> {
     const user = await this.userRepository.findByIdentifier(identifier);
     if (!user) return null;
-    return { id: user.id, passwordHash: user.passwordHash, status: user.status };
+    return { id: user.id, email: user.email, passwordHash: user.passwordHash, status: user.status };
   }
 
   async findActiveUserById(userId: string): Promise<AuthUser | null> {

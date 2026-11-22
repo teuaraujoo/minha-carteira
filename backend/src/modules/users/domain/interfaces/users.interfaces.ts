@@ -9,6 +9,7 @@ export interface AuthUser {
 
 export interface AuthUserCredentials {
   id: string;
+  email: string;
   passwordHash: string;
   status: UserStatus;
 }

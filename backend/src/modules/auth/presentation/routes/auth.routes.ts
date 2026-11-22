@@ -60,6 +60,24 @@ export function createAuthRouter(
     const parsed = createUserSchema.safeParse(request.body);
     if (!parsed.success) throw validationError("Dados de cadastro inválidos.", parsed.error);
     const user = await userService.registerUser(parsed.data as RegisterUserInput);
+
+    // Emite sessão autenticada automaticamente quando o e-mail já foi verificado no onboarding.
+    const onboardingToken = request.cookies?.[AUTH_COOKIE_NAMES.onboarding];
+    if (typeof onboardingToken === "string" && onboardingToken.trim()) {
+      try {
+        const verified = await jwtProvider.verifyOnboardingToken(onboardingToken);
+        if (verified.type === "onboarding" && verified.email === user.email) {
+          const session = await authService.issueSessionForUser(
+            user.id,
+            buildRequestMetadata(undefined, request),
+          );
+          setAuthenticationCookies(response, session.accessToken, session.refreshToken);
+        }
+      } catch {
+        // Token de onboarding inválido ou expirado: usuário segue criado sem sessão automática.
+      }
+    }
+
     clearOnboardingCookie(response);
     sendCreated(response, user);
   });

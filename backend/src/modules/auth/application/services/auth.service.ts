@@ -345,7 +345,7 @@ export class AuthService {
 
     // Emite desafio MFA somente após validar a senha para usuários cadastrados.
     return this.issueEmailMfaChallenge(
-      user.email,
+      credentials.email,
       input.metadata ?? { location: null, userAgent: null, ipAddress: null, deviceId: null },
       true,
     );
@@ -397,6 +397,48 @@ export class AuthService {
       active: true,
       email: verified.email,
     };
+  }
+
+  async issueSessionForUser(
+    userId: string,
+    metadata?: RequestMetadata,
+  ): Promise<{ accessToken: string; refreshToken: string }> {
+    const now = new Date();
+    const sessionId = randomUUID();
+    const tokenSubject = { userId, sessionId };
+    const [accessToken, refreshToken] = await Promise.all([
+      this.jwtProvider.signAccessToken(tokenSubject),
+      this.jwtProvider.signRefreshToken(tokenSubject),
+    ]);
+    const refreshTokenHash = await this.tokenHasher.hash(refreshToken);
+    if (typeof refreshTokenHash !== "string" || !refreshTokenHash.trim()) {
+      throw new TypeError("O hash do refresh token é obrigatório.");
+    }
+
+    const snapshot = metadata ? snapshotMetadata(metadata) : null;
+    const session = new RefreshToken({
+      id: sessionId,
+      userId,
+      tokenHash: refreshTokenHash,
+      issuedAt: now,
+      expiresAt: new Date(now.getTime() + REFRESH_TOKEN_TTL_MS),
+      lastUsedAt: null,
+      revokedAt: null,
+      userAgent: snapshot?.userAgent ?? null,
+      ipAddress: snapshot?.ipAddress ?? null,
+      revokeReason: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    if (!await this.createSessionIfAccountActive(session)) {
+      throw new AppError({
+        status: 403,
+        code: ErrorCode.FORBIDDEN,
+        message: "Sua conta está inativa. Reative-a para continuar.",
+      });
+    }
+
+    return { accessToken, refreshToken };
   }
 
   async logout(input: LogoutSessionInput): Promise<void> {
