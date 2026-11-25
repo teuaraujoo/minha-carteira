@@ -3,7 +3,7 @@
 import {
   useEffect,
   useRef,
-  useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
 } from "react";
@@ -14,6 +14,63 @@ import { Moon, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type AuthTheme = "light" | "dark";
+
+const AUTH_THEME_STORAGE_KEY = "mc-theme";
+const AUTH_THEME_CHANGE_EVENT = "mc-theme-change";
+
+function readStoredAuthTheme(fallback: AuthTheme = "light"): AuthTheme {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const value = window.localStorage.getItem(AUTH_THEME_STORAGE_KEY);
+    return value === "light" || value === "dark" ? value : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function subscribeAuthTheme(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === AUTH_THEME_STORAGE_KEY) {
+      onStoreChange();
+    }
+  };
+  window.addEventListener("storage", handleStorage);
+  window.addEventListener(AUTH_THEME_CHANGE_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener("storage", handleStorage);
+    window.removeEventListener(AUTH_THEME_CHANGE_EVENT, onStoreChange);
+  };
+}
+
+function saveAuthThemePreference(nextTheme: AuthTheme): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(AUTH_THEME_STORAGE_KEY, nextTheme);
+  } catch {
+    // Ignora indisponibilidade de localStorage em ambientes restritos.
+  }
+  const root = document.documentElement;
+  root.classList.toggle("dark", nextTheme === "dark");
+  root.classList.toggle("light", nextTheme === "light");
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  if (meta) {
+    meta.setAttribute("content", nextTheme);
+  }
+  window.dispatchEvent(new Event(AUTH_THEME_CHANGE_EVENT));
+}
+
+/** Lê e persiste o tema das telas de autenticação no localStorage (padrão claro). */
+export function useAuthTheme(
+  defaultTheme: AuthTheme = "light",
+): [AuthTheme, (nextTheme: AuthTheme) => void] {
+  const theme = useSyncExternalStore(
+    subscribeAuthTheme,
+    () => readStoredAuthTheme(defaultTheme),
+    () => defaultTheme,
+  );
+  return [theme, saveAuthThemePreference];
+}
 
 export const AUTH_THEMES: Record<AuthTheme, Record<string, string>> = {
   light: {
@@ -106,7 +163,7 @@ export function AuthSmokeShell({
   className,
   children,
 }: AuthSmokeShellProps) {
-  const [theme, setTheme] = useState<AuthTheme>(defaultTheme);
+  const [theme, setTheme] = useAuthTheme(defaultTheme);
   const reduce = useReducedMotion();
   const dark = theme === "dark";
 

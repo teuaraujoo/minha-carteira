@@ -33,6 +33,7 @@ import {
   AuthLabel,
   ThemeSwitch,
   createRiseMotion,
+  useAuthTheme,
   type AuthTheme,
 } from "@/components/ui/auth-smoke-shell";
 import {
@@ -117,7 +118,7 @@ export function SmokeRegister({
   className,
 }: SmokeRegisterProps) {
   const router = useRouter();
-  const [theme, setTheme] = useState<AuthTheme>(defaultTheme);
+  const [theme, setTheme] = useAuthTheme(defaultTheme);
   const [step, setStep] = useState<1 | 2>(1);
   const [step2Submitted, setStep2Submitted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);

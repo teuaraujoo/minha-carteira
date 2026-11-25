@@ -19,8 +19,7 @@ function readStoredTheme(): ThemeScheme | null {
 
 function resolveCurrentTheme(): ThemeScheme {
   const stored = readStoredTheme();
-  if (stored) return stored;
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return stored ?? "light";
 }
 
 function applyThemeToDocument(scheme: ThemeScheme, storedValue: ThemeScheme | null): void {
@@ -30,17 +29,15 @@ function applyThemeToDocument(scheme: ThemeScheme, storedValue: ThemeScheme | nu
 
   const meta = document.querySelector('meta[name="color-scheme"]');
   if (meta) {
-    meta.setAttribute("content", storedValue ?? "light dark");
+    meta.setAttribute("content", storedValue ?? "light");
   }
 }
 
 export function ThemeToggle() {
   useEffect(() => {
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-
     const syncFromEnvironment = () => {
       const stored = readStoredTheme();
-      const resolved: ThemeScheme = stored ?? (mediaQuery.matches ? "dark" : "light");
+      const resolved: ThemeScheme = stored ?? "light";
       applyThemeToDocument(resolved, stored);
     };
 
@@ -51,11 +48,9 @@ export function ThemeToggle() {
     };
 
     syncFromEnvironment();
-    mediaQuery.addEventListener("change", syncFromEnvironment);
     window.addEventListener("storage", handleStorage);
 
     return () => {
-      mediaQuery.removeEventListener("change", syncFromEnvironment);
       window.removeEventListener("storage", handleStorage);
     };
   }, []);
