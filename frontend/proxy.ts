@@ -1,0 +1,312 @@
+import { NextResponse, type NextRequest } from "next/server";
+
+/**
+ * Rotas públicas acessíveis mesmo quando o usuário já está autenticado.
+ * Inicialmente vazia porque ainda não existem páginas públicas na aplicação.
+ */
+export const PUBLIC_ROUTES: readonly string[] = [];
+
+const AUTH_ENTRY_ROUTES = new Set(["/login", "/login/mfa", "/register"]);
+
+const AUTH_COOKIE_NAMES = {
+  access: "__Secure-mc_access",
+  refresh: "__Secure-mc_refresh",
+  onboarding: "__Secure-mc_onboarding",
+  csrf: "__Secure-mc_csrf",
+} as const;
+
+type UserAuthState =
+  | { kind: "authenticated"; setCookies: string[] }
+  | { kind: "onboarding"; email: string; setCookies: string[]; clearSessionCookies?: boolean }
+  | { kind: "anonymous"; setCookies: string[]; clearSessionCookies?: boolean };
+
+function getBackendBaseUrl(): string {
+  return (
+    process.env.BACKEND_INTERNAL_URL?.trim() ||
+    process.env.NEXT_PUBLIC_API_URL?.trim() ||
+    "http://localhost:8080"
+  ).replace(/\/+$/, "");
+}
+
+function isRouteMatch(pathname: string, routes: readonly string[]): boolean {
+  return routes.some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`),
+  );
+}
+
+function readSetCookies(headers: Headers): string[] {
+  const withGetSetCookie = headers as Headers & {
+    getSetCookie?: () => string[];
+  };
+  if (typeof withGetSetCookie.getSetCookie === "function") {
+    return withGetSetCookie.getSetCookie();
+  }
+  const combined = headers.get("set-cookie");
+  return combined ? [combined] : [];
+}
+
+function applyResponseCookies(
+  response: NextResponse,
+  setCookies: readonly string[],
+  clearSessionCookies = false,
+): NextResponse {
+  if (clearSessionCookies) {
+    const expiredOptions = {
+      path: "/",
+      httpOnly: true,
+      secure: true,
+      sameSite: "none" as const,
+      maxAge: 0,
+    };
+    response.cookies.set(AUTH_COOKIE_NAMES.access, "", expiredOptions);
+    response.cookies.set(AUTH_COOKIE_NAMES.refresh, "", expiredOptions);
+  }
+  for (const cookie of setCookies) {
+    response.headers.append("set-cookie", cookie);
+  }
+  return response;
+}
+
+function stripCookieFromHeader(cookieHeader: string, name: string): string {
+  return cookieHeader
+    .split(";")
+    .map((part) => part.trim())
+    .filter((part) => part && !part.startsWith(`${name}=`))
+    .join("; ");
+}
+
+type RefreshAttemptResult =
+  | { status: "ok"; setCookies: string[] }
+  | { status: "rejected" }
+  | { status: "unreachable" };
+
+async function tryRefreshSession(
+  backendUrl: string,
+  origin: string,
+  rawCookieHeader: string,
+  existingCsrfToken: string | undefined,
+): Promise<RefreshAttemptResult> {
+  try {
+    let csrfToken = existingCsrfToken?.trim();
+    let cookieHeader = rawCookieHeader;
+    const accumulatedCookies: string[] = [];
+
+    if (!csrfToken) {
+      const csrfResponse = await fetch(`${backendUrl}/api/v1/auth/csrf`, {
+        method: "GET",
+        headers: { origin },
+        cache: "no-store",
+      });
+      if (!csrfResponse.ok) return { status: "unreachable" };
+
+      const csrfPayload = (await csrfResponse.json()) as {
+        data?: { token?: string };
+      };
+      csrfToken = csrfPayload.data?.token?.trim();
+      if (!csrfToken) return { status: "unreachable" };
+
+      const csrfSetCookies = readSetCookies(csrfResponse.headers);
+      accumulatedCookies.push(...csrfSetCookies);
+      const cleanedHeader = stripCookieFromHeader(
+        cookieHeader,
+        AUTH_COOKIE_NAMES.csrf,
+      );
+      const csrfPair = `${AUTH_COOKIE_NAMES.csrf}=${csrfToken}`;
+      cookieHeader = cleanedHeader ? `${cleanedHeader}; ${csrfPair}` : csrfPair;
+    }
+
+    const refreshResponse = await fetch(`${backendUrl}/api/v1/auth/refresh`, {
+      method: "POST",
+      headers: {
+        origin,
+        cookie: cookieHeader,
+        "x-csrf-token": csrfToken,
+      },
+      cache: "no-store",
+    });
+
+    if (!refreshResponse.ok) {
+      return refreshResponse.status === 401 || refreshResponse.status === 403
+        ? { status: "rejected" }
+        : { status: "unreachable" };
+    }
+    return {
+      status: "ok",
+      setCookies: [...accumulatedCookies, ...readSetCookies(refreshResponse.headers)],
+    };
+  } catch {
+    return { status: "unreachable" };
+  }
+}
+
+async function resolveUserAuthState(
+  request: NextRequest,
+): Promise<UserAuthState> {
+  const accessCookie = request.cookies.get(AUTH_COOKIE_NAMES.access)?.value;
+  const refreshCookie = request.cookies.get(AUTH_COOKIE_NAMES.refresh)?.value;
+  const onboardingCookie = request.cookies.get(
+    AUTH_COOKIE_NAMES.onboarding,
+  )?.value;
+  const csrfCookie = request.cookies.get(AUTH_COOKIE_NAMES.csrf)?.value;
+
+  if (!accessCookie && !refreshCookie && !onboardingCookie) {
+    return { kind: "anonymous", setCookies: [] };
+  }
+
+  const backendUrl = getBackendBaseUrl();
+  const rawCookieHeader = request.headers.get("cookie") ?? "";
+  let sessionRejectedByBackend = false;
+
+  if (accessCookie) {
+    try {
+      const meResponse = await fetch(`${backendUrl}/api/v1/auth/me`, {
+        method: "GET",
+        headers: { cookie: rawCookieHeader },
+        cache: "no-store",
+      });
+      if (meResponse.ok) {
+        return { kind: "authenticated", setCookies: [] };
+      }
+      if (meResponse.status === 401 || meResponse.status === 403) {
+        sessionRejectedByBackend = true;
+      }
+    } catch {
+      // Continua para tentar refresh ou onboarding caso a checagem falhe.
+    }
+  }
+
+  if (refreshCookie) {
+    const refreshResult = await tryRefreshSession(
+      backendUrl,
+      request.nextUrl.origin,
+      rawCookieHeader,
+      csrfCookie,
+    );
+    if (refreshResult.status === "ok") {
+      return { kind: "authenticated", setCookies: refreshResult.setCookies };
+    }
+    sessionRejectedByBackend = refreshResult.status === "rejected";
+  }
+
+  const clearStaleSession = sessionRejectedByBackend;
+
+  if (onboardingCookie) {
+    try {
+      const onboardingResponse = await fetch(
+        `${backendUrl}/api/v1/auth/onboarding`,
+        {
+          method: "GET",
+          headers: { cookie: rawCookieHeader },
+          cache: "no-store",
+        },
+      );
+      const setCookies = readSetCookies(onboardingResponse.headers);
+      if (onboardingResponse.ok) {
+        const payload = (await onboardingResponse.json()) as {
+          data?: { active?: boolean; email?: string };
+        };
+        if (payload.data?.active && payload.data.email) {
+          return {
+            kind: "onboarding",
+            email: payload.data.email,
+            setCookies,
+            clearSessionCookies: clearStaleSession,
+          };
+        }
+      }
+      return {
+        kind: "anonymous",
+        setCookies,
+        clearSessionCookies: clearStaleSession,
+      };
+    } catch {
+      return {
+        kind: "anonymous",
+        setCookies: [],
+        clearSessionCookies: clearStaleSession,
+      };
+    }
+  }
+
+  return {
+    kind: "anonymous",
+    setCookies: [],
+    clearSessionCookies: clearStaleSession,
+  };
+}
+
+export async function proxy(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+
+  // Encaminha chamadas da API na mesma origem garantindo Origin em GET same-origin (ex.: /auth/csrf).
+  if (pathname.startsWith("/api/v1/")) {
+    const requestHeaders = new Headers(request.headers);
+    const secFetchSite = request.headers.get("sec-fetch-site");
+    const referer = request.headers.get("referer");
+    const isSameOriginRequest =
+      secFetchSite === "same-origin" ||
+      (!secFetchSite &&
+        Boolean(referer?.startsWith(`${request.nextUrl.origin}/`)));
+    if (!requestHeaders.has("origin") && isSameOriginRequest) {
+      requestHeaders.set("origin", request.nextUrl.origin);
+    }
+    const destination = new URL(`${pathname}${search}`, getBackendBaseUrl());
+    return NextResponse.rewrite(destination, {
+      request: { headers: requestHeaders },
+    });
+  }
+
+  if (isRouteMatch(pathname, PUBLIC_ROUTES)) {
+    return NextResponse.next();
+  }
+
+  const state = await resolveUserAuthState(request);
+
+  if (state.kind === "authenticated") {
+    if (AUTH_ENTRY_ROUTES.has(pathname)) {
+      return applyResponseCookies(
+        NextResponse.redirect(new URL("/accounts", request.url)),
+        state.setCookies,
+      );
+    }
+    return applyResponseCookies(NextResponse.next(), state.setCookies);
+  }
+
+  if (state.kind === "onboarding") {
+    if (pathname === "/register") {
+      return applyResponseCookies(
+        NextResponse.next(),
+        state.setCookies,
+        state.clearSessionCookies,
+      );
+    }
+    const registerUrl = new URL("/register", request.url);
+    registerUrl.searchParams.set("email", state.email);
+    return applyResponseCookies(
+      NextResponse.redirect(registerUrl),
+      state.setCookies,
+      state.clearSessionCookies,
+    );
+  }
+
+  if (pathname === "/login" || pathname === "/login/mfa") {
+    return applyResponseCookies(
+      NextResponse.next(),
+      state.setCookies,
+      state.clearSessionCookies,
+    );
+  }
+
+  return applyResponseCookies(
+    NextResponse.redirect(new URL("/login", request.url)),
+    state.setCookies,
+    state.clearSessionCookies,
+  );
+}
+
+export const config = {
+  matcher: [
+    "/api/v1/:path*",
+    "/((?!api/|_next/static|_next/image|favicon.ico|icon.png|logo.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map)$).*)",
+  ],
+};

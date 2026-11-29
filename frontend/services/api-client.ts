@@ -1,8 +1,13 @@
 "use client";
 
-export const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080"
-).replace(/\/+$/, "");
+export const API_BASE_URL =
+  typeof window !== "undefined"
+    ? ""
+    : (
+        process.env.BACKEND_INTERNAL_URL?.trim() ||
+        process.env.NEXT_PUBLIC_API_URL?.trim() ||
+        "http://localhost:8080"
+      ).replace(/\/+$/, "");
 
 const MUTATING_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);
 const AUTH_PUBLIC_PATHS = new Set([
@@ -112,15 +117,28 @@ async function refreshSession(): Promise<boolean> {
   if (refreshPromise) return refreshPromise;
 
   refreshPromise = (async () => {
-    try {
-      const csrfToken = await ensureCsrfToken();
-      const response = await fetch(buildRequestUrl("/api/v1/auth/refresh"), {
+    const postRefresh = async (forceCsrfRefresh = false): Promise<Response> => {
+      const csrfToken = await ensureCsrfToken(forceCsrfRefresh);
+      return fetch(buildRequestUrl("/api/v1/auth/refresh"), {
         method: "POST",
         credentials: "include",
         headers: {
           "x-csrf-token": csrfToken,
         },
       });
+    };
+
+    try {
+      let response = await postRefresh(false);
+      if (response.status === 403) {
+        const clonedError = await parseApiError(response.clone());
+        if (
+          clonedError.code === "CSRF_INVALID" ||
+          clonedError.message.toLowerCase().includes("csrf")
+        ) {
+          response = await postRefresh(true);
+        }
+      }
       return response.ok;
     } catch {
       return false;
