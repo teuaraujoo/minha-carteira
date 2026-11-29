@@ -3,7 +3,7 @@
 import {
   useEffect,
   useRef,
-  useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
 } from "react";
@@ -14,6 +14,63 @@ import { Moon, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type AuthTheme = "light" | "dark";
+
+const AUTH_THEME_STORAGE_KEY = "mc-theme";
+const AUTH_THEME_CHANGE_EVENT = "mc-theme-change";
+
+function readStoredAuthTheme(fallback: AuthTheme = "light"): AuthTheme {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const value = window.localStorage.getItem(AUTH_THEME_STORAGE_KEY);
+    return value === "light" || value === "dark" ? value : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function subscribeAuthTheme(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === AUTH_THEME_STORAGE_KEY) {
+      onStoreChange();
+    }
+  };
+  window.addEventListener("storage", handleStorage);
+  window.addEventListener(AUTH_THEME_CHANGE_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener("storage", handleStorage);
+    window.removeEventListener(AUTH_THEME_CHANGE_EVENT, onStoreChange);
+  };
+}
+
+function saveAuthThemePreference(nextTheme: AuthTheme): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(AUTH_THEME_STORAGE_KEY, nextTheme);
+  } catch {
+    // Ignora indisponibilidade de localStorage em ambientes restritos.
+  }
+  const root = document.documentElement;
+  root.classList.toggle("dark", nextTheme === "dark");
+  root.classList.toggle("light", nextTheme === "light");
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  if (meta) {
+    meta.setAttribute("content", nextTheme);
+  }
+  window.dispatchEvent(new Event(AUTH_THEME_CHANGE_EVENT));
+}
+
+/** Lê e persiste o tema das telas de autenticação no localStorage (padrão claro). */
+export function useAuthTheme(
+  defaultTheme: AuthTheme = "light",
+): [AuthTheme, (nextTheme: AuthTheme) => void] {
+  const theme = useSyncExternalStore(
+    subscribeAuthTheme,
+    () => readStoredAuthTheme(defaultTheme),
+    () => defaultTheme,
+  );
+  return [theme, saveAuthThemePreference];
+}
 
 export const AUTH_THEMES: Record<AuthTheme, Record<string, string>> = {
   light: {
@@ -52,7 +109,7 @@ export const AUTH_GRAIN =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")";
 
 export const AUTH_FIELD_CLASS =
-  "mt-2 h-12 w-full rounded-[14px] border border-[var(--line)] bg-[var(--field)] px-4 text-[15px] text-[var(--ink)] shadow-[0_1px_2px_rgb(1_32_72/0.04)_inset] outline-none transition-[border-color,box-shadow,background-color] duration-300 placeholder:text-[var(--muted)]/60 focus:border-[var(--accent)] focus:shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_18%,transparent)]";
+  "mt-2 h-12 w-full rounded-[14px] border border-[var(--line)] bg-[var(--field)] px-4 text-base text-[var(--ink)] shadow-[0_1px_2px_rgb(1_32_72/0.04)_inset] outline-none transition-[border-color,box-shadow,background-color] duration-300 placeholder:text-[var(--muted)]/60 focus:border-[var(--accent)] focus:shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_18%,transparent)] sm:text-[15px]";
 
 export const AUTH_PRIMARY_BUTTON_CLASS =
   "group relative flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--btn)] text-[15px] font-medium text-[var(--btn-ink)] shadow-[0_1px_2px_rgb(1_32_72/0.12)] transition-[transform,background-color,box-shadow] duration-300 [transition-timing-function:cubic-bezier(.22,1,.36,1)] hover:shadow-[0_2px_6px_rgb(1_32_72/0.18)] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]";
@@ -106,7 +163,7 @@ export function AuthSmokeShell({
   className,
   children,
 }: AuthSmokeShellProps) {
-  const [theme, setTheme] = useState<AuthTheme>(defaultTheme);
+  const [theme, setTheme] = useAuthTheme(defaultTheme);
   const reduce = useReducedMotion();
   const dark = theme === "dark";
 
@@ -129,7 +186,7 @@ export function AuthSmokeShell({
       />
 
       {/* ---- Esquerda: shader interativo sobre folhas empilhadas ---- */}
-      <section className="relative z-[1] min-h-[38vh] lg:min-h-0">
+      <section className="relative z-[1] min-h-28 sm:min-h-[38dvh] lg:min-h-0">
         <div
           aria-hidden="true"
           className="absolute inset-0 rotate-[-1.4deg] rounded-[28px] bg-[var(--sheet)] shadow-[0_1px_2px_rgb(1_32_72/0.08)] transition-colors duration-700"
@@ -162,7 +219,7 @@ export function AuthSmokeShell({
 
           <motion.div
             {...createRiseMotion(reduce, 0)}
-            className="relative z-10 flex items-center gap-2.5 p-6 text-[15px] font-semibold tracking-[-0.02em]"
+            className="relative z-10 flex items-center gap-2.5 p-4 text-[15px] font-semibold tracking-[-0.02em] sm:p-6"
           >
             <Image
               src="/favicon.png"
@@ -190,7 +247,7 @@ export function AuthSmokeShell({
       </section>
 
       {/* ---- Direita: conteúdo principal da etapa de autenticação ---- */}
-      <section className="relative z-[1] flex items-center justify-center px-5 py-16 sm:px-10">
+      <section className="relative z-[1] flex items-center justify-center px-4 pb-10 pt-16 sm:px-10 sm:py-16">
         <ThemeSwitch
           theme={theme}
           onToggle={() => setTheme(dark ? "light" : "dark")}
@@ -218,7 +275,7 @@ export function ThemeSwitch({
       onClick={onToggle}
       aria-label={dark ? "Alternar para tema claro" : "Alternar para tema escuro"}
       className={cn(
-        "absolute right-3 top-3 flex h-9 cursor-pointer items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--field)] pl-2.5 pr-3.5 text-[13px] font-medium shadow-[0_1px_2px_rgb(1_32_72/0.05)] transition-[transform,background-color,border-color] duration-300 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:right-6 sm:top-6",
+        "absolute right-3 top-3 flex h-11 cursor-pointer items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--field)] pl-3 pr-4 text-[13px] font-medium shadow-[0_1px_2px_rgb(1_32_72/0.05)] transition-[transform,background-color,border-color] duration-300 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:right-6 sm:top-6 sm:h-9 sm:pl-2.5 sm:pr-3.5",
         className,
       )}
     >

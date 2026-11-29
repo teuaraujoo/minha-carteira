@@ -541,7 +541,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
       </div>
 
       {/* Seção analítica: Gráfico de barras (6 meses) + Gastos por categoria (mês) */}
-      <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
+      <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr] [&>*]:min-w-0">
         <Card>
           <CardHeader>
             <CardTitle>Entradas vs Saídas (últimos 6 meses)</CardTitle>
@@ -550,7 +550,10 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <ChartContainer config={cashflowChartConfig} className="h-[270px] w-full">
+            <ChartContainer
+              config={cashflowChartConfig}
+              className="h-[220px] w-full sm:h-[270px]"
+            >
               <BarChart
                 data={monthlyFlowSeries}
                 margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
@@ -565,7 +568,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
                 <YAxis
                   tickLine={false}
                   axisLine={false}
-                  width={54}
+                  width={44}
                   tickFormatter={(value: number) =>
                     hideValues ? "•••" : `R$${Math.round(value / 1000)}k`
                   }
@@ -613,7 +616,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
           </CardHeader>
           <CardContent>
             {categorySpend.length === 0 ? (
-              <div className="flex h-[270px] flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/25 p-6 text-center">
+              <div className="flex min-h-[200px] flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/25 p-6 text-center sm:h-[270px]">
                 <p className="text-sm font-medium text-foreground">
                   Sem despesas registradas no mês
                 </p>
@@ -701,7 +704,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
 
       {/* Últimas movimentações da conta */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-3">
+        <CardHeader className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle>Últimas movimentações da conta</CardTitle>
             <CardDescription>
@@ -710,7 +713,10 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
           </div>
           <Link
             href={`/transactions?accountId=${account.id}`}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "w-full justify-center sm:w-auto",
+            )}
           >
             Ver todas
           </Link>
@@ -731,8 +737,91 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[540px] text-left text-sm">
+            <>
+              {/* Visão em cards no mobile (< 640px) */}
+              <ul className="space-y-2.5 sm:hidden">
+                {accountTransactions.map((tx) => {
+                  const isIncome = tx.type === "INCOME";
+                  const category = tx.categoryId
+                    ? categoriesById.get(tx.categoryId)
+                    : undefined;
+                  const categoryName = category?.name ?? "Sem categoria";
+                  const categoryColor = category?.color ?? "#64748B";
+                  const CategoryIcon = resolveCategoryIcon(categoryName);
+
+                  return (
+                    <li
+                      key={tx.id}
+                      className="rounded-xl border border-border/80 bg-muted/20 p-3.5"
+                    >
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span
+                            className={cn(
+                              "flex size-8 shrink-0 items-center justify-center rounded-lg",
+                              isIncome
+                                ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                                : "bg-rose-500/12 text-rose-600 dark:text-rose-400",
+                            )}
+                          >
+                            {isIncome ? (
+                              <ArrowUpRight className="size-4" aria-hidden="true" />
+                            ) : (
+                              <ArrowDownLeft className="size-4" aria-hidden="true" />
+                            )}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-foreground">
+                              {tx.description}
+                            </p>
+                            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                              <span
+                                className="inline-flex size-4 shrink-0 items-center justify-center rounded text-white"
+                                style={{ backgroundColor: categoryColor }}
+                              >
+                                <CategoryIcon className="size-2.5" aria-hidden="true" />
+                              </span>
+                              <span className="truncate">{categoryName}</span>
+                            </p>
+                          </div>
+                        </div>
+
+                        <span
+                          className={cn(
+                            "shrink-0 text-sm font-semibold tabular-nums",
+                            isIncome
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-foreground",
+                          )}
+                        >
+                          {isIncome ? "+ " : "- "}
+                          {formatDisplayCurrency(tx.amount, hideValues)}
+                        </span>
+                      </div>
+
+                      <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border/60 pt-2">
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          {formatIsoDatePtBr(tx.transactionDate)}
+                        </span>
+                        {tx.status === "CONFIRMED" ? (
+                          <Badge variant="success">
+                            <CheckCircle2 className="size-3" aria-hidden="true" />
+                            Confirmada
+                          </Badge>
+                        ) : (
+                          <Badge variant="warning">
+                            <Clock3 className="size-3" aria-hidden="true" />
+                            Pendente
+                          </Badge>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <div className="hidden overflow-x-auto sm:block">
+                <table className="w-full min-w-[540px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs text-muted-foreground">
                     <th className="pb-2.5 font-medium">Descrição</th>
@@ -816,6 +905,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </CardContent>
       </Card>

@@ -33,6 +33,7 @@ import {
   AuthLabel,
   ThemeSwitch,
   createRiseMotion,
+  useAuthTheme,
   type AuthTheme,
 } from "@/components/ui/auth-smoke-shell";
 import {
@@ -117,7 +118,7 @@ export function SmokeRegister({
   className,
 }: SmokeRegisterProps) {
   const router = useRouter();
-  const [theme, setTheme] = useState<AuthTheme>(defaultTheme);
+  const [theme, setTheme] = useAuthTheme(defaultTheme);
   const [step, setStep] = useState<1 | 2>(1);
   const [step2Submitted, setStep2Submitted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -266,7 +267,7 @@ export function SmokeRegister({
       <header className="relative z-10 flex items-center justify-between px-4 pt-4 sm:px-6 sm:pt-6">
         <Link
           href={loginHref}
-          className="inline-flex items-center gap-2 text-[14px] font-semibold tracking-[-0.02em] text-[var(--ink)] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 text-[14px] font-semibold tracking-[-0.02em] text-[var(--ink)] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)] sm:min-h-0 sm:min-w-0 sm:justify-start"
         >
           <Image
             src="/favicon.png"
@@ -306,7 +307,7 @@ export function SmokeRegister({
         <ThemeSwitch
           theme={theme}
           onToggle={() => setTheme(dark ? "light" : "dark")}
-          className="static sm:static"
+          className="static h-11 sm:static sm:h-9"
         />
       </header>
 
@@ -470,7 +471,7 @@ export function SmokeRegister({
                             aria-describedby={
                               errors.phone ? phoneErrorId : undefined
                             }
-                            className="h-full w-full bg-transparent px-3.5 text-[15px] tabular-nums text-[var(--ink)] outline-none placeholder:text-[var(--muted)]/60"
+                            className="h-full w-full bg-transparent px-3.5 text-base tabular-nums text-[var(--ink)] outline-none placeholder:text-[var(--muted)]/60 sm:text-[15px]"
                           />
                         </div>
                       )}
@@ -591,7 +592,7 @@ export function SmokeRegister({
                 setStep2Submitted(false);
                 setStep(1);
               }}
-              className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-medium text-[var(--muted)] transition-colors hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 px-3 text-[13px] font-medium text-[var(--muted)] transition-colors hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)] sm:min-h-0 sm:px-0"
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" />
               <span>Voltar para dados pessoais</span>
@@ -658,7 +659,7 @@ function PasswordField({
           type="button"
           onClick={onToggleVisibility}
           aria-label={visible ? `Ocultar ${label.toLowerCase()}` : `Mostrar ${label.toLowerCase()}`}
-          className="absolute right-2 top-1/2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+          className="absolute right-1 top-1/2 flex size-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:right-2 sm:size-8"
         >
           {visible ? (
             <EyeOff className="size-4" aria-hidden="true" />

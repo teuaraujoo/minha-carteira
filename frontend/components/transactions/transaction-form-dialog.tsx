@@ -291,15 +291,17 @@ export function TransactionFormDialog({
               onClick={() => handleKindChange("INCOME")}
               aria-pressed={isIncome}
               className={cn(
-                "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium transition-colors sm:gap-2 sm:px-3 sm:text-sm",
                 "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                 isIncome
                   ? "bg-emerald-600 text-white shadow-xs dark:bg-emerald-500"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <ArrowUpRight className="size-4" aria-hidden="true" />
-              Receita (Entrada)
+              <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
+              <span>
+                Receita <span className="hidden sm:inline">(Entrada)</span>
+              </span>
             </button>
 
             <button
@@ -307,15 +309,17 @@ export function TransactionFormDialog({
               onClick={() => handleKindChange("EXPENSE")}
               aria-pressed={!isIncome}
               className={cn(
-                "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium transition-colors sm:gap-2 sm:px-3 sm:text-sm",
                 "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                 !isIncome
                   ? "bg-rose-600 text-white shadow-xs dark:bg-rose-500"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <ArrowDownLeft className="size-4" aria-hidden="true" />
-              Despesa (Saída)
+              <ArrowDownLeft className="size-4 shrink-0" aria-hidden="true" />
+              <span>
+                Despesa <span className="hidden sm:inline">(Saída)</span>
+              </span>
             </button>
           </div>
 

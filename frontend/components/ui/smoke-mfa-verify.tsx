@@ -101,28 +101,6 @@ export function SmokeMfaVerify({
     }
   }, [email]);
 
-  useEffect(() => {
-    if (onSubmit) return;
-
-    let active = true;
-    authService
-      .getOnboardingStatus()
-      .then((status) => {
-        if (!active) return;
-        if (status.active) {
-          savePendingAuthEmail(status.email);
-          router.replace(`/register?email=${encodeURIComponent(status.email)}`);
-        }
-      })
-      .catch(() => {
-        // Ignora falha ao consultar onboarding na verificação de rota.
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [onSubmit, router]);
-
   const groupId = useId();
   const codeErrorId = useId();
 
@@ -330,10 +308,10 @@ export function SmokeMfaVerify({
       defaultTheme={defaultTheme}
       className={className}
     >
-      <motion.div {...createRiseMotion(reduce, 1)} className="mb-6">
+      <motion.div {...createRiseMotion(reduce, 1)} className="mb-4 sm:mb-6">
         <Link
           href={backHref}
-          className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--muted)] transition-colors hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]"
+          className="inline-flex min-h-11 items-center gap-1.5 py-2 text-[13px] font-medium text-[var(--muted)] transition-colors hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)] sm:min-h-0 sm:py-0"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           <span>{sanitizedEmail ? "Alterar e-mail" : "Voltar para o login"}</span>
@@ -342,7 +320,7 @@ export function SmokeMfaVerify({
 
       <motion.h1
         {...createRiseMotion(reduce, 2)}
-        className="text-[34px] font-semibold leading-none tracking-[-0.045em]"
+        className="text-[28px] font-semibold leading-[1.08] tracking-[-0.045em] sm:text-[34px] sm:leading-none"
       >
         {title}
       </motion.h1>
@@ -374,7 +352,7 @@ export function SmokeMfaVerify({
             role="group"
             aria-label="Código de verificação de 6 dígitos"
             aria-describedby={errors.code ? codeErrorId : undefined}
-            className="mt-2 grid grid-cols-6 gap-2 sm:gap-2.5"
+            className="mt-2 grid grid-cols-6 gap-1.5 sm:gap-2.5"
           >
             {digits.map((digit, index) => (
               <input
@@ -460,7 +438,7 @@ export function SmokeMfaVerify({
             type="button"
             onClick={handleResend}
             disabled={!!busy}
-            className="cursor-pointer font-medium text-[var(--ink)] underline underline-offset-2 transition-colors hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            className="inline-flex min-h-11 cursor-pointer items-center px-2 font-medium text-[var(--ink)] underline underline-offset-2 transition-colors hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:min-h-0 sm:px-0"
           >
             {busy === "resend" ? "Reenviando..." : "Reenviar código"}
           </button>

@@ -159,10 +159,10 @@ export function AccountWalletCard({
       </div>
 
       {/* Centro: saldo atual + instituição financeira (ou saldo inicial) */}
-      <div className="relative z-10 flex flex-wrap items-end justify-between gap-x-3 gap-y-1.5">
+      <div className="relative z-10 flex items-end justify-between gap-2 @[310px]:gap-3">
         <div className="min-w-0 flex-1">
           <p className={cn("whitespace-nowrap text-xs font-medium", textMuted)}>Saldo atual</p>
-          <p className="mt-0.5 whitespace-nowrap text-[clamp(1.1875rem,6.7cqi,1.75rem)] font-bold tracking-tight tabular-nums">
+          <p className="mt-0.5 truncate text-[clamp(1.125rem,6.4cqi,1.75rem)] font-bold tracking-tight tabular-nums">
             {formatDisplayCurrency(account.currentBalance, hideValues)}
           </p>
         </div>
@@ -178,7 +178,7 @@ export function AccountWalletCard({
           ) : (
             <>
               <p className={cn("whitespace-nowrap text-[11px] font-medium", textMuted)}>Saldo inicial</p>
-              <p className="mt-0.5 whitespace-nowrap text-xs font-semibold tabular-nums @[310px]:text-sm">
+              <p className="mt-0.5 max-w-28 truncate text-xs font-semibold tabular-nums @[310px]:max-w-none @[310px]:text-sm">
                 {formatDisplayCurrency(account.initialBalance, hideValues)}
               </p>
             </>
@@ -190,7 +190,7 @@ export function AccountWalletCard({
       <div
         className={cn(
           "relative z-10 flex items-end justify-between gap-3",
-          hasNotch && "pr-40",
+          hasNotch && "pr-36 @[310px]:pr-40",
         )}
       >
         <div className="min-w-0">

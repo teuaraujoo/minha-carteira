@@ -212,12 +212,12 @@ export default function AccountsPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-col items-stretch gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
               {/* Filtro de status */}
               <div
                 role="group"
                 aria-label="Filtrar contas por status"
-                className="inline-flex items-center rounded-full border border-border bg-muted/60 p-1"
+                className="inline-flex w-full items-center justify-between rounded-full border border-border bg-muted/60 p-1 sm:w-auto sm:justify-start"
               >
                 {(
                   [
@@ -234,7 +234,7 @@ export default function AccountsPage() {
                       onClick={() => setStatusFilter(option.key)}
                       aria-pressed={active}
                       className={cn(
-                        "cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors",
+                        "flex-1 cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors sm:flex-initial sm:py-1",
                         "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                         active
                           ? "bg-card text-foreground shadow-xs"
@@ -251,14 +251,14 @@ export default function AccountsPage() {
               <div
                 role="group"
                 aria-label="Modo de visualização"
-                className="inline-flex items-center rounded-full border border-border bg-muted/60 p-1"
+                className="inline-flex w-full items-center rounded-full border border-border bg-muted/60 p-1 sm:w-auto"
               >
                 <button
                   type="button"
                   onClick={() => setViewMode("stack")}
                   aria-pressed={viewMode === "stack"}
                   className={cn(
-                    "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors",
+                    "inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors sm:flex-initial sm:py-1",
                     "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                     viewMode === "stack"
                       ? "bg-card text-foreground shadow-xs"
@@ -273,7 +273,7 @@ export default function AccountsPage() {
                   onClick={() => setViewMode("grid")}
                   aria-pressed={viewMode === "grid"}
                   className={cn(
-                    "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors",
+                    "inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors sm:flex-initial sm:py-1",
                     "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                     viewMode === "grid"
                       ? "bg-card text-foreground shadow-xs"
@@ -285,7 +285,11 @@ export default function AccountsPage() {
                 </button>
               </div>
 
-              <Button type="button" onClick={openCreateDialog}>
+              <Button
+                type="button"
+                onClick={openCreateDialog}
+                className="w-full sm:w-auto"
+              >
                 <Plus className="size-4" aria-hidden="true" />
                 Nova conta
               </Button>

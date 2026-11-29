@@ -48,12 +48,12 @@ function DialogContent({
   return (
     <DialogPortal>
       <DialogBackdrop />
-      <DialogPrimitive.Viewport className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain p-4 sm:p-6">
+      <DialogPrimitive.Viewport className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain p-3 sm:items-center sm:p-6">
         <DialogPrimitive.Popup
           data-slot="dialog-content"
           className={cn(
-            "relative w-full max-w-lg rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-xl outline-none",
-            "max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain",
+            "relative my-auto w-full max-w-lg rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-xl outline-none sm:p-6",
+            "max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain sm:max-h-[calc(100dvh-3rem)]",
             "transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none",
             "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
             "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
@@ -67,7 +67,7 @@ function DialogContent({
               type="button"
               aria-label="Fechar janela"
               className={cn(
-                "absolute top-4 right-4 inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors",
+                "absolute top-3 right-3 inline-flex size-10 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors sm:top-4 sm:right-4 sm:size-8",
                 "hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
               )}
             >

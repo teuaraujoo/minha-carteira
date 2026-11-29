@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  useEffect,
   useId,
   useState,
   type ButtonHTMLAttributes,
@@ -76,7 +75,6 @@ export function SmokeLogin({
   const router = useRouter();
   const [step, setStep] = useState<"email" | "password">("email");
   const [showPassword, setShowPassword] = useState(false);
-  const [checkingOnboarding, setCheckingOnboarding] = useState(!onSubmit);
   const [busy, setBusy] = useState<null | "form" | "google">(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const reduce = useReducedMotion();
@@ -102,30 +100,6 @@ export function SmokeLogin({
   });
 
   const currentEmail = useWatch({ control, name: "email" }) ?? "";
-
-  useEffect(() => {
-    if (onSubmit) return;
-
-    let active = true;
-    authService
-      .getOnboardingStatus()
-      .then((status) => {
-        if (!active) return;
-        if (status.active) {
-          savePendingAuthEmail(status.email);
-          router.replace(`/register?email=${encodeURIComponent(status.email)}`);
-          return;
-        }
-        setCheckingOnboarding(false);
-      })
-      .catch(() => {
-        if (active) setCheckingOnboarding(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [onSubmit, router]);
 
   const handleBackToEmail = () => {
     setStep("email");
@@ -210,7 +184,7 @@ export function SmokeLogin({
     >
       <motion.h1
         {...createRiseMotion(reduce, 2)}
-        className="text-[34px] font-semibold leading-none tracking-[-0.045em]"
+        className="text-[28px] font-semibold leading-[1.08] tracking-[-0.045em] sm:text-[34px] sm:leading-none"
       >
         {title}
       </motion.h1>
@@ -242,12 +216,7 @@ export function SmokeLogin({
       </motion.div>
 
       <form onSubmit={submitForm} noValidate className="space-y-4">
-        {checkingOnboarding ? (
-          <div className="flex items-center justify-center gap-2 py-8 text-[13px] text-[var(--muted)]">
-            <LoaderCircle className="size-4 animate-spin" />
-            <span>Verificando sessão de cadastro...</span>
-          </div>
-        ) : step === "email" ? (
+        {step === "email" ? (
           <motion.div {...createRiseMotion(reduce, 6)}>
             <AuthLabel htmlFor={emailId}>E-mail de acesso</AuthLabel>
             <input
@@ -283,7 +252,7 @@ export function SmokeLogin({
               <button
                 type="button"
                 onClick={handleBackToEmail}
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[12px] font-medium text-[var(--accent)] hover:underline"
+                className="-my-2 inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 px-2 text-[12px] font-medium text-[var(--accent)] hover:underline sm:min-h-0 sm:py-1"
               >
                 <ArrowLeft className="size-3.5" aria-hidden="true" />
                 Alterar
@@ -303,7 +272,7 @@ export function SmokeLogin({
                   aria-describedby={errors.password ? passwordErrorId : undefined}
                   className={cn(
                     AUTH_FIELD_CLASS,
-                    "pr-11",
+                    "pr-12",
                     errors.password &&
                       "border-[var(--error)] focus:border-[var(--error)]",
                   )}
@@ -313,7 +282,7 @@ export function SmokeLogin({
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? "Ocultar senha" : "Exibir senha"}
-                  className="absolute inset-y-0 right-3 flex cursor-pointer items-center text-[var(--muted)] hover:text-[var(--ink)]"
+                  className="absolute right-1 top-1/2 flex size-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--ink)] sm:right-2 sm:size-9"
                 >
                   {showPassword ? (
                     <EyeOff className="size-4" aria-hidden="true" />
@@ -344,23 +313,21 @@ export function SmokeLogin({
           </p>
         )}
 
-        {!checkingOnboarding && (
-          <motion.div {...createRiseMotion(reduce, 7)} className="pt-2">
-            <button
-              type="submit"
-              disabled={!!busy}
-              className={AUTH_PRIMARY_BUTTON_CLASS}
-            >
-              {busy === "form" ? (
-                <LoaderCircle className="size-[18px] animate-spin" />
-              ) : step === "email" ? (
-                "Continuar"
-              ) : (
-                "Entrar"
-              )}
-            </button>
-          </motion.div>
-        )}
+        <motion.div {...createRiseMotion(reduce, 7)} className="pt-2">
+          <button
+            type="submit"
+            disabled={!!busy}
+            className={AUTH_PRIMARY_BUTTON_CLASS}
+          >
+            {busy === "form" ? (
+              <LoaderCircle className="size-[18px] animate-spin" />
+            ) : step === "email" ? (
+              "Continuar"
+            ) : (
+              "Entrar"
+            )}
+          </button>
+        </motion.div>
       </form>
 
       <motion.p

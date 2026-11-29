@@ -99,7 +99,7 @@ function ExpandedSupportCard() {
         rel="noopener noreferrer"
         className={cn(
           buttonVariants({ size: "sm" }),
-          "mt-3 w-full rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500",
+          "mt-3 min-h-11 w-full rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 md:min-h-8 dark:bg-emerald-600 dark:hover:bg-emerald-500",
         )}
       >
         <span>Falar no WhatsApp</span>

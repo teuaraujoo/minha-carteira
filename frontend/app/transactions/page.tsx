@@ -345,11 +345,11 @@ export default function TransactionsPage() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2 sm:flex sm:items-center sm:gap-2.5">
                 <Button
                   type="button"
                   onClick={() => openTransactionDialog("INCOME")}
-                  className="bg-emerald-600 text-white hover:bg-emerald-600/90 dark:bg-emerald-500 dark:hover:bg-emerald-500/90"
+                  className="w-full bg-emerald-600 text-white hover:bg-emerald-600/90 sm:w-auto dark:bg-emerald-500 dark:hover:bg-emerald-500/90"
                 >
                   <ArrowUpRight className="size-4" aria-hidden="true" />
                   Lançar receita
@@ -359,7 +359,7 @@ export default function TransactionsPage() {
                   type="button"
                   variant="outline"
                   onClick={() => openTransactionDialog("EXPENSE")}
-                  className="border-rose-500/35 bg-rose-500/10 text-rose-700 hover:bg-rose-500/20 dark:text-rose-300"
+                  className="w-full border-rose-500/35 bg-rose-500/10 text-rose-700 hover:bg-rose-500/20 sm:w-auto dark:text-rose-300"
                 >
                   <ArrowDownLeft className="size-4" aria-hidden="true" />
                   Lançar despesa
@@ -502,26 +502,39 @@ export default function TransactionsPage() {
                 </SelectContent>
               </Select>
 
-              {/* Filtro por data inicial */}
-              <Input
-                type="date"
-                value={dateFrom}
-                onChange={(event) => setDateFrom(event.target.value)}
-                aria-label="Data inicial"
-                title="Data inicial"
-              />
+              {/* Filtros por data inicial e final agrupados lado a lado a partir de 380px */}
+              <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2 sm:contents">
+                <div>
+                  <span className="mb-1 block text-[11px] font-medium text-muted-foreground sm:hidden">
+                    Data inicial
+                  </span>
+                  <Input
+                    type="date"
+                    value={dateFrom}
+                    onChange={(event) => setDateFrom(event.target.value)}
+                    aria-label="Data inicial"
+                    title="Data inicial"
+                    className="px-2.5 sm:px-3"
+                  />
+                </div>
 
-              {/* Filtro por data final */}
-              <Input
-                type="date"
-                value={dateTo}
-                onChange={(event) => setDateTo(event.target.value)}
-                aria-label="Data final"
-                title="Data final"
-              />
+                <div>
+                  <span className="mb-1 block text-[11px] font-medium text-muted-foreground sm:hidden">
+                    Data final
+                  </span>
+                  <Input
+                    type="date"
+                    value={dateTo}
+                    onChange={(event) => setDateTo(event.target.value)}
+                    aria-label="Data final"
+                    title="Data final"
+                    className="px-2.5 sm:px-3"
+                  />
+                </div>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="flex flex-col items-stretch justify-between gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span>
                   Exibindo{" "}
@@ -537,24 +550,25 @@ export default function TransactionsPage() {
               </div>
 
               {/* Limpar filtros e ordenação por data ou valor */}
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={clearFilters}
                   disabled={!hasActiveFilters}
-                  className="h-9 gap-1.5"
+                  className="h-9 w-full gap-1.5 sm:w-auto"
                 >
                   <RotateCcw className="size-3.5" aria-hidden="true" />
                   Limpar filtros
                 </Button>
 
-                <span className="text-xs font-medium text-muted-foreground">
-                  Ordenar por
-                </span>
-                <div className="w-52">
-                  <Select
+                <div className="flex items-center gap-2">
+                  <span className="shrink-0 text-xs font-medium text-muted-foreground">
+                    Ordenar por
+                  </span>
+                  <div className="w-full sm:w-52">
+                    <Select
                     value={sortOption}
                     items={SORT_OPTIONS}
                     onValueChange={(value) => {
@@ -586,6 +600,7 @@ export default function TransactionsPage() {
                       </SelectItem>
                     </SelectContent>
                   </Select>
+                  </div>
                 </div>
               </div>
             </div>

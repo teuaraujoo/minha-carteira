@@ -165,12 +165,12 @@ export default function CategoriesPage() {
                 </h2>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-col items-stretch gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
                 {/* Filtro de status similar ao módulo de contas */}
                 <div
                   role="group"
                   aria-label="Filtrar categorias por status"
-                  className="inline-flex items-center rounded-full border border-border bg-muted/60 p-1"
+                  className="inline-flex w-full items-center justify-between rounded-full border border-border bg-muted/60 p-1 sm:w-auto sm:justify-start"
                 >
                   {(
                     [
@@ -187,7 +187,7 @@ export default function CategoriesPage() {
                         onClick={() => setStatusFilter(option.key)}
                         aria-pressed={active}
                         className={cn(
-                          "cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors",
+                          "flex-1 cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors sm:flex-initial sm:py-1",
                           "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                           active
                             ? "bg-card text-foreground shadow-xs"
@@ -200,7 +200,11 @@ export default function CategoriesPage() {
                   })}
                 </div>
 
-                <Button type="button" onClick={openCreateDialog}>
+                <Button
+                  type="button"
+                  onClick={openCreateDialog}
+                  className="w-full sm:w-auto"
+                >
                   <Plus className="size-4" aria-hidden="true" />
                   Nova categoria
                 </Button>
@@ -254,7 +258,7 @@ export default function CategoriesPage() {
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
+            <div className="flex flex-col items-stretch justify-between gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
               <span className="text-xs text-muted-foreground">
                 Exibindo{" "}
                 <strong className="font-semibold text-foreground">
@@ -273,7 +277,7 @@ export default function CategoriesPage() {
                 size="sm"
                 onClick={clearFilters}
                 disabled={!hasActiveFilters}
-                className="h-9 gap-1.5"
+                className="h-9 w-full gap-1.5 sm:w-auto"
               >
                 <RotateCcw className="size-3.5" aria-hidden="true" />
                 Limpar filtros

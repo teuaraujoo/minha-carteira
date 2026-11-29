@@ -132,6 +132,17 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [mobileOpen]);
+
   const handleLogout = async () => {
     if (loggingOut) return;
     setLoggingOut(true);
@@ -163,16 +174,53 @@ export function AppShell({ children }: { children: ReactNode }) {
           Ir para o conteúdo
         </a>
 
+        {mobileOpen ? (
+          <div
+            aria-hidden="true"
+            onClick={() => setMobileOpen(false)}
+            className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[1px] md:hidden"
+          />
+        ) : null}
+
         <aside
           id="app-navigation"
           className={cn(
-            "border-b border-sidebar-border bg-sidebar text-sidebar-foreground",
-            "md:sticky md:top-0 md:flex md:h-dvh md:shrink-0 md:flex-col md:overflow-x-hidden md:overflow-y-auto md:border-b-0 md:border-r",
-            "md:transition-[width] md:duration-200 md:ease-out motion-reduce:md:transition-none",
-            mobileOpen ? "block" : "hidden",
+            "fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col overflow-x-hidden overflow-y-auto border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl transition-transform duration-200 ease-out motion-reduce:transition-none",
+            "md:sticky md:top-0 md:z-auto md:h-dvh md:max-w-none md:shrink-0 md:translate-x-0 md:shadow-none md:transition-[width]",
+            mobileOpen
+              ? "translate-x-0 visible"
+              : "-translate-x-full invisible pointer-events-none md:visible md:pointer-events-auto",
             collapsed ? "md:w-16" : "md:w-60",
           )}
         >
+          <div className="flex h-16 shrink-0 items-center justify-between border-b border-sidebar-border px-4 md:hidden">
+            <Link
+              href="/"
+              onClick={() => setMobileOpen(false)}
+              className="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em] text-sidebar-foreground"
+            >
+              <Image
+                src="/icon.png"
+                alt=""
+                width={36}
+                height={36}
+                className="size-7 shrink-0 object-contain"
+                priority
+              />
+              <span>Minha Carteira</span>
+            </Link>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-11 shrink-0"
+              aria-label="Fechar navegação"
+              onClick={() => setMobileOpen(false)}
+            >
+              <X aria-hidden="true" />
+            </Button>
+          </div>
+
           <div className="hidden h-16 shrink-0 items-center justify-center border-b border-sidebar-border px-3 md:flex">
             <Link
               href="/"
@@ -226,7 +274,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                         aria-current={active ? "page" : undefined}
                         onClick={() => setMobileOpen(false)}
                         className={cn(
-                          "flex min-h-9 items-center rounded-lg px-3.5 text-sm font-medium outline-none transition-colors",
+                          "flex min-h-11 items-center rounded-lg px-3.5 text-sm font-medium outline-none transition-colors md:min-h-9",
                           "motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
                           active
                             ? "bg-sidebar-primary text-sidebar-primary-foreground"
@@ -260,8 +308,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="flex min-w-0 items-center gap-2">
               <Button
                 variant="ghost"
-                size="icon-sm"
-                className="shrink-0 md:hidden motion-reduce:transition-none"
+                size="icon"
+                className="size-11 shrink-0 md:hidden motion-reduce:transition-none"
                 aria-label={mobileOpen ? "Fechar navegação" : "Abrir navegação"}
                 aria-expanded={mobileOpen}
                 aria-controls="app-navigation"
@@ -306,7 +354,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <details className="group relative">
                 <summary
                   className={cn(
-                    "flex size-9 cursor-pointer list-none items-center justify-center rounded-lg text-muted-foreground",
+                    "flex size-11 cursor-pointer list-none items-center justify-center rounded-lg text-muted-foreground md:size-9",
                     "outline-none transition-colors hover:bg-muted hover:text-foreground",
                     "motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden",
                   )}
@@ -315,7 +363,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Bell className="size-5" aria-hidden="true" />
                   <span
                     className={cn(
-                      "absolute right-1 top-1 flex size-4 items-center justify-center rounded-full",
+                      "absolute right-1.5 top-1.5 flex size-4 items-center justify-center rounded-full md:right-1 md:top-1",
                       "bg-primary text-[10px] font-semibold text-primary-foreground",
                     )}
                     aria-hidden="true"
@@ -351,7 +399,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <details className="group relative">
                 <summary
                   className={cn(
-                    "flex size-9 cursor-pointer list-none items-center justify-center rounded-full bg-secondary text-secondary-foreground",
+                    "flex size-11 cursor-pointer list-none items-center justify-center rounded-full bg-secondary text-secondary-foreground md:size-9",
                     "outline-none transition-colors hover:ring-2 hover:ring-ring",
                     "motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden",
                   )}
@@ -378,7 +426,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Link
                     href="/profile"
                     className={cn(
-                      "flex items-center gap-2 rounded-lg px-3 py-2 text-sm outline-none transition-colors",
+                      "flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm outline-none transition-colors md:min-h-0",
                       "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
                     )}
                   >
@@ -388,7 +436,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Link
                     href="/settings"
                     className={cn(
-                      "flex items-center gap-2 rounded-lg px-3 py-2 text-sm outline-none transition-colors",
+                      "flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm outline-none transition-colors md:min-h-0",
                       "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
                     )}
                   >
@@ -401,7 +449,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     onClick={handleLogout}
                     disabled={loggingOut}
                     className={cn(
-                      "flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-destructive outline-none transition-colors",
+                      "flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-destructive outline-none transition-colors md:min-h-0",
                       "hover:bg-destructive/15 focus-visible:bg-destructive/15 focus-visible:ring-2 focus-visible:ring-destructive/40",
                       "disabled:cursor-not-allowed disabled:opacity-75 motion-reduce:transition-none",
                     )}

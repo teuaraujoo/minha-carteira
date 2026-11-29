@@ -249,10 +249,13 @@ export function AccountPreviewPanel({
         </CardContent>
       </div>
 
-      <CardFooter className="flex flex-wrap items-center justify-between gap-2.5 border-t border-border/70 pt-4">
+      <CardFooter className="flex flex-col items-stretch gap-2.5 border-t border-border/70 pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <Link
           href={`/transactions?accountId=${account.id}`}
-          className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+          className={cn(
+            buttonVariants({ variant: "outline", size: "sm" }),
+            "w-full justify-center sm:w-auto",
+          )}
         >
           <Plus className="size-3.5" aria-hidden="true" />
           Nova movimentação
@@ -260,7 +263,10 @@ export function AccountPreviewPanel({
 
         <Link
           href={`/accounts/${account.id}`}
-          className={cn(buttonVariants({ variant: "default", size: "sm" }))}
+          className={cn(
+            buttonVariants({ variant: "default", size: "sm" }),
+            "w-full justify-center sm:w-auto",
+          )}
         >
           Ver detalhes completos
           <ExternalLink className="size-3.5" aria-hidden="true" />

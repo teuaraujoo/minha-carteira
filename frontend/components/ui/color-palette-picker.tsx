@@ -49,7 +49,7 @@ export function ColorPalettePicker({
               aria-pressed={selected}
               title={swatch.name}
               className={cn(
-                "size-8 cursor-pointer rounded-full border-2 transition-transform focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                "size-10 cursor-pointer rounded-full border-2 transition-transform focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-8",
                 selected
                   ? "scale-110 border-foreground ring-2 ring-accent ring-offset-2 ring-offset-card"
                   : "border-white/40 hover:scale-105",
@@ -64,7 +64,7 @@ export function ColorPalettePicker({
           htmlFor={customInputId}
           title="Escolher cor personalizada"
           className={cn(
-            "relative flex size-8 cursor-pointer items-center justify-center rounded-full border-2 transition-transform focus-within:ring-2 focus-within:ring-ring",
+            "relative flex size-10 cursor-pointer items-center justify-center rounded-full border-2 transition-transform focus-within:ring-2 focus-within:ring-ring sm:size-8",
             !isPresetSelected
               ? "scale-110 border-foreground ring-2 ring-accent ring-offset-2 ring-offset-card"
               : "border-dashed border-border bg-muted/60 text-muted-foreground hover:scale-105 hover:text-foreground",
@@ -90,7 +90,7 @@ export function ColorPalettePicker({
       </div>
 
       {/* Entrada direta de código hexadecimal */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <span
           className="size-5 shrink-0 rounded-md border border-border"
           style={{ backgroundColor: normalizedValue }}

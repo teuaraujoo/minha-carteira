@@ -58,7 +58,7 @@ function ChartContainer({
         data-slot="chart"
         data-chart={chartId}
         className={cn(
-          "flex aspect-video justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/60 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted/50 [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-surface]:outline-none",
+          "flex min-h-[200px] justify-center text-xs sm:aspect-video [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/60 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted/50 [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-surface]:outline-none",
           className,
         )}
         {...props}
@@ -182,7 +182,7 @@ function ChartTooltipContent({
   return (
     <div
       className={cn(
-        "grid min-w-36 items-start gap-1.5 rounded-xl border border-border/80 bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg",
+        "grid min-w-36 max-w-[calc(100vw-2rem)] items-start gap-1.5 rounded-xl border border-border/80 bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg",
         className,
       )}
     >
@@ -239,7 +239,7 @@ function ChartTooltipContent({
                   ) : null}
                   <div
                     className={cn(
-                      "flex flex-1 justify-between gap-4 leading-none",
+                      "flex flex-1 justify-between gap-2 leading-none sm:gap-4",
                       nestLabel ? "items-end" : "items-center",
                     )}
                   >

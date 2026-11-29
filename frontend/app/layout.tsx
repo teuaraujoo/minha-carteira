@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   applicationName: "Minha Carteira",
 };
 
-const themeInitScript = `(function(){try{var s=localStorage.getItem("mc-theme");var d=s==="dark"||(s!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var r=document.documentElement;var m=document.querySelector('meta[name="color-scheme"]');r.classList.toggle("dark",d);r.classList.toggle("light",!d);if(m&&(s==="light"||s==="dark"))m.setAttribute("content",s);}catch(e){}})();`;
+const themeInitScript = `(function(){try{var s=localStorage.getItem("mc-theme");var d=s==="dark";var r=document.documentElement;var m=document.querySelector('meta[name="color-scheme"]');r.classList.toggle("dark",d);r.classList.toggle("light",!d);if(m)m.setAttribute("content",d?"dark":"light");}catch(e){}})();`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

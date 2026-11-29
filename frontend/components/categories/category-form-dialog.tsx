@@ -178,8 +178,8 @@ export function CategoryFormDialog({
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           {/* Prévia rápida da categoria */}
-          <div className="flex items-center justify-between rounded-2xl border border-border/80 bg-muted/35 p-3.5">
-            <div className="flex items-center gap-3">
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-border/80 bg-muted/35 p-3.5">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
               <span
                 className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-background shadow-xs"
                 style={{
@@ -193,16 +193,19 @@ export function CategoryFormDialog({
                   "aria-hidden": true,
                 })}
               </span>
-              <div>
-                <p className="text-sm font-semibold text-foreground">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-foreground">
                   {watchedName.trim() || "Nome da categoria"}
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p className="truncate text-xs text-muted-foreground">
                   Prévia da exibição na listagem
                 </p>
               </div>
             </div>
-            <Badge variant={CATEGORY_STATUS_META[watchedStatus].badgeVariant}>
+            <Badge
+              variant={CATEGORY_STATUS_META[watchedStatus].badgeVariant}
+              className="shrink-0"
+            >
               {CATEGORY_STATUS_META[watchedStatus].label}
             </Badge>
           </div>

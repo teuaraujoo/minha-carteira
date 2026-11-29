@@ -183,7 +183,7 @@ export function AccountWalletStack({
                 onClick={() => onSelectAccount(account.id)}
                 aria-pressed={active}
                 className={cn(
-                  "cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                  "cursor-pointer rounded-full border px-3 py-2 text-xs font-medium transition-colors sm:py-1",
                   "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                   active
                     ? "border-primary bg-primary text-primary-foreground"

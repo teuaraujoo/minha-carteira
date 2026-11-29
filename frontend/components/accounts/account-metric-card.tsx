@@ -46,19 +46,19 @@ export function AccountMetricCard({
   return (
     <div
       className={cn(
-        "@container flex min-w-0 flex-col justify-between gap-1.5 px-3.5 py-3",
+        "@container flex min-w-0 flex-col justify-between gap-1.5 overflow-hidden px-3.5 py-3",
         surface === "card"
           ? "rounded-2xl border border-border bg-card shadow-xs"
           : "rounded-xl border border-border/80 bg-muted/40",
         className,
       )}
     >
-      <p className="whitespace-nowrap text-xs font-medium text-muted-foreground">
+      <p className="truncate text-xs font-medium text-muted-foreground">
         {label}
       </p>
       <p
         className={cn(
-          "whitespace-nowrap text-[15px] font-bold tracking-tight tabular-nums @[170px]:text-base @[210px]:text-lg",
+          "flex flex-wrap items-baseline gap-x-1.5 text-[15px] font-bold tracking-tight tabular-nums @[170px]:text-base @[210px]:text-lg",
           TONE_VALUE_CLASSES[tone],
         )}
       >
@@ -72,11 +72,11 @@ export function AccountMetricCard({
           value
         )}
         {secondaryNumber ? (
-          <span className="ml-1.5 text-xs font-medium text-muted-foreground">
+          <span className="text-xs font-medium text-muted-foreground">
             <AnimatedMetricNumber {...secondaryNumber} />
           </span>
         ) : secondaryValue ? (
-          <span className="ml-1.5 text-xs font-medium text-muted-foreground">
+          <span className="text-xs font-medium text-muted-foreground">
             {secondaryValue}
           </span>
         ) : null}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId } from "react";
+import { useEffect, useId, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import toast from "react-hot-toast";
@@ -105,6 +105,7 @@ export function AccountFormDialog({
   onSaved,
 }: AccountFormDialogProps) {
   const isEditing = Boolean(accountToEdit);
+  const [showMobilePreview, setShowMobilePreview] = useState(false);
   const nameId = useId();
   const nameErrorId = useId();
   const balanceId = useId();
@@ -324,7 +325,7 @@ export function AccountFormDialog({
                         })
                       }
                       className={cn(
-                        "cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors",
+                        "cursor-pointer rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors sm:px-2.5 sm:py-0.5",
                         active
                           ? "border-primary bg-primary text-primary-foreground"
                           : "border-border bg-muted/40 text-muted-foreground hover:text-foreground",
@@ -346,7 +347,7 @@ export function AccountFormDialog({
                       setValue("brand", "", { shouldDirty: true, shouldTouch: true })
                     }
                     className={cn(
-                      "cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors",
+                      "cursor-pointer rounded-xl border px-3 py-2 text-xs font-medium transition-colors sm:py-1.5",
                       !watchedValues.brand
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-border bg-background text-muted-foreground hover:bg-muted",
@@ -367,7 +368,7 @@ export function AccountFormDialog({
                           })
                         }
                         className={cn(
-                          "cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors",
+                          "cursor-pointer rounded-xl border px-3 py-2 text-xs font-medium transition-colors sm:py-1.5",
                           active
                             ? "border-primary bg-primary text-primary-foreground"
                             : "border-border bg-background text-muted-foreground hover:bg-muted",
@@ -402,18 +403,36 @@ export function AccountFormDialog({
               </div>
             </div>
 
-            {/* Prévia ao vivo do card */}
-            <div className="space-y-2.5 rounded-2xl border border-border/80 bg-muted/30 p-4">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                  Prévia do cartão
+            {/* Prévia ao vivo do card (recolhida por padrão abaixo de lg para reduzir scroll no mobile) */}
+            <div className="space-y-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowMobilePreview((prev) => !prev)}
+                aria-expanded={showMobilePreview}
+                className="w-full lg:hidden"
+              >
+                {showMobilePreview ? "Ocultar prévia do cartão" : "Ver prévia do cartão"}
+              </Button>
+
+              <div
+                className={cn(
+                  "space-y-2.5 rounded-2xl border border-border/80 bg-muted/30 p-4",
+                  !showMobilePreview && "hidden lg:block",
+                )}
+              >
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Prévia do cartão
+                  </p>
+                  <span className="text-[11px] text-muted-foreground">Tempo real</span>
+                </div>
+                <AccountWalletCard account={previewAccount} isFront />
+                <p className="text-xs text-muted-foreground">
+                  Você pode alterar cor, nome, bandeira ou instituição a qualquer momento.
                 </p>
-                <span className="text-[11px] text-muted-foreground">Tempo real</span>
               </div>
-              <AccountWalletCard account={previewAccount} isFront />
-              <p className="text-xs text-muted-foreground">
-                Você pode alterar cor, nome, bandeira ou instituição a qualquer momento.
-              </p>
             </div>
           </div>
 

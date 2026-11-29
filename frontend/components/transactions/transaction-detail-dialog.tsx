@@ -97,7 +97,7 @@ export function TransactionDetailDialog({
             <Badge variant={statusMeta.badgeVariant}>{statusMeta.label}</Badge>
           </div>
 
-          <DialogTitle className="pt-1 text-xl">
+          <DialogTitle className="pt-1 text-xl break-words">
             {transaction.description}
           </DialogTitle>
           <DialogDescription>
@@ -198,12 +198,12 @@ export function TransactionDetailDialog({
 
         <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-between">
           {isPendingIncome ? (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
               <Button
                 type="button"
                 variant="outline"
                 onClick={handleConfirm}
-                className="border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+                className="w-full border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 sm:w-auto dark:text-emerald-300"
               >
                 <Check className="size-4" aria-hidden="true" />
                 Confirmar receita
@@ -212,19 +212,19 @@ export function TransactionDetailDialog({
                 type="button"
                 variant="destructive"
                 onClick={handleDelete}
+                className="w-full sm:w-auto"
               >
                 <Trash2 className="size-4" aria-hidden="true" />
                 Excluir
               </Button>
             </div>
-          ) : (
-            <div />
-          )}
+          ) : null}
 
           <Button
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
+            className={cn("w-full sm:w-auto", !isPendingIncome && "sm:ml-auto")}
           >
             Fechar
           </Button>
