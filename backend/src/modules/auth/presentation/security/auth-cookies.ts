@@ -9,10 +9,10 @@ export const AUTH_COOKIE_NAMES = {
 } as const;
 
 export const AUTH_COOKIE_PATHS = {
-  access: "/api/v1",
-  refresh: "/api/v1/auth",
-  onboarding: "/api/v1/auth",
-  csrf: "/api/v1",
+  access: "/",
+  refresh: "/",
+  onboarding: "/",
+  csrf: "/",
 } as const;
 
 const sharedCookieOptions: Pick<CookieOptions, "httpOnly" | "secure" | "sameSite"> = {
