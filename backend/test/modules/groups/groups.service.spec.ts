@@ -246,3 +246,47 @@ test("bloqueia convite para grupo quando não há amizade aceita e permite contr
   assert.equal(contributed.groupAmount, 250);
   assert.ok(contributed.contribution.transactionId);
 });
+
+test("impede saída do criador, permite remoção de membro pelo criador e bloqueia edição/contribuição em grupo encerrado", async () => {
+  const store = new InMemoryGroupStore();
+  const memberRepo: IGroupMemberRepository = {
+    findByGroupAndUser: (g, u) => store.findByGroupAndUser(g, u),
+    findById: (id) => store.findByIdMember(id),
+    upsertInvite: (i) => store.upsertInvite(i),
+    updateStatus: (p) => store.updateStatus(p),
+    listByGroup: () => store.listMembersByGroup(),
+    listPendingInvitesByUser: () => store.listPendingInvitesByUser(),
+    userExistsAndActive: () => store.userExistsAndActive(),
+  };
+  const contributionRepo: IGroupContributionRepository = {
+    findActiveAccountForUser: (a, u) => store.findActiveAccountForUser(a, u),
+    recordContributionWithTransaction: (i) => store.recordContributionWithTransaction(i),
+    listByGroup: (p) => store.listContributionsByGroup(p),
+    getSeriesByGroup: () => store.getSeriesByGroup(),
+  };
+
+  const friendships = new StubFriendshipsService();
+  friendships.friends.add("u1:u2");
+  const service = new GroupsService(store, memberRepo, contributionRepo, friendships as unknown as FriendshipsService);
+
+  const created = await service.createGroup({ ownerId: "u1", name: "Reserva", goal: 500 });
+  await assert.rejects(() => service.leaveGroup({ groupId: created.id, userId: "u1" }), /criador do grupo/);
+
+  const invited = await service.inviteFriend({ groupId: created.id, inviterId: "u1", userId: "u2" });
+  await service.acceptInvite({ groupId: created.id, userId: "u2" });
+  await service.removeMember({ groupId: created.id, ownerId: "u1", memberId: invited.id });
+  const afterRemove = await store.findByGroupAndUser(created.id, "u2");
+  assert.equal(afterRemove?.status, GroupMemberStatus.REMOVED);
+
+  await service.updateGroup({ groupId: created.id, userId: "u1", status: GroupStatus.COMPLETED });
+  await assert.rejects(
+    () => service.updateGroup({ groupId: created.id, userId: "u1", status: GroupStatus.ACTIVE }),
+    /concluído ou encerrado/,
+  );
+
+  store.activeAccounts.set("acc-1", { id: "acc-1", userId: "u1", name: "Nubank" });
+  await assert.rejects(
+    () => service.contribute({ groupId: created.id, userId: "u1", accountId: "acc-1", amount: 50 }),
+    /grupos ativos/,
+  );
+});

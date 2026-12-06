@@ -313,6 +313,21 @@ export class FriendshipsService {
       });
     }
 
+    if (friendship.status === FriendshipStatus.BLOCKED) {
+      if (friendship.blockedById !== params.userId) {
+        throw new AppError({
+          status: 403,
+          code: ErrorCode.FORBIDDEN,
+          message: "Você não tem permissão para alterar este bloqueio.",
+        });
+      }
+      throw new AppError({
+        status: 409,
+        code: ErrorCode.CONFLICT,
+        message: "Este usuário já está bloqueado.",
+      });
+    }
+
     const updated = await this.repository.updateStatus({
       id: friendship.id,
       status: FriendshipStatus.BLOCKED,

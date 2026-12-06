@@ -224,6 +224,14 @@ export class GroupsService {
       });
     }
 
+    if (existing.status !== GroupStatus.ACTIVE) {
+      throw new AppError({
+        status: 409,
+        code: ErrorCode.CONFLICT,
+        message: "Não é possível alterar um grupo que já foi concluído ou encerrado.",
+      });
+    }
+
     await this.groupRepository.update({
       id: params.groupId,
       ...(params.name !== undefined ? { name: params.name.trim() } : {}),

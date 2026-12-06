@@ -1,4 +1,5 @@
 import type { PrismaClient } from "../../../../../generated/prisma/client.js";
+import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
 import { GroupContribution } from "../../domain/entities/group-contribution.entity.js";
 import type {
   GroupContributionSeriesItem,
@@ -44,12 +45,48 @@ export class PrismaGroupContributionRepository implements IGroupContributionRepo
 
   async recordContributionWithTransaction(input: RecordGroupContributionInput): Promise<RecordGroupContributionResult> {
     return this.prisma.$transaction(async (tx) => {
-      await tx.account.update({
-        where: { id: input.accountId },
+      const activeGroup = await tx.group.findFirst({
+        where: { id: input.groupId, status: "ACTIVE" },
+        select: { id: true },
+      });
+      if (!activeGroup) {
+        throw new AppError({
+          status: 409,
+          code: ErrorCode.CONFLICT,
+          message: "Só é possível registrar contribuições em grupos ativos.",
+        });
+      }
+
+      const activeMember = await tx.groupMember.findFirst({
+        where: { groupId: input.groupId, userId: input.userId, status: "ACCEPTED" },
+        select: { id: true },
+      });
+      if (!activeMember) {
+        throw new AppError({
+          status: 403,
+          code: ErrorCode.FORBIDDEN,
+          message: "Apenas participantes ativos do grupo podem registrar contribuições.",
+        });
+      }
+
+      const accountDebit = await tx.account.updateMany({
+        where: {
+          id: input.accountId,
+          userId: input.userId,
+          status: "ACTIVE",
+          currentBalance: { gte: input.amount },
+        },
         data: {
           currentBalance: { decrement: input.amount },
         },
       });
+      if (accountDebit.count === 0) {
+        throw new AppError({
+          status: 409,
+          code: ErrorCode.CONFLICT,
+          message: "Conta ativa não encontrada ou saldo insuficiente para esta contribuição.",
+        });
+      }
 
       await tx.transaction.create({
         data: {

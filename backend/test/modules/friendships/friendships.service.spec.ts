@@ -121,3 +121,39 @@ test("aceita automaticamente quando existe solicitação pendente invertida", as
   assert.equal(cross.status, FriendshipStatus.ACCEPTED);
   assert.equal(await service.areFriends("u1", "u2"), true);
 });
+
+test("impede que usuário bloqueado sobrescreva ou remova o bloqueio", async () => {
+  const repo = new InMemoryFriendshipRepository();
+  repo.users.set("u1", { id: "u1", name: "Ana", username: "ana" });
+  repo.users.set("u2", { id: "u2", name: "Bruno", username: "bruno" });
+  const service = new FriendshipsService(repo);
+
+  const req = await service.sendRequest({ requesterId: "u1", addresseeId: "u2" });
+  await service.acceptRequest({ friendshipId: req.id, userId: "u2" });
+  await service.blockUser({ friendshipId: req.id, userId: "u1" });
+
+  await assert.rejects(
+    () => service.blockUser({ friendshipId: req.id, userId: "u2" }),
+    /permissão/,
+  );
+  await assert.rejects(
+    () => service.removeOrCancel({ friendshipId: req.id, userId: "u2" }),
+    /permissão/,
+  );
+});
+
+test("permite recusar solicitação e desfazer amizade", async () => {
+  const repo = new InMemoryFriendshipRepository();
+  repo.users.set("u1", { id: "u1", name: "Ana", username: "ana" });
+  repo.users.set("u2", { id: "u2", name: "Bruno", username: "bruno" });
+  const service = new FriendshipsService(repo);
+
+  const req = await service.sendRequest({ requesterId: "u1", addresseeId: "u2" });
+  const declined = await service.declineRequest({ friendshipId: req.id, userId: "u2" });
+  assert.equal(declined.status, FriendshipStatus.DECLINED);
+
+  const req2 = await service.sendRequest({ requesterId: "u1", addresseeId: "u2" });
+  await service.acceptRequest({ friendshipId: req2.id, userId: "u2" });
+  await service.removeOrCancel({ friendshipId: req2.id, userId: "u1" });
+  assert.equal(await service.areFriends("u1", "u2"), false);
+});
