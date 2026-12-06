@@ -254,3 +254,71 @@ test("PrismaCategoryRepository mapeia erros P2002/P2003/P2025 e conta transaçõ
   assert.equal(count, 4);
   assert.deepEqual(capturedCountWhere, { categoryId: custom.id, userId: ownerId, deletedAt: null });
 });
+
+test("CategoriesService.getCategoryDeletionImpact retorna contagens de transações, orçamentos e recorrências ativas", async () => {
+  const custom = Category.create({ userId: ownerId, name: "Pets" });
+  const defaultCat = new Category({
+    id: "77777777-7777-4777-8777-777777777777",
+    userId: null,
+    name: "Alimentação",
+    color: "#16A34A",
+    icon: "utensils",
+    isDefault: true,
+    status: CategoryStatus.ACTIVE,
+    createdAt: new Date("2026-11-15T10:00:00.000Z"),
+    updatedAt: new Date("2026-11-15T10:00:00.000Z"),
+  });
+
+  const repository = new PrismaCategoryRepository({
+    category: {
+      findFirst: async (args: { where: { id: string } }) =>
+        args.where.id === custom.id
+          ? {
+              id: custom.id,
+              userId: custom.userId,
+              name: custom.name,
+              color: custom.color,
+              icon: custom.icon,
+              isDefault: false,
+              status: "ACTIVE",
+              createdAt: custom.createdAt,
+              updatedAt: custom.updatedAt,
+            }
+          : args.where.id === defaultCat.id
+            ? {
+                id: defaultCat.id,
+                userId: null,
+                name: defaultCat.name,
+                color: defaultCat.color,
+                icon: defaultCat.icon,
+                isDefault: true,
+                status: "ACTIVE",
+                createdAt: defaultCat.createdAt,
+                updatedAt: defaultCat.updatedAt,
+              }
+            : null,
+    },
+    transaction: { count: async () => 0 },
+    budget: { count: async () => 3 },
+    recurringTransaction: { count: async () => 2 },
+  } as unknown as PrismaCategoryClient);
+
+  const service = new CategoriesService(repository, noopLogger);
+  const impact = await service.getCategoryDeletionImpact({
+    userId: ownerId,
+    categoryId: custom.id,
+  });
+  assert.deepEqual(impact, {
+    categoryId: custom.id,
+    linkedTransactionsCount: 0,
+    linkedBudgetsCount: 3,
+    linkedActiveRecurringCount: 2,
+    canDelete: true,
+  });
+
+  // Categoria padrão retorna 403.
+  await assert.rejects(
+    service.getCategoryDeletionImpact({ userId: ownerId, categoryId: defaultCat.id }),
+    (error: unknown) => error instanceof AppError && error.status === 403,
+  );
+});

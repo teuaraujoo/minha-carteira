@@ -26,6 +26,11 @@ import {
   PrismaTransactionRepository,
   createTransactionsRouter,
 } from "../modules/transactions/index.js";
+import {
+  BudgetsService,
+  PrismaBudgetRepository,
+  createBudgetsRouter,
+} from "../modules/budgets/index.js";
 import { createPinoAppLogger } from "../shared/infrastructure/logging/pino-app-logger.js";
 import { createApp } from "./app.js";
 import { ResendEmailProvider } from "../shared/infrastructure/providers/email/resend-email.provider.js";
@@ -107,6 +112,15 @@ export function createCompositionRoot() {
     userService,
     allowedOrigins,
   );
+  const budgetRepository = new PrismaBudgetRepository(prisma);
+  const budgetsService = new BudgetsService(budgetRepository, categoriesService, logger);
+  const budgetsRouter = createBudgetsRouter(
+    budgetsService,
+    jwtProvider,
+    refreshTokenRepository,
+    userService,
+    allowedOrigins,
+  );
   const app = createApp({
     logger,
     authRouter,
@@ -114,6 +128,7 @@ export function createCompositionRoot() {
     accountsRouter,
     categoriesRouter,
     transactionsRouter,
+    budgetsRouter,
     allowedOrigins,
   });
 

@@ -76,3 +76,13 @@ for (const messagingPresent of [true, false]) {
     assert.equal(calls.some(call => /TRUNCATE|DROP|ALTER|CREATE|_prisma_migrations/.test(call.sql)), false);
   });
 }
+
+test("manutenção inclui budgets antes de categories e users no reset", () => {
+  assert.equal((REQUIRED_TABLES as readonly string[]).includes("budgets"), true);
+  const budgetsIndex = RESET_TABLES.indexOf("budgets");
+  const categoriesIndex = RESET_TABLES.indexOf("categories");
+  const usersIndex = RESET_TABLES.indexOf("users");
+  assert.ok(budgetsIndex >= 0, "budgets deve constar em RESET_TABLES");
+  assert.ok(budgetsIndex < categoriesIndex, "budgets deve ser limpa antes de categories");
+  assert.ok(budgetsIndex < usersIndex, "budgets deve ser limpa antes de users");
+});

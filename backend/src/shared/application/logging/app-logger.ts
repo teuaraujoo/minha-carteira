@@ -7,6 +7,7 @@ export const LOG_MODULES = [
   "categories",
   "transactions",
   "recurring-transactions",
+  "budgets",
   "dashboard",
   "users",
 ] as const;
@@ -48,7 +49,11 @@ export type LogEvent =
   | "categories.deleted"
   | "transactions.created"
   | "transactions.confirmed"
-  | "transactions.deleted";
+  | "transactions.deleted"
+  | "budgets.created"
+  | "budgets.copied"
+  | "budgets.updated"
+  | "budgets.deleted";
 
 export interface ApprovedLogContext {
   operation?: string;
@@ -59,6 +64,7 @@ export interface ApprovedLogContext {
   categoryId?: string;
   transactionId?: string;
   recurringTransactionId?: string;
+  budgetId?: string;
 }
 
 export interface LogHttp {

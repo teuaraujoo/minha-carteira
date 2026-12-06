@@ -288,8 +288,29 @@ test("CRUD completo de /api/v1/categories respeita proteção padrão, paginaç�
     const inactiveList = (await inactiveListRes.json()) as { data: Array<{ id: string }> };
     assert.equal(inactiveList.data.length, 1);
 
-    // Exclusão bloqueada quando há transações vinculadas.
+    // Consulta impacto de exclusão antes de excluir (com transação -> canDelete=false; sem -> canDelete=true).
     repository.linkedTransactions.set(created.data.id, 1);
+    const blockedImpactRes = await fetch(`${baseUrl}/${created.data.id}/deletion-impact`, {
+      headers: { Cookie: ownerCookie },
+    });
+    assert.equal(blockedImpactRes.status, 200);
+    const blockedImpact = (await blockedImpactRes.json()) as {
+      data: { linkedTransactionsCount: number; canDelete: boolean };
+    };
+    assert.equal(blockedImpact.data.linkedTransactionsCount, 1);
+    assert.equal(blockedImpact.data.canDelete, false);
+
+    // Impacto para categoria padrão -> 403; para outro usuário -> 404.
+    assert.equal(
+      (await fetch(`${baseUrl}/${defaultCategoryId}/deletion-impact`, { headers: { Cookie: ownerCookie } })).status,
+      403,
+    );
+    assert.equal(
+      (await fetch(`${baseUrl}/${created.data.id}/deletion-impact`, { headers: { Cookie: otherCookie } })).status,
+      404,
+    );
+
+    // Exclusão bloqueada quando há transações vinculadas.
     const blockedDeleteRes = await fetch(`${baseUrl}/${created.data.id}`, {
       method: "DELETE",
       headers: { Origin: origin, Cookie: ownerCookie, "x-csrf-token": csrfToken },
@@ -298,6 +319,12 @@ test("CRUD completo de /api/v1/categories respeita proteção padrão, paginaç�
 
     // Exclusão física quando não há vínculos.
     repository.linkedTransactions.set(created.data.id, 0);
+    const okImpactRes = await fetch(`${baseUrl}/${created.data.id}/deletion-impact`, {
+      headers: { Cookie: ownerCookie },
+    });
+    const okImpact = (await okImpactRes.json()) as { data: { canDelete: boolean } };
+    assert.equal(okImpact.data.canDelete, true);
+
     const deleteRes = await fetch(`${baseUrl}/${created.data.id}`, {
       method: "DELETE",
       headers: { Origin: origin, Cookie: ownerCookie, "x-csrf-token": csrfToken },
