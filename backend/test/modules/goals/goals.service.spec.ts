@@ -16,7 +16,10 @@ import type {
   IGoalRepository,
   UpdateGoalInput,
 } from "../../../src/modules/goals/domain/interfaces/goal-repository.interface.js";
-import { createGoalSchema } from "../../../src/modules/goals/presentation/schemas/goal.schemas.js";
+import {
+  createGoalSchema,
+  updateGoalSchema,
+} from "../../../src/modules/goals/presentation/schemas/goal.schemas.js";
 
 class InMemoryGoalRepository implements IGoalRepository {
   readonly items = new Map<string, Goal>();
@@ -311,5 +314,53 @@ test("permite pausar, retomar, excluir meta e valida centavos sem erro de ponto 
   await assert.rejects(
     () => service.getGoalById({ goalId: created.id, userId: "user-1" }),
     /não encontrada/,
+  );
+});
+
+test("rejeita pausar meta já batida, permite remover valor-alvo de meta não batida e valida schemas strict", async () => {
+  const goalRepo = new InMemoryGoalRepository();
+  const contribRepo = new InMemoryGoalContributionRepository(goalRepo);
+  const service = new GoalsService(goalRepo, contribRepo);
+
+  const metaBatida = await service.createGoal({
+    userId: "user-1",
+    name: "Meta Batida",
+    targetAmount: 200,
+  });
+  await service.contribute({
+    goalId: metaBatida.id,
+    userId: "user-1",
+    accountId: "acc-1",
+    amount: 200,
+  });
+
+  await assert.rejects(
+    () =>
+      service.updateGoal({
+        goalId: metaBatida.id,
+        userId: "user-1",
+        status: GoalStatus.PAUSED,
+      }),
+    /Não é possível pausar uma meta que já atingiu o valor-alvo/,
+  );
+
+  const metaAberta = await service.createGoal({
+    userId: "user-1",
+    name: "Meta Flexível",
+    targetAmount: 500,
+  });
+  const semAlvo = await service.updateGoal({
+    goalId: metaAberta.id,
+    userId: "user-1",
+    targetAmount: null,
+  });
+  assert.equal(semAlvo.targetAmount, null);
+  assert.equal(semAlvo.status, GoalStatus.ACTIVE);
+
+  assert.equal(updateGoalSchema.safeParse({}).success, false);
+  assert.equal(createGoalSchema.safeParse({ name: "Teste", extraField: true }).success, false);
+  assert.equal(
+    createGoalSchema.safeParse({ name: "Acima do limite", targetAmount: 1_000_000_000_000 }).success,
+    false,
   );
 });
