@@ -252,7 +252,7 @@ export function CategoryFormDialog({
             <div
               role="group"
               aria-label="Selecionar ícone da categoria"
-              className="grid grid-cols-5 gap-2 sm:grid-cols-7"
+              className="grid max-h-48 grid-cols-5 gap-2 overflow-y-auto p-0.5 sm:grid-cols-7"
             >
               {CATEGORY_ICON_OPTIONS.map((option) => {
                 const selected = watchedIcon === option.key;
