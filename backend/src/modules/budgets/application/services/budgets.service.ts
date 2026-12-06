@@ -72,8 +72,8 @@ export class BudgetsService {
   async listBudgets(input: ListBudgetsQueryDto): Promise<PaginatedBudgetsResponseDto> {
     const now = new Date();
     const { year, month } = resolveCompetence(
-      input.year ?? now.getFullYear(),
-      input.month ?? now.getMonth() + 1,
+      input.year ?? now.getUTCFullYear(),
+      input.month ?? now.getUTCMonth() + 1,
     );
 
     const trimmedSearch = input.search?.trim();
@@ -168,6 +168,9 @@ export class BudgetsService {
       budgetsToCreate.length > 0
         ? await this.budgetRepository.createMany(budgetsToCreate)
         : [];
+    // Contabiliza também eventuais duplicatas ignoradas por skipDuplicates sob requisições concorrentes.
+    const concurrencySkipped = Math.max(0, budgetsToCreate.length - created.length);
+    const totalSkippedCount = skippedCount + concurrencySkipped;
 
     this.logger.info({
       event: "budgets.copied",
@@ -186,7 +189,7 @@ export class BudgetsService {
       targetYear: target.year,
       targetMonth: target.month,
       copiedCount: created.length,
-      skippedCount,
+      skippedCount: totalSkippedCount,
       items: created.map(BudgetMapper.toDto),
     };
   }

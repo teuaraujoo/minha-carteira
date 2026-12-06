@@ -429,3 +429,60 @@ test("PrismaBudgetRepository agrega transações via groupBy e mapeia erros P200
     (err: unknown) => err instanceof AppError && err.status === 404 && /Orçamento/.test(err.message),
   );
 });
+
+test("copyPreviousMonthBudgets contabiliza duplicatas ignoradas sob concorrência e listBudgets usa competência padrão em UTC", async () => {
+  const categoryRepo = new TestCategoryRepository();
+  const categoriesService = new CategoriesService(categoryRepo, noopLogger);
+  const food = await categoriesService.createCategory({ userId: ownerId, name: "Alimentação" });
+  const transport = await categoriesService.createCategory({ userId: ownerId, name: "Transporte" });
+
+  const baseRepo = new InMemoryBudgetRepository(categoryRepo);
+  // Simula cenário de concorrência em que createMany ignora 1 de 2 registros via skipDuplicates.
+  const concurrentRepo: IBudgetRepository = {
+    create: (b) => baseRepo.create(b),
+    createMany: async (budgets) => baseRepo.createMany(budgets.slice(0, 1)),
+    findByIdAndUserId: (id, u) => baseRepo.findByIdAndUserId(id, u),
+    findByUserCategoryAndCompetence: (u, c, y, m) =>
+      baseRepo.findByUserCategoryAndCompetence(u, c, y, m),
+    findAllByUserAndCompetence: (u, y, m) => baseRepo.findAllByUserAndCompetence(u, y, m),
+    findManyByUserId: (q) => baseRepo.findManyByUserId(q),
+    update: (b) => baseRepo.update(b),
+    deleteByIdAndUserId: (id, u) => baseRepo.deleteByIdAndUserId(id, u),
+  };
+
+  const service = new BudgetsService(concurrentRepo, categoriesService, noopLogger);
+  await service.createBudget({
+    userId: ownerId,
+    categoryId: food.id,
+    year: 2026,
+    month: 12,
+    limitAmount: 1000,
+  });
+  await service.createBudget({
+    userId: ownerId,
+    categoryId: transport.id,
+    year: 2026,
+    month: 12,
+    limitAmount: 400,
+  });
+
+  const copied = await service.copyPreviousMonthBudgets({
+    userId: ownerId,
+    year: 2027,
+    month: 1,
+  });
+  assert.equal(copied.copiedCount, 1);
+  assert.equal(copied.skippedCount, 1);
+  assert.equal(copied.copiedCount + copied.skippedCount, 2);
+
+  // Sem year/month na query, listBudgets resolve competência padrão em UTC.
+  const now = new Date();
+  const defaultList = await service.listBudgets({
+    userId: ownerId,
+    page: 1,
+    pageSize: 20,
+    offset: 0,
+  });
+  assert.equal(defaultList.meta.year, now.getUTCFullYear());
+  assert.equal(defaultList.meta.month, now.getUTCMonth() + 1);
+});
