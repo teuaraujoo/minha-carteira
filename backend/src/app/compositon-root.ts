@@ -26,6 +26,18 @@ import {
   PrismaTransactionRepository,
   createTransactionsRouter,
 } from "../modules/transactions/index.js";
+import {
+  FriendshipsService,
+  PrismaFriendshipRepository,
+  createFriendshipsRouter,
+} from "../modules/friendships/index.js";
+import {
+  GroupsService,
+  PrismaGroupRepository,
+  PrismaGroupMemberRepository,
+  PrismaGroupContributionRepository,
+  createGroupsRouter,
+} from "../modules/groups/index.js";
 import { createPinoAppLogger } from "../shared/infrastructure/logging/pino-app-logger.js";
 import { createApp } from "./app.js";
 import { ResendEmailProvider } from "../shared/infrastructure/providers/email/resend-email.provider.js";
@@ -107,6 +119,31 @@ export function createCompositionRoot() {
     userService,
     allowedOrigins,
   );
+  const friendshipRepository = new PrismaFriendshipRepository(prisma);
+  const friendshipsService = new FriendshipsService(friendshipRepository);
+  const friendshipsRouter = createFriendshipsRouter(
+    friendshipsService,
+    jwtProvider,
+    refreshTokenRepository,
+    userService,
+    allowedOrigins,
+  );
+  const groupRepository = new PrismaGroupRepository(prisma);
+  const groupMemberRepository = new PrismaGroupMemberRepository(prisma);
+  const groupContributionRepository = new PrismaGroupContributionRepository(prisma);
+  const groupsService = new GroupsService(
+    groupRepository,
+    groupMemberRepository,
+    groupContributionRepository,
+    friendshipsService,
+  );
+  const groupsRouter = createGroupsRouter(
+    groupsService,
+    jwtProvider,
+    refreshTokenRepository,
+    userService,
+    allowedOrigins,
+  );
   const app = createApp({
     logger,
     authRouter,
@@ -114,6 +151,8 @@ export function createCompositionRoot() {
     accountsRouter,
     categoriesRouter,
     transactionsRouter,
+    friendshipsRouter,
+    groupsRouter,
     allowedOrigins,
   });
 
