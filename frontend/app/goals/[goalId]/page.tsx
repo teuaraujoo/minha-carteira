@@ -1,0 +1,409 @@
+"use client";
+
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import toast from "react-hot-toast";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Pause,
+  Pencil,
+  PiggyBank,
+  Play,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
+import { AppShell } from "@/components/app-shell";
+import {
+  GOAL_STATUS_BADGE_VARIANT,
+  GOAL_STATUS_LABEL,
+} from "@/components/goals/goal-catalog";
+import { GoalIcon } from "@/components/goals/goal-icon";
+import { GoalContributionDialog } from "@/components/goals/goal-contribution-dialog";
+import { GoalContributionsChart } from "@/components/goals/goal-contributions-chart";
+import { GoalDeleteDialog } from "@/components/goals/goal-delete-dialog";
+import { GoalFormDialog } from "@/components/goals/goal-form-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatCurrencyBRL } from "@/lib/formatters";
+import { accountsService, type AccountDto } from "@/services/accounts.service";
+import { ApiClientError } from "@/services/api-client";
+import {
+  goalsService,
+  type CreateGoalContributionPayload,
+  type GoalContributionDto,
+  type GoalContributionsResponseDto,
+  type GoalDetailDto,
+  type GoalStatus,
+  type UpdateGoalPayload,
+} from "@/services/goals.service";
+
+export default function GoalDetailPage() {
+  const params = useParams<{ goalId: string }>();
+  const router = useRouter();
+  const goalId = params?.goalId ?? "";
+
+  const [goal, setGoal] = useState<GoalDetailDto | null>(null);
+  const [contributions, setContributions] = useState<GoalContributionDto[]>([]);
+  const [series, setSeries] = useState<GoalContributionsResponseDto["series"]>([]);
+  const [accounts, setAccounts] = useState<AccountDto[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const [editOpen, setEditOpen] = useState(false);
+  const [reopenMode, setReopenMode] = useState(false);
+  const [contribOpen, setContribOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const loadData = useCallback(async () => {
+    try {
+      const [detail, contribRes, accountsRes] = await Promise.all([
+        goalsService.getGoalById(goalId),
+        goalsService.listContributions(goalId, 1, 50),
+        accountsService.listAccounts({ status: "ACTIVE", pageSize: 50 }),
+      ]);
+      setGoal(detail);
+      setContributions(contribRes.data.items);
+      setSeries(contribRes.data.series);
+      setAccounts(accountsRes.items);
+    } catch (error) {
+      toast.error(error instanceof ApiClientError ? error.message : "Erro ao carregar meta.");
+    } finally {
+      setLoading(false);
+    }
+  }, [goalId]);
+
+  useEffect(() => {
+    if (!goalId) return;
+    let active = true;
+    Promise.all([
+      goalsService.getGoalById(goalId),
+      goalsService.listContributions(goalId, 1, 50),
+      accountsService.listAccounts({ status: "ACTIVE", pageSize: 50 }),
+    ])
+      .then(([detail, contribRes, accountsRes]) => {
+        if (!active) return;
+        setGoal(detail);
+        setContributions(contribRes.data.items);
+        setSeries(contribRes.data.series);
+        setAccounts(accountsRes.items);
+      })
+      .catch((error) => {
+        if (active) {
+          toast.error(error instanceof ApiClientError ? error.message : "Erro ao carregar meta.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [goalId]);
+
+  async function handleUpdateGoal(payload: UpdateGoalPayload) {
+    try {
+      setSubmitting(true);
+      await goalsService.updateGoal(goalId, payload);
+      toast.success(reopenMode ? "Meta reaberta com sucesso!" : "Meta atualizada com sucesso!");
+      setEditOpen(false);
+      setReopenMode(false);
+      await loadData();
+    } catch (error) {
+      toast.error(error instanceof ApiClientError ? error.message : "Erro ao atualizar meta.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleStatusTransition(status: GoalStatus) {
+    if (
+      status === "ACTIVE" &&
+      goal &&
+      goal.targetAmount !== null &&
+      goal.currentAmount >= goal.targetAmount
+    ) {
+      setReopenMode(true);
+      setEditOpen(true);
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      await goalsService.updateGoal(goalId, { status });
+      toast.success(
+        status === "PAUSED"
+          ? "Meta pausada."
+          : status === "COMPLETED"
+            ? "Meta marcada como concluída!"
+            : "Meta retomada!",
+      );
+      await loadData();
+    } catch (error) {
+      toast.error(error instanceof ApiClientError ? error.message : "Erro ao alterar status.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleContribute(payload: CreateGoalContributionPayload) {
+    try {
+      setSubmitting(true);
+      const result = await goalsService.contribute(goalId, payload);
+      if (result.goal.status === "COMPLETED") {
+        toast.success("Parabéns! Você atingiu o objetivo desta meta!");
+      } else {
+        toast.success("Contribuição registrada com sucesso!");
+      }
+      setContribOpen(false);
+      await loadData();
+    } catch (error) {
+      toast.error(
+        error instanceof ApiClientError ? error.message : "Erro ao registrar contribuição.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleDeleteGoal() {
+    try {
+      setSubmitting(true);
+      await goalsService.deleteGoal(goalId);
+      toast.success("Meta e histórico de contribuições excluídos.");
+      router.push("/goals");
+    } catch (error) {
+      toast.error(error instanceof ApiClientError ? error.message : "Erro ao excluir meta.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const accentColor = goal?.color ?? "#00C7C4";
+
+  return (
+    <AppShell>
+      {loading || !goal ? (
+        <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">
+          {loading ? "Carregando detalhes da meta..." : "Meta não encontrada."}
+        </div>
+      ) : (
+        <div className="space-y-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="space-y-1">
+              <Link
+                href="/goals"
+                className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+              >
+                <ArrowLeft className="size-3.5" />
+                Voltar para Metas
+              </Link>
+              <div className="flex items-center gap-2.5 pt-1">
+                <span
+                  className="flex size-9 shrink-0 items-center justify-center rounded-lg text-white"
+                  style={{ backgroundColor: accentColor }}
+                >
+                  <GoalIcon name={goal.icon} className="size-5" />
+                </span>
+                <h1 className="text-2xl font-bold tracking-tight">{goal.name}</h1>
+                <Badge variant={GOAL_STATUS_BADGE_VARIANT[goal.status]}>
+                  {GOAL_STATUS_LABEL[goal.status]}
+                </Badge>
+              </div>
+              {goal.description && (
+                <p className="text-sm text-muted-foreground">{goal.description}</p>
+              )}
+              <p className="text-xs text-muted-foreground">
+                Última atualização: {new Date(goal.updatedAt).toLocaleString("pt-BR")}
+                {goal.targetDate &&
+                  ` • Prazo: ${new Date(`${goal.targetDate}T12:00:00`).toLocaleDateString("pt-BR")}`}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {goal.status === "ACTIVE" && (
+                <Button onClick={() => setContribOpen(true)} disabled={submitting}>
+                  <PiggyBank className="mr-1.5 size-4" />
+                  Contribuir
+                </Button>
+              )}
+              {goal.status === "ACTIVE" && (
+                <Button
+                  variant="outline"
+                  onClick={() => void handleStatusTransition("PAUSED")}
+                  disabled={submitting}
+                >
+                  <Pause className="mr-1.5 size-4" />
+                  Pausar
+                </Button>
+              )}
+              {goal.status === "PAUSED" && (
+                <Button
+                  onClick={() => void handleStatusTransition("ACTIVE")}
+                  disabled={submitting}
+                >
+                  <Play className="mr-1.5 size-4" />
+                  Retomar
+                </Button>
+              )}
+              {goal.status !== "COMPLETED" ? (
+                <Button
+                  variant="outline"
+                  onClick={() => void handleStatusTransition("COMPLETED")}
+                  disabled={submitting}
+                >
+                  <CheckCircle2 className="mr-1.5 size-4" />
+                  Concluir
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  onClick={() => void handleStatusTransition("ACTIVE")}
+                  disabled={submitting}
+                >
+                  <RotateCcw className="mr-1.5 size-4" />
+                  Reabrir
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setReopenMode(false);
+                  setEditOpen(true);
+                }}
+                disabled={submitting}
+              >
+                <Pencil className="mr-1.5 size-4" />
+                Editar
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={() => setDeleteOpen(true)}
+                disabled={submitting}
+              >
+                <Trash2 className="mr-1.5 size-4" />
+                Excluir
+              </Button>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-xs font-medium text-muted-foreground">Acumulado</CardTitle>
+              </CardHeader>
+              <CardContent className="text-2xl font-bold tabular-nums">
+                {formatCurrencyBRL(goal.currentAmount)}
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-xs font-medium text-muted-foreground">Objetivo</CardTitle>
+              </CardHeader>
+              <CardContent className="text-2xl font-bold tabular-nums">
+                {goal.targetAmount !== null ? formatCurrencyBRL(goal.targetAmount) : "Sem valor-alvo"}
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-xs font-medium text-muted-foreground">Restante</CardTitle>
+              </CardHeader>
+              <CardContent className="text-2xl font-bold tabular-nums">
+                {goal.remainingAmount !== null ? formatCurrencyBRL(goal.remainingAmount) : "—"}
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-xs font-medium text-muted-foreground">Progresso</CardTitle>
+              </CardHeader>
+              <CardContent className="text-2xl font-bold tabular-nums">
+                {goal.progressPercentage !== null ? `${goal.progressPercentage}%` : "—"}
+              </CardContent>
+            </Card>
+          </div>
+
+          {goal.targetAmount !== null && (
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full transition-all"
+                style={{
+                  width: `${Math.min(100, goal.progressPercentage ?? 0)}%`,
+                  backgroundColor: accentColor,
+                }}
+              />
+            </div>
+          )}
+
+          <GoalContributionsChart series={series} accentColor={accentColor} />
+
+          <div className="space-y-3">
+            <h2 className="text-lg font-semibold">
+              Histórico de contribuições ({contributions.length})
+            </h2>
+            {contributions.length === 0 ? (
+              <Card>
+                <CardContent className="p-6 text-center text-sm text-muted-foreground">
+                  Nenhuma contribuição registrada ainda.
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="space-y-2">
+                {contributions.map((item) => (
+                  <Card key={item.id}>
+                    <CardContent className="flex items-center justify-between gap-4 p-4">
+                      <div className="min-w-0">
+                        <p className="font-medium text-foreground">
+                          {item.description || "Contribuição"}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Conta: {item.accountName} •{" "}
+                          {new Date(item.contributedAt).toLocaleDateString("pt-BR")}
+                        </p>
+                      </div>
+                      <p className="shrink-0 font-semibold tabular-nums text-emerald-600">
+                        +{formatCurrencyBRL(item.amount)}
+                      </p>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      <GoalFormDialog
+        open={editOpen}
+        onOpenChange={(open) => {
+          setEditOpen(open);
+          if (!open) setReopenMode(false);
+        }}
+        editingGoal={goal}
+        reopening={reopenMode}
+        submitting={submitting}
+        onSubmitCreate={async () => {}}
+        onSubmitUpdate={handleUpdateGoal}
+      />
+
+      <GoalContributionDialog
+        open={contribOpen}
+        onOpenChange={setContribOpen}
+        accounts={accounts}
+        submitting={submitting}
+        onSubmit={handleContribute}
+      />
+
+      {goal && (
+        <GoalDeleteDialog
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          goalName={goal.name}
+          submitting={submitting}
+          onConfirm={handleDeleteGoal}
+        />
+      )}
+    </AppShell>
+  );
+}
