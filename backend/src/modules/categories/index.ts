@@ -11,11 +11,13 @@ export type {
 } from "./domain/interfaces/category.interfaces.js";
 export type { ICategoryRepository } from "./domain/interfaces/category-repository.interface.js";
 export type {
+  CategoryDeletionImpactDto,
   CategoryResponseDto,
   ChangeCategoryStatusInputDto,
   CreateCategoryDto,
   DeleteCategoryInputDto,
   GetCategoryByIdInputDto,
+  GetCategoryDeletionImpactInputDto,
   ListCategoriesMetaDto,
   ListCategoriesQueryDto,
   PaginatedCategoriesResponseDto,

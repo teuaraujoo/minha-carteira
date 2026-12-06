@@ -63,6 +63,16 @@ export class CategoriesController {
     sendSuccess(response, category);
   };
 
+  getDeletionImpact = async (request: Request, response: Response): Promise<void> => {
+    const userId = requireUserId(request);
+    const categoryId = parseCategoryIdParam(request);
+    const impact = await this.categoriesService.getCategoryDeletionImpact({
+      userId,
+      categoryId,
+    });
+    sendSuccess(response, impact);
+  };
+
   update = async (request: Request, response: Response): Promise<void> => {
     const userId = requireUserId(request);
     const categoryId = parseCategoryIdParam(request);
