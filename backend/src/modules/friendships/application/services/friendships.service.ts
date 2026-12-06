@@ -1,0 +1,325 @@
+import { randomUUID } from "node:crypto";
+import type { PaginationMeta } from "../../../../shared/application/contracts/pagination.contract.js";
+import { createPaginationMeta } from "../../../../shared/presentation/http/pagination.js";
+import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
+import { FriendshipStatus } from "../../domain/enums/friendship.enums.js";
+import type {
+  FriendshipWithUsers,
+  IFriendshipRepository,
+} from "../../domain/interfaces/friendship-repository.interface.js";
+import type { FriendshipDto, UserSearchResultDto } from "../dto/friendship.dto.js";
+
+function toFriendshipDto(record: FriendshipWithUsers, currentUserId: string): FriendshipDto {
+  const { friendship, requester, addressee } = record;
+  const isRequester = friendship.requesterId === currentUserId;
+
+  return {
+    id: friendship.id,
+    status: friendship.status,
+    direction: isRequester ? "SENT" : "RECEIVED",
+    friend: isRequester ? addressee : requester,
+    blockedById: friendship.blockedById,
+    acceptedAt: friendship.acceptedAt ? friendship.acceptedAt.toISOString() : null,
+    createdAt: friendship.createdAt.toISOString(),
+    updatedAt: friendship.updatedAt.toISOString(),
+  };
+}
+
+export class FriendshipsService {
+  constructor(private readonly repository: IFriendshipRepository) {}
+
+  async areFriends(userAId: string, userBId: string): Promise<boolean> {
+    if (!userAId || !userBId || userAId === userBId) {
+      return false;
+    }
+    return this.repository.areFriends(userAId, userBId);
+  }
+
+  async searchUsers(params: {
+    userId: string;
+    query: string;
+    page: number;
+    pageSize: number;
+    offset: number;
+  }): Promise<{ items: UserSearchResultDto[]; meta: PaginationMeta }> {
+    const trimmed = params.query.trim();
+    if (trimmed.length < 2) {
+      throw new AppError({
+        status: 400,
+        code: ErrorCode.VALIDATION_ERROR,
+        message: "Informe pelo menos 2 caracteres para buscar usuários.",
+      });
+    }
+
+    const result = await this.repository.searchUsers({
+      currentUserId: params.userId,
+      query: trimmed,
+      offset: params.offset,
+      limit: params.pageSize,
+    });
+
+    return {
+      items: result.items,
+      meta: createPaginationMeta(
+        { page: params.page, pageSize: params.pageSize, offset: params.offset },
+        result.total,
+      ),
+    };
+  }
+
+  async sendRequest(params: { requesterId: string; addresseeId: string }): Promise<FriendshipDto> {
+    if (params.requesterId === params.addresseeId) {
+      throw new AppError({
+        status: 400,
+        code: ErrorCode.VALIDATION_ERROR,
+        message: "Não é possível enviar solicitação de amizade para si mesmo.",
+      });
+    }
+
+    const addressee = await this.repository.findActiveUserById(params.addresseeId);
+    if (!addressee) {
+      throw new AppError({
+        status: 404,
+        code: ErrorCode.NOT_FOUND,
+        message: "Usuário destinatário não encontrado.",
+      });
+    }
+
+    const existing = await this.repository.findByPair(params.requesterId, params.addresseeId);
+    if (existing) {
+      if (existing.status === FriendshipStatus.BLOCKED) {
+        throw new AppError({
+          status: 403,
+          code: ErrorCode.FORBIDDEN,
+          message: "Não é possível enviar solicitação de amizade para este usuário.",
+        });
+      }
+
+      if (existing.status === FriendshipStatus.ACCEPTED) {
+        throw new AppError({
+          status: 409,
+          code: ErrorCode.CONFLICT,
+          message: "Vocês já são amigos.",
+        });
+      }
+
+      if (existing.status === FriendshipStatus.PENDING) {
+        // Se o destinatário já havia enviado um convite para quem está solicitando agora, aceita automaticamente.
+        if (existing.requesterId === params.addresseeId && existing.addresseeId === params.requesterId) {
+          const accepted = await this.repository.updateStatus({
+            id: existing.id,
+            status: FriendshipStatus.ACCEPTED,
+            acceptedAt: new Date(),
+          });
+          return toFriendshipDto(accepted, params.requesterId);
+        }
+
+        throw new AppError({
+          status: 409,
+          code: ErrorCode.CONFLICT,
+          message: "Já existe uma solicitação de amizade pendente para este usuário.",
+        });
+      }
+
+      // Se estava DECLINED, remove o registro antigo para permitir uma nova solicitação limpa.
+      await this.repository.deleteById(existing.id);
+    }
+
+    const created = await this.repository.create({
+      id: randomUUID(),
+      requesterId: params.requesterId,
+      addresseeId: params.addresseeId,
+      status: FriendshipStatus.PENDING,
+    });
+
+    return toFriendshipDto(created, params.requesterId);
+  }
+
+  async listAccepted(params: {
+    userId: string;
+    page: number;
+    pageSize: number;
+    offset: number;
+  }): Promise<{ items: FriendshipDto[]; meta: PaginationMeta }> {
+    const result = await this.repository.listByUser({
+      userId: params.userId,
+      status: FriendshipStatus.ACCEPTED,
+      role: "any",
+      offset: params.offset,
+      limit: params.pageSize,
+    });
+
+    return {
+      items: result.items.map((item) => toFriendshipDto(item, params.userId)),
+      meta: createPaginationMeta(
+        { page: params.page, pageSize: params.pageSize, offset: params.offset },
+        result.total,
+      ),
+    };
+  }
+
+  async listReceivedRequests(params: {
+    userId: string;
+    page: number;
+    pageSize: number;
+    offset: number;
+  }): Promise<{ items: FriendshipDto[]; meta: PaginationMeta }> {
+    const result = await this.repository.listByUser({
+      userId: params.userId,
+      status: FriendshipStatus.PENDING,
+      role: "addressee",
+      offset: params.offset,
+      limit: params.pageSize,
+    });
+
+    return {
+      items: result.items.map((item) => toFriendshipDto(item, params.userId)),
+      meta: createPaginationMeta(
+        { page: params.page, pageSize: params.pageSize, offset: params.offset },
+        result.total,
+      ),
+    };
+  }
+
+  async listSentRequests(params: {
+    userId: string;
+    page: number;
+    pageSize: number;
+    offset: number;
+  }): Promise<{ items: FriendshipDto[]; meta: PaginationMeta }> {
+    const result = await this.repository.listByUser({
+      userId: params.userId,
+      status: FriendshipStatus.PENDING,
+      role: "requester",
+      offset: params.offset,
+      limit: params.pageSize,
+    });
+
+    return {
+      items: result.items.map((item) => toFriendshipDto(item, params.userId)),
+      meta: createPaginationMeta(
+        { page: params.page, pageSize: params.pageSize, offset: params.offset },
+        result.total,
+      ),
+    };
+  }
+
+  async acceptRequest(params: { friendshipId: string; userId: string }): Promise<FriendshipDto> {
+    const friendship = await this.repository.findById(params.friendshipId);
+    if (!friendship || !friendship.involvesUser(params.userId)) {
+      throw new AppError({
+        status: 404,
+        code: ErrorCode.NOT_FOUND,
+        message: "Solicitação de amizade não encontrada.",
+      });
+    }
+
+    if (friendship.addresseeId !== params.userId) {
+      throw new AppError({
+        status: 403,
+        code: ErrorCode.FORBIDDEN,
+        message: "Apenas o destinatário pode aceitar esta solicitação.",
+      });
+    }
+
+    if (friendship.status !== FriendshipStatus.PENDING) {
+      throw new AppError({
+        status: 409,
+        code: ErrorCode.CONFLICT,
+        message: "Esta solicitação de amizade não está pendente.",
+      });
+    }
+
+    const updated = await this.repository.updateStatus({
+      id: friendship.id,
+      status: FriendshipStatus.ACCEPTED,
+      acceptedAt: new Date(),
+    });
+
+    return toFriendshipDto(updated, params.userId);
+  }
+
+  async declineRequest(params: { friendshipId: string; userId: string }): Promise<FriendshipDto> {
+    const friendship = await this.repository.findById(params.friendshipId);
+    if (!friendship || !friendship.involvesUser(params.userId)) {
+      throw new AppError({
+        status: 404,
+        code: ErrorCode.NOT_FOUND,
+        message: "Solicitação de amizade não encontrada.",
+      });
+    }
+
+    if (friendship.addresseeId !== params.userId) {
+      throw new AppError({
+        status: 403,
+        code: ErrorCode.FORBIDDEN,
+        message: "Apenas o destinatário pode recusar esta solicitação.",
+      });
+    }
+
+    if (friendship.status !== FriendshipStatus.PENDING) {
+      throw new AppError({
+        status: 409,
+        code: ErrorCode.CONFLICT,
+        message: "Esta solicitação de amizade não está pendente.",
+      });
+    }
+
+    const updated = await this.repository.updateStatus({
+      id: friendship.id,
+      status: FriendshipStatus.DECLINED,
+      acceptedAt: null,
+    });
+
+    return toFriendshipDto(updated, params.userId);
+  }
+
+  async removeOrCancel(params: { friendshipId: string; userId: string }): Promise<void> {
+    const friendship = await this.repository.findById(params.friendshipId);
+    if (!friendship || !friendship.involvesUser(params.userId)) {
+      throw new AppError({
+        status: 404,
+        code: ErrorCode.NOT_FOUND,
+        message: "Amizade ou solicitação não encontrada.",
+      });
+    }
+
+    if (friendship.status === FriendshipStatus.BLOCKED) {
+      if (friendship.blockedById !== params.userId) {
+        throw new AppError({
+          status: 403,
+          code: ErrorCode.FORBIDDEN,
+          message: "Você não tem permissão para remover este bloqueio.",
+        });
+      }
+    } else if (friendship.status === FriendshipStatus.PENDING && friendship.requesterId !== params.userId) {
+      throw new AppError({
+        status: 403,
+        code: ErrorCode.FORBIDDEN,
+        message: "Apenas quem enviou a solicitação pode cancelá-la.",
+      });
+    }
+
+    await this.repository.deleteById(friendship.id);
+  }
+
+  async blockUser(params: { friendshipId: string; userId: string }): Promise<FriendshipDto> {
+    const friendship = await this.repository.findById(params.friendshipId);
+    if (!friendship || !friendship.involvesUser(params.userId)) {
+      throw new AppError({
+        status: 404,
+        code: ErrorCode.NOT_FOUND,
+        message: "Relação de amizade não encontrada.",
+      });
+    }
+
+    const updated = await this.repository.updateStatus({
+      id: friendship.id,
+      status: FriendshipStatus.BLOCKED,
+      blockedById: params.userId,
+      acceptedAt: null,
+    });
+
+    return toFriendshipDto(updated, params.userId);
+  }
+}
