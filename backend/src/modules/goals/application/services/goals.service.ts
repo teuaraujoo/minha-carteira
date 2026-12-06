@@ -156,6 +156,14 @@ export class GoalsService {
       });
     }
 
+    if (wasTargetReached && requestedStatus === GoalStatus.PAUSED) {
+      throw new AppError({
+        status: 400,
+        code: ErrorCode.VALIDATION_ERROR,
+        message: "Não é possível pausar uma meta que já atingiu o valor-alvo. Reabra com um valor-alvo maior antes de pausar.",
+      });
+    }
+
     let finalStatus = requestedStatus;
     let completedAt: Date | null = null;
 

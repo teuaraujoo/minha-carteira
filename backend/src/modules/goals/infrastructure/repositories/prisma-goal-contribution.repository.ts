@@ -41,11 +41,15 @@ export class PrismaGoalContributionRepository implements IGoalContributionReposi
     input: RecordGoalContributionInput,
   ): Promise<RecordGoalContributionResult> {
     return this.prisma.$transaction(async (tx) => {
-      const activeGoal = await tx.goal.findFirst({
+      // Incremento atômico condicional garante que duas contribuições concorrentes
+      // não ultrapassem a transição para COMPLETED enquanto a meta ainda estava ACTIVE
+      const goalIncrement = await tx.goal.updateMany({
         where: { id: input.goalId, userId: input.userId, status: "ACTIVE" },
-        select: { id: true, targetAmount: true },
+        data: {
+          currentAmount: { increment: input.amount },
+        },
       });
-      if (!activeGoal) {
+      if (goalIncrement.count === 0) {
         throw new AppError({
           status: 409,
           code: ErrorCode.CONFLICT,
@@ -104,24 +108,25 @@ export class PrismaGoalContributionRepository implements IGoalContributionReposi
         },
       });
 
-      let updatedGoalRow = await tx.goal.update({
+      let updatedGoalRow = await tx.goal.findUniqueOrThrow({
         where: { id: input.goalId },
-        data: {
-          currentAmount: { increment: input.amount },
-        },
       });
 
       // Conclui a meta automaticamente ao atingir ou ultrapassar o valor-alvo
       if (
+        updatedGoalRow.status === "ACTIVE" &&
         updatedGoalRow.targetAmount !== null &&
         Number(updatedGoalRow.currentAmount) >= Number(updatedGoalRow.targetAmount)
       ) {
-        updatedGoalRow = await tx.goal.update({
-          where: { id: input.goalId },
+        await tx.goal.updateMany({
+          where: { id: input.goalId, status: "ACTIVE" },
           data: {
             status: "COMPLETED",
             completedAt: new Date(),
           },
+        });
+        updatedGoalRow = await tx.goal.findUniqueOrThrow({
+          where: { id: input.goalId },
         });
       }
 
