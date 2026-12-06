@@ -22,6 +22,7 @@ export interface CreateAppOptions {
   accountsRouter?: Router;
   categoriesRouter?: Router;
   transactionsRouter?: Router;
+  goalsRouter?: Router;
   allowedOrigins: string[];
 }
 
@@ -52,6 +53,9 @@ export function createApp(options: CreateAppOptions) {
   }
   if (options.transactionsRouter) {
     app.use("/api/v1/transactions", options.transactionsRouter);
+  }
+  if (options.goalsRouter) {
+    app.use("/api/v1/goals", options.goalsRouter);
   }
 
   app.get("/", (_request, response) => {
