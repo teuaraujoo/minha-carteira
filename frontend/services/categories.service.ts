@@ -44,6 +44,14 @@ export interface UpdateCategoryPayload {
   icon?: string | null;
 }
 
+export interface CategoryDeletionImpactDto {
+  categoryId: string;
+  linkedTransactionsCount: number;
+  linkedBudgetsCount: number;
+  linkedActiveRecurringCount: number;
+  canDelete: boolean;
+}
+
 export const categoriesService = {
   async listCategories(params: ListCategoriesParams = {}) {
     const { data, meta } = await apiRequest<CategoryDto[], ListCategoriesMetaDto>(
@@ -101,6 +109,15 @@ export const categoriesService = {
     const { data } = await apiRequest<CategoryDto>(
       `/api/v1/categories/${categoryId}/reactivate`,
       { method: "PATCH" },
+    );
+    return data;
+  },
+
+  async getCategoryDeletionImpact(
+    categoryId: string,
+  ): Promise<CategoryDeletionImpactDto> {
+    const { data } = await apiRequest<CategoryDeletionImpactDto>(
+      `/api/v1/categories/${categoryId}/deletion-impact`,
     );
     return data;
   },

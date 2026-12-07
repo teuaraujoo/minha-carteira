@@ -9,6 +9,19 @@ import type { CategoryPaginationQuery, PaginatedCategoriesResult } from "../../d
 
 export type PrismaCategoryClient = Pick<PrismaClient, "category"> & {
   transaction?: Pick<PrismaClient["transaction"], "count"> | undefined;
+  budget?: Pick<PrismaClient["budget"], "count"> | undefined;
+  recurringTransaction?:
+    | {
+        count(args: {
+          where: {
+            categoryId: string;
+            userId: string;
+            deletedAt: null;
+            status: "ACTIVE";
+          };
+        }): Promise<number>;
+      }
+    | undefined;
 };
 
 export class PrismaCategoryRepository implements ICategoryRepository {
@@ -178,6 +191,31 @@ export class PrismaCategoryRepository implements ICategoryRepository {
         categoryId,
         userId,
         deletedAt: null,
+      },
+    });
+  }
+
+  async countLinkedBudgets(categoryId: string, userId: string): Promise<number> {
+    if (!this.prisma.budget) return 0;
+    return this.prisma.budget.count({
+      where: {
+        categoryId,
+        userId,
+      },
+    });
+  }
+
+  async countLinkedActiveRecurringTransactions(
+    categoryId: string,
+    userId: string,
+  ): Promise<number> {
+    if (!this.prisma.recurringTransaction) return 0;
+    return this.prisma.recurringTransaction.count({
+      where: {
+        categoryId,
+        userId,
+        deletedAt: null,
+        status: "ACTIVE",
       },
     });
   }
