@@ -53,7 +53,8 @@ export type LogEvent =
   | "budgets.created"
   | "budgets.copied"
   | "budgets.updated"
-  | "budgets.deleted";
+  | "budgets.deleted"
+  | "dashboard.queried";
 
 export interface ApprovedLogContext {
   operation?: string;
