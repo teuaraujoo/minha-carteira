@@ -27,6 +27,7 @@ export function createFriendshipsRouter(
   router.get("/", authenticate, (request, response) => controller.listAccepted(request, response));
   router.get("/requests/received", authenticate, (request, response) => controller.listReceived(request, response));
   router.get("/requests/sent", authenticate, (request, response) => controller.listSent(request, response));
+  router.get("/blocked", authenticate, (request, response) => controller.listBlocked(request, response));
   router.post("/", authenticate, validateCsrf, (request, response) => controller.sendRequest(request, response));
   router.patch("/:friendshipId/accept", authenticate, validateCsrf, (request, response) => controller.accept(request, response));
   router.patch("/:friendshipId/decline", authenticate, validateCsrf, (request, response) => controller.decline(request, response));
