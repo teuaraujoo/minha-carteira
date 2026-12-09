@@ -76,6 +76,7 @@ class InMemoryFriendshipRepository implements IFriendshipRepository {
       if (item.status !== query.status) return false;
       if (query.role === "requester") return item.requesterId === query.userId;
       if (query.role === "addressee") return item.addresseeId === query.userId;
+      if (query.role === "blocker") return item.blockedById === query.userId;
       return item.requesterId === query.userId || item.addresseeId === query.userId;
     });
     return {
@@ -156,4 +157,45 @@ test("permite recusar solicitação e desfazer amizade", async () => {
   await service.acceptRequest({ friendshipId: req2.id, userId: "u2" });
   await service.removeOrCancel({ friendshipId: req2.id, userId: "u1" });
   assert.equal(await service.areFriends("u1", "u2"), false);
+});
+
+test("exibe usuários bloqueados apenas para quem aplicou o bloqueio e permite desbloquear", async () => {
+  const repo = new InMemoryFriendshipRepository();
+  repo.users.set("u1", { id: "u1", name: "Ana", username: "ana" });
+  repo.users.set("u2", { id: "u2", name: "Bruno", username: "bruno" });
+  const service = new FriendshipsService(repo);
+
+  const req = await service.sendRequest({ requesterId: "u1", addresseeId: "u2" });
+  await service.acceptRequest({ friendshipId: req.id, userId: "u2" });
+  await service.blockUser({ friendshipId: req.id, userId: "u1" });
+
+  // Quem bloqueou (u1) vê u2 na lista de bloqueados.
+  const blockedForBlocker = await service.listBlocked({
+    userId: "u1",
+    page: 1,
+    pageSize: 20,
+    offset: 0,
+  });
+  assert.equal(blockedForBlocker.items.length, 1);
+  assert.equal(blockedForBlocker.items[0]?.friend.id, "u2");
+  assert.equal(blockedForBlocker.items[0]?.blockedById, "u1");
+
+  // Quem foi bloqueado (u2) não vê o bloqueio na sua lista.
+  const blockedForTarget = await service.listBlocked({
+    userId: "u2",
+    page: 1,
+    pageSize: 20,
+    offset: 0,
+  });
+  assert.equal(blockedForTarget.items.length, 0);
+
+  // Quem bloqueou pode desbloquear via removeOrCancel.
+  await service.removeOrCancel({ friendshipId: req.id, userId: "u1" });
+  const afterUnblock = await service.listBlocked({
+    userId: "u1",
+    page: 1,
+    pageSize: 20,
+    offset: 0,
+  });
+  assert.equal(afterUnblock.items.length, 0);
 });

@@ -204,6 +204,30 @@ export class FriendshipsService {
     };
   }
 
+  /** Lista exclusivamente usuários bloqueados pelo próprio usuário autenticado. */
+  async listBlocked(params: {
+    userId: string;
+    page: number;
+    pageSize: number;
+    offset: number;
+  }): Promise<{ items: FriendshipDto[]; meta: PaginationMeta }> {
+    const result = await this.repository.listByUser({
+      userId: params.userId,
+      status: FriendshipStatus.BLOCKED,
+      role: "blocker",
+      offset: params.offset,
+      limit: params.pageSize,
+    });
+
+    return {
+      items: result.items.map((item) => toFriendshipDto(item, params.userId)),
+      meta: createPaginationMeta(
+        { page: params.page, pageSize: params.pageSize, offset: params.offset },
+        result.total,
+      ),
+    };
+  }
+
   async acceptRequest(params: { friendshipId: string; userId: string }): Promise<FriendshipDto> {
     const friendship = await this.repository.findById(params.friendshipId);
     if (!friendship || !friendship.involvesUser(params.userId)) {

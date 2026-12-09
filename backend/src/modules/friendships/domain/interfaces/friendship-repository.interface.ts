@@ -31,7 +31,7 @@ export interface UpdateFriendshipStatusInput {
 export interface ListFriendshipsQuery {
   userId: string;
   status: FriendshipStatus;
-  role?: "requester" | "addressee" | "any";
+  role?: "requester" | "addressee" | "blocker" | "any";
   offset: number;
   limit: number;
 }

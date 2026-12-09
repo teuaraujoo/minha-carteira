@@ -120,7 +120,9 @@ export class PrismaFriendshipRepository implements IFriendshipRepository {
         ? { requesterId: query.userId }
         : query.role === "addressee"
           ? { addresseeId: query.userId }
-          : { OR: [{ requesterId: query.userId }, { addresseeId: query.userId }] };
+          : query.role === "blocker"
+            ? { blockedById: query.userId }
+            : { OR: [{ requesterId: query.userId }, { addresseeId: query.userId }] };
 
     const where = {
       status: query.status,
@@ -195,13 +197,23 @@ export class PrismaFriendshipRepository implements IFriendshipRepository {
     return {
       items: users.map((user) => {
         const relation = friendshipByPeerId.get(user.id);
+        // Não expõe o status de bloqueio para o usuário que foi bloqueado.
+        const hideBlockedRelation =
+          relation?.status === FriendshipStatus.BLOCKED &&
+          relation.blockedById !== input.currentUserId;
+        const visibleRelation = hideBlockedRelation ? undefined : relation;
+
         return {
           id: user.id,
           name: user.name,
           username: user.username,
-          friendshipId: relation?.id ?? null,
-          friendshipStatus: relation ? (relation.status as FriendshipStatus) : null,
-          direction: relation ? (relation.requesterId === input.currentUserId ? "SENT" : "RECEIVED") : null,
+          friendshipId: visibleRelation?.id ?? null,
+          friendshipStatus: visibleRelation ? (visibleRelation.status as FriendshipStatus) : null,
+          direction: visibleRelation
+            ? visibleRelation.requesterId === input.currentUserId
+              ? "SENT"
+              : "RECEIVED"
+            : null,
         };
       }),
       total,
