@@ -86,3 +86,13 @@ test("manutenção inclui recurring_transactions antes de accounts e categories 
   assert.ok(recurringIndex < categoriesIndex, "recurring_transactions deve ser limpa antes de categories");
   assert.ok(recurringIndex < accountsIndex, "recurring_transactions deve ser limpa antes de accounts");
 });
+
+test("manutenção inclui budgets antes de categories e users no reset", () => {
+  assert.equal((REQUIRED_TABLES as readonly string[]).includes("budgets"), true);
+  const budgetsIndex = RESET_TABLES.indexOf("budgets");
+  const categoriesIndex = RESET_TABLES.indexOf("categories");
+  const usersIndex = RESET_TABLES.indexOf("users");
+  assert.ok(budgetsIndex >= 0, "budgets deve constar em RESET_TABLES");
+  assert.ok(budgetsIndex < categoriesIndex, "budgets deve ser limpa antes de categories");
+  assert.ok(budgetsIndex < usersIndex, "budgets deve ser limpa antes de users");
+});

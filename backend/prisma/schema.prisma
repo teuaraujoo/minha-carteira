@@ -126,6 +126,7 @@ model User {
   categories            Category[]
   transactions          Transaction[]
   recurringTransactions RecurringTransaction[]
+  budgets               Budget[]
 
   @@index([status, inactivatedAt])
   @@map("users")
@@ -233,6 +234,7 @@ model Category {
   user                  User?                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   transactions          Transaction[]
   recurringTransactions RecurringTransaction[]
+  budgets               Budget[]
 
   @@index([userId, status])
   @@index([isDefault, status])
@@ -293,4 +295,23 @@ model RecurringTransaction {
   @@index([userId, deletedAt, nextRunDate])
   @@index([userId, accountId, deletedAt])
   @@map("recurring_transactions")
+}
+
+model Budget {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  categoryId  String   @map("category_id") @db.Uuid
+  year        Int
+  month       Int
+  limitAmount Decimal  @map("limit_amount") @db.Decimal(14, 2)
+  notes       String?  @db.VarChar(300)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, categoryId, year, month])
+  @@index([userId, year, month])
+  @@index([userId, categoryId])
+  @@map("budgets")
 }

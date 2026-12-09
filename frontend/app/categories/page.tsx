@@ -8,6 +8,7 @@ import { AccountMetricCard } from "@/components/accounts/account-metric-card";
 import { AppShell } from "@/components/app-shell";
 import type { CategoryStatus } from "@/components/categories/category-catalog";
 import { CategoriesTable } from "@/components/categories/categories-table";
+import { CategoryDeleteDialog } from "@/components/categories/category-delete-dialog";
 import { CategoryFormDialog } from "@/components/categories/category-form-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,9 @@ export default function CategoriesPage() {
   const [refreshTick, setRefreshTick] = useState(0);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [categoryToEdit, setCategoryToEdit] = useState<CategoryDto | null>(
+    null,
+  );
+  const [categoryToDelete, setCategoryToDelete] = useState<CategoryDto | null>(
     null,
   );
 
@@ -120,18 +124,8 @@ export default function CategoriesPage() {
     }
   };
 
-  const handleDeleteCategory = async (category: CategoryDto) => {
-    try {
-      await categoriesService.deleteCategory(category.id);
-      toast.success(`Categoria "${category.name}" excluída.`);
-      reloadCategories();
-    } catch (error) {
-      toast.error(
-        error instanceof ApiClientError
-          ? error.message
-          : "Não foi possível excluir a categoria.",
-      );
-    }
+  const handleRequestDeleteCategory = (category: CategoryDto) => {
+    setCategoryToDelete(category);
   };
 
   return (
@@ -292,7 +286,7 @@ export default function CategoriesPage() {
           hasActiveFilters={hasActiveFilters}
           onEditCategory={openEditDialog}
           onToggleCategoryStatus={handleToggleStatus}
-          onDeleteCategory={handleDeleteCategory}
+          onDeleteCategory={handleRequestDeleteCategory}
           onClearFilters={clearFilters}
         />
 
@@ -302,6 +296,15 @@ export default function CategoriesPage() {
           onOpenChange={setDialogOpen}
           categoryToEdit={categoryToEdit}
           onSaved={reloadCategories}
+        />
+
+        {/* Modal de confirmação de exclusão com alerta e contagens de impacto */}
+        <CategoryDeleteDialog
+          category={categoryToDelete}
+          onOpenChange={(open) => {
+            if (!open) setCategoryToDelete(null);
+          }}
+          onDeleted={reloadCategories}
         />
       </section>
     </AppShell>

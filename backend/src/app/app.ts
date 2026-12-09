@@ -23,6 +23,7 @@ export interface CreateAppOptions {
   categoriesRouter?: Router;
   transactionsRouter?: Router;
   recurringTransactionsRouter?: Router;
+  budgetsRouter?: Router;
   allowedOrigins: string[];
 }
 
@@ -56,6 +57,9 @@ export function createApp(options: CreateAppOptions) {
   }
   if (options.recurringTransactionsRouter) {
     app.use("/api/v1/recurring-transactions", options.recurringTransactionsRouter);
+  }
+  if (options.budgetsRouter) {
+    app.use("/api/v1/budgets", options.budgetsRouter);
   }
 
   app.get("/", (_request, response) => {

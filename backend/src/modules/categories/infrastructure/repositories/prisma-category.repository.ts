@@ -12,7 +12,8 @@ import type { CategoryPaginationQuery, PaginatedCategoriesResult } from "../../d
 
 export type PrismaCategoryClient = Pick<PrismaClient, "category"> & {
   transaction?: Pick<PrismaClient["transaction"], "count"> | undefined;
-  recurringTransaction?: Pick<PrismaClient["recurringTransaction"], "updateMany"> | undefined;
+  budget?: Pick<PrismaClient["budget"], "count"> | undefined;
+  recurringTransaction?: Partial<Pick<PrismaClient["recurringTransaction"], "updateMany" | "count">> | undefined;
   $transaction?: PrismaClient["$transaction"] | undefined;
 };
 
@@ -167,7 +168,7 @@ export class PrismaCategoryRepository implements ICategoryRepository {
       const executeDeletion = async (
         client: Partial<Pick<PrismaClient, "category" | "recurringTransaction">>,
       ): Promise<boolean> => {
-        if (client.recurringTransaction) {
+        if (client.recurringTransaction && typeof client.recurringTransaction.updateMany === "function") {
           // Desativa recorrências ativas vinculadas à categoria antes da exclusão física.
           await client.recurringTransaction.updateMany({
             where: {
@@ -222,6 +223,31 @@ export class PrismaCategoryRepository implements ICategoryRepository {
         categoryId,
         userId,
         deletedAt: null,
+      },
+    });
+  }
+
+  async countLinkedBudgets(categoryId: string, userId: string): Promise<number> {
+    if (!this.prisma.budget) return 0;
+    return this.prisma.budget.count({
+      where: {
+        categoryId,
+        userId,
+      },
+    });
+  }
+
+  async countLinkedActiveRecurringTransactions(
+    categoryId: string,
+    userId: string,
+  ): Promise<number> {
+    if (!this.prisma.recurringTransaction || typeof this.prisma.recurringTransaction.count !== "function") return 0;
+    return this.prisma.recurringTransaction.count({
+      where: {
+        categoryId,
+        userId,
+        deletedAt: null,
+        status: "ACTIVE",
       },
     });
   }

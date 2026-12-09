@@ -1,11 +1,11 @@
 import type { PoolClient } from "pg";
 
 export const REQUIRED_TABLES = [
-  "users", "stored_files", "refresh_tokens", "challenges", "accounts", "categories", "transactions", "recurring_transactions",
+  "users", "stored_files", "refresh_tokens", "challenges", "accounts", "categories", "transactions", "recurring_transactions", "budgets",
 ] as const;
 
 export const RESET_TABLES = [
-  "challenges", "messaging_identities", "recurring_transactions", "transactions", "categories", "accounts", "refresh_tokens", "stored_files", "users",
+  "challenges", "messaging_identities", "recurring_transactions", "budgets", "transactions", "categories", "accounts", "refresh_tokens", "stored_files", "users",
 ] as const;
 
 export interface MaintenanceTarget {
