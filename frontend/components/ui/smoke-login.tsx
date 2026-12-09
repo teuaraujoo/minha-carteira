@@ -59,6 +59,22 @@ export type SmokeLoginProps = {
 const wait = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+function formatRateLimitErrorMessage(error: ApiClientError): string {
+  const nextAttemptAt =
+    error.details &&
+    typeof error.details === "object" &&
+    "nextAttemptAt" in error.details &&
+    typeof (error.details as { nextAttemptAt?: unknown }).nextAttemptAt === "string"
+      ? (error.details as { nextAttemptAt: string }).nextAttemptAt
+      : undefined;
+  const remainingSeconds = nextAttemptAt
+    ? Math.max(1, Math.ceil((Date.parse(nextAttemptAt) - Date.now()) / 1000))
+    : null;
+  return remainingSeconds
+    ? `${error.message} Tente novamente em ${remainingSeconds}s.`
+    : error.message;
+}
+
 export function SmokeLogin({
   brand = "Minha Carteira",
   headline = "Clareza para cada decisão financeira.",
@@ -154,11 +170,15 @@ export function SmokeLogin({
       });
       router.push(`${mfaHref}?email=${encodeURIComponent(values.email)}`);
     } catch (error) {
-      setErrorMessage(
-        error instanceof ApiClientError
-          ? error.message
-          : "Não foi possível continuar com o acesso.",
-      );
+      if (error instanceof ApiClientError && error.status === 429) {
+        setErrorMessage(formatRateLimitErrorMessage(error));
+      } else {
+        setErrorMessage(
+          error instanceof ApiClientError
+            ? error.message
+            : "Não foi possível continuar com o acesso.",
+        );
+      }
     } finally {
       setBusy(null);
     }

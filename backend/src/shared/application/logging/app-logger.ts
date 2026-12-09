@@ -9,6 +9,7 @@ export const LOG_MODULES = [
   "recurring-transactions",
   "budgets",
   "dashboard",
+  "friendships",
   "users",
 ] as const;
 
@@ -59,7 +60,9 @@ export type LogEvent =
   | "budgets.copied"
   | "budgets.updated"
   | "budgets.deleted"
-  | "dashboard.queried";
+  | "dashboard.queried"
+  | "friendships.request.email-sent"
+  | "friendships.request.email-failed";
 
 export interface ApprovedLogContext {
   operation?: string;

@@ -12,7 +12,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { motion, useReducedMotion } from "motion/react";
-import { ArrowLeft, CheckCircle2, LoaderCircle } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, LoaderCircle } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -69,6 +69,22 @@ function formatCooldown(seconds: number): string {
   return `${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
 }
 
+function secondsUntil(isoDate: string | undefined, fallbackSeconds: number): number {
+  if (!isoDate) return fallbackSeconds;
+  const targetMs = Date.parse(isoDate);
+  if (!Number.isFinite(targetMs)) return fallbackSeconds;
+  const remaining = Math.ceil((targetMs - Date.now()) / 1000);
+  return Math.max(0, remaining);
+}
+
+function extractNextAttemptAt(details: unknown): string | undefined {
+  if (!details || typeof details !== "object" || !("nextAttemptAt" in details)) {
+    return undefined;
+  }
+  const value = (details as { nextAttemptAt?: unknown }).nextAttemptAt;
+  return typeof value === "string" ? value : undefined;
+}
+
 export function SmokeMfaVerify({
   email,
   brand = "Minha Carteira",
@@ -88,8 +104,14 @@ export function SmokeMfaVerify({
     Array.from({ length: MFA_CODE_LENGTH }, () => ""),
   );
   const [busy, setBusy] = useState<null | "verify" | "resend">(null);
-  const [cooldown, setCooldown] = useState<number>(cooldownSeconds);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState<number>(() => {
+    const pending = readPendingMfaChallenge();
+    return secondsUntil(pending?.nextAttemptAt, cooldownSeconds);
+  });
+  const [statusFeedback, setStatusFeedback] = useState<{
+    tone: "info" | "error";
+    message: string;
+  } | null>(null);
   const inputsRef = useRef<Array<HTMLInputElement | null>>([]);
   const reduce = useReducedMotion();
   const persistedEmail = usePendingAuthEmail();
@@ -127,7 +149,7 @@ export function SmokeMfaVerify({
 
   const updateDigits = (nextDigits: string[]) => {
     setDigits(nextDigits);
-    setStatusMessage(null);
+    setStatusFeedback(null);
     setValue("code", nextDigits.join(""), {
       shouldValidate: isSubmitted,
     });
@@ -219,7 +241,7 @@ export function SmokeMfaVerify({
   const submitForm = handleSubmit(async (values) => {
     if (busy) return;
     setBusy("verify");
-    setStatusMessage(null);
+    setStatusFeedback(null);
     try {
       if (onSubmit) {
         await onSubmit(values);
@@ -228,9 +250,10 @@ export function SmokeMfaVerify({
 
       const pendingChallenge = readPendingMfaChallenge();
       if (!pendingChallenge?.challengeId) {
-        setStatusMessage(
-          "Solicite um novo código de verificação para continuar.",
-        );
+        setStatusFeedback({
+          tone: "error",
+          message: "Solicite um novo código de verificação para continuar.",
+        });
         return;
       }
 
@@ -252,11 +275,13 @@ export function SmokeMfaVerify({
         );
       }
     } catch (error) {
-      setStatusMessage(
-        error instanceof ApiClientError
-          ? error.message
-          : "Não foi possível validar o código de verificação.",
-      );
+      setStatusFeedback({
+        tone: "error",
+        message:
+          error instanceof ApiClientError
+            ? error.message
+            : "Não foi possível validar o código de verificação.",
+      });
     } finally {
       setBusy(null);
     }
@@ -265,14 +290,18 @@ export function SmokeMfaVerify({
   const handleResend = async () => {
     if (busy || cooldown > 0) return;
     setBusy("resend");
-    setStatusMessage(null);
+    setStatusFeedback(null);
     try {
       if (onResendCode) {
         await onResendCode();
+        setCooldown(cooldownSeconds);
       } else {
         const targetEmail = email?.trim() || persistedEmail;
         if (!targetEmail) {
-          setStatusMessage("Informe seu e-mail novamente na tela de acesso.");
+          setStatusFeedback({
+            tone: "error",
+            message: "Informe seu e-mail novamente na tela de acesso.",
+          });
           return;
         }
         const pendingChallenge = readPendingMfaChallenge();
@@ -284,15 +313,26 @@ export function SmokeMfaVerify({
           challengeId: result.challengeId,
           nextAttemptAt: result.nextAttemptAt,
         });
+        setCooldown(secondsUntil(result.nextAttemptAt, cooldownSeconds));
       }
-      setCooldown(cooldownSeconds);
-      setStatusMessage("Um novo código de verificação foi enviado.");
+      setStatusFeedback({
+        tone: "info",
+        message: "Um novo código de verificação foi enviado.",
+      });
     } catch (error) {
-      setStatusMessage(
-        error instanceof ApiClientError
-          ? error.message
-          : "Não foi possível reenviar o código de verificação.",
-      );
+      if (error instanceof ApiClientError) {
+        const retryAt = extractNextAttemptAt(error.details);
+        if (retryAt) {
+          setCooldown(secondsUntil(retryAt, cooldownSeconds));
+        }
+      }
+      setStatusFeedback({
+        tone: "error",
+        message:
+          error instanceof ApiClientError
+            ? error.message
+            : "Não foi possível reenviar o código de verificação.",
+      });
     } finally {
       setBusy(null);
     }
@@ -394,18 +434,30 @@ export function SmokeMfaVerify({
           )}
         </motion.div>
 
-        {statusMessage && (
+        {statusFeedback && (
           <motion.div
             initial={reduce ? { opacity: 0 } : { opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            role="status"
-            className="flex items-start gap-2 rounded-[14px] border border-[var(--accent)]/35 bg-[color-mix(in_oklab,var(--accent)_10%,transparent)] px-3.5 py-2.5 text-[13px] leading-snug text-[var(--ink)]"
+            role={statusFeedback.tone === "error" ? "alert" : "status"}
+            className={cn(
+              "flex items-start gap-2 rounded-[14px] border px-3.5 py-2.5 text-[13px] leading-snug",
+              statusFeedback.tone === "error"
+                ? "border-[var(--error)]/40 bg-[color-mix(in_oklab,var(--error)_10%,transparent)] text-[var(--error)]"
+                : "border-[var(--accent)]/35 bg-[color-mix(in_oklab,var(--accent)_10%,transparent)] text-[var(--ink)]",
+            )}
           >
-            <CheckCircle2
-              className="mt-0.5 size-4 shrink-0 text-[var(--accent)]"
-              aria-hidden="true"
-            />
-            <span>{statusMessage}</span>
+            {statusFeedback.tone === "error" ? (
+              <AlertCircle
+                className="mt-0.5 size-4 shrink-0 text-[var(--error)]"
+                aria-hidden="true"
+              />
+            ) : (
+              <CheckCircle2
+                className="mt-0.5 size-4 shrink-0 text-[var(--accent)]"
+                aria-hidden="true"
+              />
+            )}
+            <span>{statusFeedback.message}</span>
           </motion.div>
         )}
 

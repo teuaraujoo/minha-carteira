@@ -17,3 +17,11 @@ export interface MfaCodeEmail {
     code: string;
     expiresInMinutes: number;
 }
+
+export interface FriendRequestEmail {
+    email: string;
+    recipientName: string;
+    requesterName: string;
+    requesterUsername: string;
+    friendsUrl: string;
+}

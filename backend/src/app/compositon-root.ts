@@ -182,7 +182,11 @@ export function createCompositionRoot() {
     allowedOrigins,
   );
   const friendshipRepository = new PrismaFriendshipRepository(prisma);
-  const friendshipsService = new FriendshipsService(friendshipRepository);
+  const friendshipsService = new FriendshipsService(friendshipRepository, {
+    emailProvider,
+    frontendUrl: requiredFrontendUrl(),
+    logger,
+  });
   const friendshipsRouter = createFriendshipsRouter(
     friendshipsService,
     jwtProvider,

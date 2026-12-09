@@ -601,14 +601,22 @@ export class AuthService {
         context: { operation: "requestMfa", challengeId },
       });
     } catch (error) {
+      dependencies.logger.warn({
+        event: "auth.mfa.email-failed",
+        module: "auth",
+        message: "O serviço de e-mail não entregou o código MFA",
+        context: { operation: "requestMfa", challengeId },
+        error,
+      });
       try {
         await this.challengeRepository.markFailed(challengeId, new Date());
-      } catch {
+      } catch (markError) {
         dependencies.logger.error({
           event: "auth.mfa.email-failed",
           module: "auth",
           message: "Falha ao registrar erro no envio do código MFA",
           context: { operation: "requestMfa", challengeId },
+          error: markError,
         });
       }
       if (error instanceof AppError) throw error;
@@ -845,10 +853,7 @@ function mfaRateLimitExceeded(message: string, nextAttemptAt: Date | null): AppE
 }
 
 function generateNumericOtp(digits: number): string {
-  if (process.env.NODE_ENV !== "production") {
-    return "0".repeat(digits);
-  }
-  // Em ambientes que não são de produção, utiliza código fixo para facilitar testes locais e de integração.
+  // Em ambientes que não são de produção (incluindo homologação), utiliza código fixo.
   if (process.env.NODE_ENV !== "production") {
     return "0".repeat(digits);
   }

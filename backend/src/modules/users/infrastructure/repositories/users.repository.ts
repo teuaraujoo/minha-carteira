@@ -42,6 +42,10 @@ export class PrismaUsersRepository implements IUsersRepository {
     return this.toDomain(await this.prisma.user.findUnique({ where: { username: username.trim().toLowerCase() } }) as UserRecord | null);
   }
 
+  async findByPhone(phone: string): Promise<User | null> {
+    return this.toDomain(await this.prisma.user.findFirst({ where: { phone: phone.trim() } }) as UserRecord | null);
+  }
+
   async findByIdentifier(identifier: string): Promise<User | null> {
     const normalized = identifier.trim().toLowerCase();
     return this.toDomain(await this.prisma.user.findFirst({
@@ -57,7 +61,12 @@ export class PrismaUsersRepository implements IUsersRepository {
       return this.toDomain(created as UserRecord)!;
     } catch (error) {
       const conflictField = this.identityConflictField(error);
-      if (conflictField) throw new AppError({ status: 409, code: ErrorCode.CONFLICT, message: "E-mail ou nome de usuário já está em uso.", cause: error });
+      if (conflictField === "phone") {
+        throw new AppError({ status: 409, code: ErrorCode.CONFLICT, message: "Este número de telefone já está em uso.", cause: error });
+      }
+      if (conflictField) {
+        throw new AppError({ status: 409, code: ErrorCode.CONFLICT, message: "E-mail ou nome de usuário já está em uso.", cause: error });
+      }
       throw error;
     }
   }
@@ -82,7 +91,12 @@ export class PrismaUsersRepository implements IUsersRepository {
       return this.toDomain(updated as UserRecord)!;
     } catch (error) {
       const conflictField = this.identityConflictField(error);
-      if (conflictField) throw new AppError({ status: 409, code: ErrorCode.CONFLICT, message: "E-mail ou nome de usuário já está em uso.", cause: error });
+      if (conflictField === "phone") {
+        throw new AppError({ status: 409, code: ErrorCode.CONFLICT, message: "Este número de telefone já está em uso.", cause: error });
+      }
+      if (conflictField) {
+        throw new AppError({ status: 409, code: ErrorCode.CONFLICT, message: "E-mail ou nome de usuário já está em uso.", cause: error });
+      }
       throw error;
     }
   }
@@ -108,14 +122,25 @@ export class PrismaUsersRepository implements IUsersRepository {
     return new User({ ...record });
   }
 
-  private identityConflictField(error: unknown): "email" | "username" | null {
-    if (!error || typeof error !== "object" || !("code" in error) || error.code !== "P2002") return null;
-    const target = "meta" in error && error.meta && typeof error.meta === "object" && "target" in error.meta
-      ? error.meta.target
+  private identityConflictField(error: unknown): "email" | "username" | "phone" | null {
+    if (!error || typeof error !== "object") return null;
+    const code = "code" in error ? String(error.code) : "";
+    const message = "message" in error ? String(error.message) : "";
+    const meta = "meta" in error && error.meta && typeof error.meta === "object"
+      ? (error.meta as Record<string, unknown>)
       : undefined;
+    const target = meta?.target;
     const targetText = Array.isArray(target) ? target.join(" ") : String(target ?? "");
-    if (targetText.includes("email")) return "email";
-    if (targetText.includes("username")) return "username";
+    const driverMessage = meta?.driverAdapterError && typeof meta.driverAdapterError === "object"
+      ? JSON.stringify(meta.driverAdapterError)
+      : "";
+    const combined = `${targetText} ${message} ${driverMessage}`.toLowerCase();
+
+    if (code === "P2002" || code === "23505" || combined.includes("users_phone_key")) {
+      if (combined.includes("phone") || combined.includes("telefone")) return "phone";
+      if (combined.includes("email")) return "email";
+      if (combined.includes("username")) return "username";
+    }
     return null;
   }
 }

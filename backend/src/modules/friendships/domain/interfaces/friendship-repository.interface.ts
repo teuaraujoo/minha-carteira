@@ -7,6 +7,10 @@ export interface PublicUserSummary {
   username: string;
 }
 
+export interface ActiveUserContact extends PublicUserSummary {
+  email: string;
+}
+
 export interface FriendshipWithUsers {
   friendship: Friendship;
   requester: PublicUserSummary;
@@ -53,6 +57,7 @@ export interface IFriendshipRepository {
   findById(id: string): Promise<Friendship | null>;
   findByPair(userAId: string, userBId: string): Promise<Friendship | null>;
   findActiveUserById(userId: string): Promise<PublicUserSummary | null>;
+  findActiveUserContactById(userId: string): Promise<ActiveUserContact | null>;
   create(input: CreateFriendshipInput): Promise<FriendshipWithUsers>;
   updateStatus(input: UpdateFriendshipStatusInput): Promise<FriendshipWithUsers>;
   deleteById(id: string): Promise<void>;
