@@ -26,6 +26,8 @@ export interface CreateAppOptions {
   budgetsRouter?: Router;
   dashboardRouter?: Router;
   goalsRouter?: Router;
+  friendshipsRouter?: Router;
+  groupsRouter?: Router;
   allowedOrigins: string[];
 }
 
@@ -68,6 +70,12 @@ export function createApp(options: CreateAppOptions) {
   }
   if (options.goalsRouter) {
     app.use("/api/v1/goals", options.goalsRouter);
+  }
+  if (options.friendshipsRouter) {
+    app.use("/api/v1/friendships", options.friendshipsRouter);
+  }
+  if (options.groupsRouter) {
+    app.use("/api/v1/groups", options.groupsRouter);
   }
 
   app.get("/", (_request, response) => {

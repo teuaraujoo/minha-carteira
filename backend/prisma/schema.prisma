@@ -113,6 +113,32 @@ enum GoalStatus {
   COMPLETED
 }
 
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  BLOCKED
+}
+
+enum GroupStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum GroupMemberRole {
+  OWNER
+  MEMBER
+}
+
+enum GroupMemberStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  LEFT
+  REMOVED
+}
+
 model User {
   id                    String                 @id @default(uuid()) @db.Uuid
   username              String                 @unique
@@ -135,6 +161,12 @@ model User {
   budgets               Budget[]
   goals                 Goal[]
   goalContributions     GoalContribution[]
+  sentFriendships       Friendship[]           @relation("FriendshipRequester")
+  receivedFriendships   Friendship[]           @relation("FriendshipAddressee")
+  ownedGroups           Group[]                @relation("GroupOwner")
+  groupMemberships      GroupMember[]          @relation("GroupMemberUser")
+  sentGroupInvites      GroupMember[]          @relation("GroupMemberInvitedBy")
+  groupContributions    GroupContribution[]
 
   @@index([status, inactivatedAt])
   @@map("users")
@@ -223,6 +255,7 @@ model Account {
   transactions          Transaction[]
   recurringTransactions RecurringTransaction[]
   goalContributions     GoalContribution[]
+  groupContributions    GroupContribution[]
 
   @@index([userId, status])
   @@index([userId, type, status])
@@ -265,10 +298,11 @@ model Transaction {
   createdAt       DateTime          @default(now()) @map("created_at")
   updatedAt       DateTime          @updatedAt @map("updated_at")
   deletedAt       DateTime?         @map("deleted_at")
-  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  account          Account           @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  category         Category?         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  goalContribution GoalContribution?
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account           Account            @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  category          Category?          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  goalContribution  GoalContribution?
+  groupContribution GroupContribution?
 
   @@index([userId, deletedAt, transactionDate])
   @@index([userId, accountId, deletedAt])
@@ -368,4 +402,85 @@ model GoalContribution {
   @@index([goalId, contributedAt])
   @@index([userId, contributedAt])
   @@map("goal_contributions")
+}
+
+model Friendship {
+  id          String           @id @default(uuid()) @db.Uuid
+  requesterId String           @map("requester_id") @db.Uuid
+  addresseeId String           @map("addressee_id") @db.Uuid
+  status      FriendshipStatus @default(PENDING)
+  blockedById String?          @map("blocked_by_id") @db.Uuid
+  acceptedAt  DateTime?        @map("accepted_at")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  requester User @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee User @relation("FriendshipAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@index([requesterId, status])
+  @@index([addresseeId, status])
+  @@map("friendships")
+}
+
+model Group {
+  id          String      @id @default(uuid()) @db.Uuid
+  ownerId     String      @map("owner_id") @db.Uuid
+  name        String      @db.VarChar(80)
+  description String?     @db.VarChar(255)
+  goal        Decimal?    @db.Decimal(14, 2)
+  amount      Decimal     @default(0) @db.Decimal(14, 2)
+  targetDate  DateTime?   @map("target_date")
+  status      GroupStatus @default(ACTIVE)
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  owner         User                @relation("GroupOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members       GroupMember[]
+  contributions GroupContribution[]
+
+  @@index([ownerId, status])
+  @@map("groups")
+}
+
+model GroupMember {
+  id          String            @id @default(uuid()) @db.Uuid
+  groupId     String            @map("group_id") @db.Uuid
+  userId      String            @map("user_id") @db.Uuid
+  invitedById String?           @map("invited_by_id") @db.Uuid
+  role        GroupMemberRole   @default(MEMBER)
+  status      GroupMemberStatus @default(PENDING)
+  enteredAt   DateTime?         @map("entered_at")
+  leftAt      DateTime?         @map("left_at")
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  group     Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user      User  @relation("GroupMemberUser", fields: [userId], references: [id], onDelete: Cascade)
+  invitedBy User? @relation("GroupMemberInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@unique([groupId, userId])
+  @@index([userId, status])
+  @@index([groupId, status])
+  @@map("group_members")
+}
+
+model GroupContribution {
+  id            String   @id @default(uuid()) @db.Uuid
+  groupId       String   @map("group_id") @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  accountId     String   @map("account_id") @db.Uuid
+  transactionId String   @unique @map("transaction_id") @db.Uuid
+  amount        Decimal  @db.Decimal(14, 2)
+  description   String?  @db.VarChar(160)
+  contributedAt DateTime @default(now()) @map("contributed_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  group       Group       @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account     Account     @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+
+  @@index([groupId, contributedAt])
+  @@index([userId, contributedAt])
+  @@map("group_contributions")
 }

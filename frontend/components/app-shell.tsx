@@ -51,6 +51,8 @@ const pageTitles: Record<string, string> = {
   "/budgets": "Orçamentos",
   "/recurring-transactions": "Recorrências",
   "/goals": "Metas",
+  "/friends": "Amigos",
+  "/groups": "Grupos",
 };
 
 const recentNotifications = [
