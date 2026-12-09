@@ -13,9 +13,9 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
-  CheckCircle2,
   Eye,
   EyeOff,
   KeyRound,
@@ -485,6 +485,10 @@ export function SmokeRegister({
                         {errors.phone.message}
                       </p>
                     )}
+                    <p className="mt-2 text-[12px] leading-relaxed text-[var(--muted)]">
+                      Cada número de celular pode estar vinculado a apenas uma
+                      conta para futuras integrações como o Telegram.
+                    </p>
                   </div>
                 </motion.div>
               ) : (
@@ -527,11 +531,11 @@ export function SmokeRegister({
 
                   {statusMessage && (
                     <div
-                      role="status"
-                      className="flex items-start gap-2 rounded-[14px] border border-[var(--accent)]/35 bg-[color-mix(in_oklab,var(--accent)_10%,transparent)] px-3.5 py-2.5 text-[13px] leading-snug text-[var(--ink)]"
+                      role="alert"
+                      className="flex items-start gap-2 rounded-[14px] border border-[var(--error)]/40 bg-[color-mix(in_oklab,var(--error)_10%,transparent)] px-3.5 py-2.5 text-[13px] leading-snug text-[var(--error)]"
                     >
-                      <CheckCircle2
-                        className="mt-0.5 size-4 shrink-0 text-[var(--accent)]"
+                      <AlertCircle
+                        className="mt-0.5 size-4 shrink-0 text-[var(--error)]"
                         aria-hidden="true"
                       />
                       <span>{statusMessage}</span>

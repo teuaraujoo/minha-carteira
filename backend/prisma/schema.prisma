@@ -147,6 +147,7 @@ model User {
   groupContributions  GroupContribution[]
 
   @@index([status, inactivatedAt])
+  @@index([phone])
   @@map("users")
 }
 
