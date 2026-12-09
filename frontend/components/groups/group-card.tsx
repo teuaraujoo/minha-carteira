@@ -7,28 +7,63 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrencyBRL } from "@/lib/formatters";
 import type { GroupSummaryDto } from "@/services/groups.service";
 
-const statusLabel: Record<GroupSummaryDto["status"], string> = {
-  ACTIVE: "Ativo",
-  COMPLETED: "Concluído",
-  CANCELLED: "Encerrado",
-};
-
-const statusVariant: Record<GroupSummaryDto["status"], "default" | "secondary" | "destructive"> = {
-  ACTIVE: "default",
-  COMPLETED: "secondary",
-  CANCELLED: "destructive",
+const statusConfig: Record<
+  GroupSummaryDto["status"],
+  {
+    label: string;
+    badgeClass: string;
+    dotClass: string;
+    topBarClass: string;
+    hoverBorderClass: string;
+    amountClass: string;
+    progressBarClass: string;
+  }
+> = {
+  ACTIVE: {
+    label: "Ativo",
+    badgeClass:
+      "border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+    dotClass: "bg-emerald-500",
+    topBarClass: "bg-gradient-to-r from-emerald-500 to-[#00C7C4]",
+    hoverBorderClass: "hover:border-emerald-500/60",
+    amountClass: "text-emerald-700 dark:text-emerald-400",
+    progressBarClass: "bg-gradient-to-r from-emerald-500 to-[#00C7C4]",
+  },
+  COMPLETED: {
+    label: "Concluído",
+    badgeClass: "border-sky-500/30 bg-sky-500/15 text-sky-700 dark:text-sky-400",
+    dotClass: "bg-sky-500",
+    topBarClass: "bg-gradient-to-r from-sky-500 to-cyan-500",
+    hoverBorderClass: "hover:border-sky-500/60",
+    amountClass: "text-sky-700 dark:text-sky-400",
+    progressBarClass: "bg-gradient-to-r from-sky-500 to-cyan-500",
+  },
+  CANCELLED: {
+    label: "Encerrado",
+    badgeClass: "border-red-500/30 bg-red-500/15 text-red-700 dark:text-red-400",
+    dotClass: "bg-red-500",
+    topBarClass: "bg-gradient-to-r from-red-500 to-rose-400",
+    hoverBorderClass: "hover:border-red-500/50",
+    amountClass: "text-muted-foreground",
+    progressBarClass: "bg-red-400",
+  },
 };
 
 export function GroupCard({ group }: { group: GroupSummaryDto }) {
   const progress = group.progressPercentage ?? 0;
+  const style = statusConfig[group.status];
 
   return (
     <Link href={`/groups/${group.id}`} className="block transition-transform hover:-translate-y-0.5">
-      <Card className="h-full cursor-pointer border hover:border-[#00C7C4]">
+      <Card className={`h-full cursor-pointer overflow-hidden border transition-colors ${style.hoverBorderClass}`}>
+        <div className={`h-1.5 w-full ${style.topBarClass}`} />
         <CardHeader className="pb-3">
           <div className="flex items-start justify-between gap-2">
             <CardTitle className="line-clamp-1 text-lg">{group.name}</CardTitle>
-            <Badge variant={statusVariant[group.status]}>{statusLabel[group.status]}</Badge>
+            <Badge variant="outline" className={`shrink-0 gap-1.5 ${style.badgeClass}`}>
+              <span className={`size-1.5 rounded-full ${style.dotClass}`} />
+              {style.label}
+            </Badge>
           </div>
           {group.description && (
             <p className="line-clamp-2 text-sm text-muted-foreground">{group.description}</p>
@@ -36,34 +71,34 @@ export function GroupCard({ group }: { group: GroupSummaryDto }) {
         </CardHeader>
         <CardContent className="space-y-4">
           <div>
-            <p className="text-xs text-muted-foreground">Acumulado</p>
-            <p className="text-2xl font-bold tabular-nums text-foreground">
+            <p className="text-xs font-medium text-muted-foreground">Acumulado</p>
+            <p className={`text-2xl font-bold tabular-nums ${style.amountClass}`}>
               {formatCurrencyBRL(group.amount)}
             </p>
             {group.goal !== null && (
-              <p className="text-xs text-muted-foreground tabular-nums">
+              <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                 Meta: {formatCurrencyBRL(group.goal)} ({progress}%)
               </p>
             )}
           </div>
 
           {group.goal !== null && (
-            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-[#015363] to-[#00C7C4] transition-all"
+                className={`h-full rounded-full transition-all ${style.progressBarClass}`}
                 style={{ width: `${Math.min(100, progress)}%` }}
               />
             </div>
           )}
 
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1">
-              <Users className="size-3.5" />
+            <span className="inline-flex items-center gap-1.5">
+              <Users className="size-3.5 text-[#015363] dark:text-[#00C7C4]" />
               {group.totalIntegrants} {group.totalIntegrants === 1 ? "integrante" : "integrantes"}
             </span>
             {group.targetDate && (
-              <span className="inline-flex items-center gap-1">
-                <Calendar className="size-3.5" />
+              <span className="inline-flex items-center gap-1.5">
+                <Calendar className="size-3.5 text-amber-600 dark:text-amber-400" />
                 {new Date(group.targetDate).toLocaleDateString("pt-BR")}
               </span>
             )}
