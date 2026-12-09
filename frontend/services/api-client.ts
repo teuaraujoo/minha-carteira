@@ -12,6 +12,7 @@ export const API_BASE_URL =
 const MUTATING_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);
 const AUTH_PUBLIC_PATHS = new Set([
   "/api/v1/auth/csrf",
+  "/api/v1/auth/identify",
   "/api/v1/auth/login",
   "/api/v1/auth/refresh",
   "/api/v1/auth/request-mfa",
