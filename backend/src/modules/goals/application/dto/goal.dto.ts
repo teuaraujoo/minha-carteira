@@ -1,0 +1,50 @@
+import type { GoalStatus } from "../../domain/enums/goal.enums.js";
+
+export interface GoalSummaryDto {
+  id: string;
+  userId: string;
+  name: string;
+  description: string | null;
+  color: string | null;
+  icon: string | null;
+  targetAmount: number | null;
+  currentAmount: number;
+  progressPercentage: number | null;
+  remainingAmount: number | null;
+  targetDate: string | null;
+  status: GoalStatus;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type GoalDetailDto = GoalSummaryDto;
+
+export interface GoalContributionDto {
+  id: string;
+  goalId: string;
+  userId: string;
+  accountId: string;
+  accountName: string;
+  transactionId: string;
+  amount: number;
+  description: string | null;
+  contributedAt: string;
+  createdAt: string;
+}
+
+export interface GoalContributionSeriesPointDto {
+  date: string;
+  totalAmount: number;
+  cumulativeAmount: number;
+}
+
+export interface GoalContributionsResponseDto {
+  items: GoalContributionDto[];
+  series: GoalContributionSeriesPointDto[];
+}
+
+export interface CreateGoalContributionResultDto {
+  contribution: GoalContributionDto;
+  goal: GoalSummaryDto;
+}

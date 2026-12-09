@@ -25,6 +25,7 @@ export interface CreateAppOptions {
   recurringTransactionsRouter?: Router;
   budgetsRouter?: Router;
   dashboardRouter?: Router;
+  goalsRouter?: Router;
   allowedOrigins: string[];
 }
 
@@ -64,6 +65,9 @@ export function createApp(options: CreateAppOptions) {
   }
   if (options.dashboardRouter) {
     app.use("/api/v1/dashboard", options.dashboardRouter);
+  }
+  if (options.goalsRouter) {
+    app.use("/api/v1/goals", options.goalsRouter);
   }
 
   app.get("/", (_request, response) => {

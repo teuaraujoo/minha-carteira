@@ -41,6 +41,12 @@ import {
   PrismaDashboardRepository,
   createDashboardRouter,
 } from "../modules/dashboard/index.js";
+import {
+  GoalsService,
+  PrismaGoalRepository,
+  PrismaGoalContributionRepository,
+  createGoalsRouter,
+} from "../modules/goals/index.js";
 import { createPinoAppLogger } from "../shared/infrastructure/logging/pino-app-logger.js";
 import { createApp } from "./app.js";
 import { ResendEmailProvider } from "../shared/infrastructure/providers/email/resend-email.provider.js";
@@ -153,6 +159,16 @@ export function createCompositionRoot() {
     refreshTokenRepository,
     userService,
   );
+  const goalRepository = new PrismaGoalRepository(prisma);
+  const goalContributionRepository = new PrismaGoalContributionRepository(prisma);
+  const goalsService = new GoalsService(goalRepository, goalContributionRepository);
+  const goalsRouter = createGoalsRouter(
+    goalsService,
+    jwtProvider,
+    refreshTokenRepository,
+    userService,
+    allowedOrigins,
+  );
   const app = createApp({
     logger,
     authRouter,
@@ -163,6 +179,7 @@ export function createCompositionRoot() {
     recurringTransactionsRouter,
     budgetsRouter,
     dashboardRouter,
+    goalsRouter,
     allowedOrigins,
   });
 
