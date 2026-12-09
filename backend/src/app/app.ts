@@ -22,6 +22,8 @@ export interface CreateAppOptions {
   accountsRouter?: Router;
   categoriesRouter?: Router;
   transactionsRouter?: Router;
+  friendshipsRouter?: Router;
+  groupsRouter?: Router;
   allowedOrigins: string[];
 }
 
@@ -52,6 +54,12 @@ export function createApp(options: CreateAppOptions) {
   }
   if (options.transactionsRouter) {
     app.use("/api/v1/transactions", options.transactionsRouter);
+  }
+  if (options.friendshipsRouter) {
+    app.use("/api/v1/friendships", options.friendshipsRouter);
+  }
+  if (options.groupsRouter) {
+    app.use("/api/v1/groups", options.groupsRouter);
   }
 
   app.get("/", (_request, response) => {

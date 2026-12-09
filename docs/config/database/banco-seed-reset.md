@@ -117,8 +117,12 @@ interativo; não existe opção de confirmação automática.
 2. **Validação:** ambiente permitido, URL, confirmação e tabelas conhecidas.
    Tabelas obrigatórias ausentes ou tabelas desconhecidas interrompem o reset.
 3. **Persistência:** abre uma transação e executa `DELETE` no schema selecionado,
-   na ordem `challenges`, `messaging_identities` quando existir,
-   `refresh_tokens`, `stored_files` e `users`.
+   na ordem segura para chaves estrangeiras definida em `RESET_TABLES`
+   (`backend/prisma/scripts/database-maintenance.ts`): `challenges`,
+   `messaging_identities` quando existir, `goal_contributions`, `goals`,
+   `group_contributions`, `group_members`, `groups`, `friendships`,
+   `recurring_transactions`, `budgets`, `transactions`, `categories`,
+   `accounts`, `refresh_tokens`, `stored_files` e `users`.
 4. **Resposta:** confirma a transação e registra as quantidades removidas por
    tabela. Se uma remoção falhar, desfaz toda a transação.
 
