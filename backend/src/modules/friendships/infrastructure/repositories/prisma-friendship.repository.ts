@@ -2,6 +2,7 @@ import type { PrismaClient } from "../../../../../generated/prisma/client.js";
 import { Friendship } from "../../domain/entities/friendship.entity.js";
 import { FriendshipStatus } from "../../domain/enums/friendship.enums.js";
 import type {
+  ActiveUserContact,
   CreateFriendshipInput,
   FriendshipWithUsers,
   IFriendshipRepository,
@@ -64,6 +65,16 @@ export class PrismaFriendshipRepository implements IFriendshipRepository {
     return this.prisma.user.findFirst({
       where: { id: userId, status: "ACTIVE" },
       select: userSummarySelect,
+    });
+  }
+
+  async findActiveUserContactById(userId: string): Promise<ActiveUserContact | null> {
+    return this.prisma.user.findFirst({
+      where: { id: userId, status: "ACTIVE" },
+      select: {
+        ...userSummarySelect,
+        email: true,
+      },
     });
   }
 

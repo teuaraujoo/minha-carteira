@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import type { EmailProvider } from "../../../../shared/application/contracts/email-provider.contract.js";
+import type { AppLogger } from "../../../../shared/application/logging/app-logger.js";
 import type { PaginationMeta } from "../../../../shared/application/contracts/pagination.contract.js";
 import { createPaginationMeta } from "../../../../shared/presentation/http/pagination.js";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
@@ -8,6 +10,12 @@ import type {
   IFriendshipRepository,
 } from "../../domain/interfaces/friendship-repository.interface.js";
 import type { FriendshipDto, UserSearchResultDto } from "../dto/friendship.dto.js";
+
+export interface FriendshipEmailNotificationDependencies {
+  emailProvider: Pick<EmailProvider, "sendFriendRequest">;
+  frontendUrl: string;
+  logger: AppLogger;
+}
 
 function toFriendshipDto(record: FriendshipWithUsers, currentUserId: string): FriendshipDto {
   const { friendship, requester, addressee } = record;
@@ -26,7 +34,10 @@ function toFriendshipDto(record: FriendshipWithUsers, currentUserId: string): Fr
 }
 
 export class FriendshipsService {
-  constructor(private readonly repository: IFriendshipRepository) {}
+  constructor(
+    private readonly repository: IFriendshipRepository,
+    private readonly emailNotifications?: FriendshipEmailNotificationDependencies,
+  ) {}
 
   async areFriends(userAId: string, userBId: string): Promise<boolean> {
     if (!userAId || !userBId || userAId === userBId) {
@@ -132,7 +143,42 @@ export class FriendshipsService {
       status: FriendshipStatus.PENDING,
     });
 
+    await this.notifyFriendRequestSent(created);
+
     return toFriendshipDto(created, params.requesterId);
+  }
+
+  /** Envia notificação por e-mail em modo best-effort sem expor o e-mail do destinatário na API. */
+  private async notifyFriendRequestSent(created: FriendshipWithUsers): Promise<void> {
+    if (!this.emailNotifications) return;
+
+    const addresseeContact = await this.repository.findActiveUserContactById(created.addressee.id);
+    if (!addresseeContact?.email) return;
+
+    const friendsUrl = new URL("/friends", this.emailNotifications.frontendUrl).toString();
+    try {
+      await this.emailNotifications.emailProvider.sendFriendRequest({
+        email: addresseeContact.email,
+        recipientName: addresseeContact.name,
+        requesterName: created.requester.name,
+        requesterUsername: created.requester.username,
+        friendsUrl,
+      });
+      this.emailNotifications.logger.info({
+        event: "friendships.request.email-sent",
+        module: "friendships",
+        message: "E-mail de notificação de convite de amizade enviado",
+        context: { operation: "sendRequest", userId: created.requester.id },
+      });
+    } catch (error) {
+      this.emailNotifications.logger.warn({
+        event: "friendships.request.email-failed",
+        module: "friendships",
+        message: "Não foi possível enviar o e-mail de notificação do convite de amizade",
+        context: { operation: "sendRequest", userId: created.requester.id },
+        error,
+      });
+    }
   }
 
   async listAccepted(params: {

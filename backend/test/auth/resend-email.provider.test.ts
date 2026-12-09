@@ -89,8 +89,15 @@ test("Resend inclui logo inline e identidade visual em todos os templates", asyn
   await provider.sendPasswordChanged({ email: "teco@example.com" });
   await provider.sendAccountReactivation({ email: "teco@example.com", reactivationUrl: "https://carteira.example/reactivate?t=1" });
   await provider.sendMfaCode({ email: "teco@example.com", code: "123456", expiresInMinutes: 5 });
+  await provider.sendFriendRequest({
+    email: "bruno@example.com",
+    recipientName: "Bruno",
+    requesterName: "Ana",
+    requesterUsername: "ana.silva",
+    friendsUrl: "https://carteira.example/friends",
+  });
 
-  assert.equal(sentEmails.length, 4);
+  assert.equal(sentEmails.length, 5);
   for (const email of sentEmails) {
     const html = String(email.html);
     assert.match(html, /src="cid:minha-carteira-logo"/);
@@ -112,4 +119,26 @@ test("Resend inclui logo inline e identidade visual em todos os templates", asyn
 
 test("Resend exige remetente", () => {
   assert.throws(() => new ResendEmailProvider(createClient(async () => ({})), " "), /remetente do e-mail é obrigatório/);
+});
+
+test("Resend envia e-mail de convite de amizade com remetente, link e conteúdo em português", async () => {
+  let sent: Record<string, unknown> | undefined;
+  const provider = new ResendEmailProvider(
+    createClient(async (input) => { sent = input; return { data: { id: "email-friend" }, error: null }; }),
+    "Minha Carteira <conta@example.com>",
+  );
+  await provider.sendFriendRequest({
+    email: "bruno@example.com",
+    recipientName: "Bruno",
+    requesterName: "Ana Paula",
+    requesterUsername: "ana.paula",
+    friendsUrl: "https://carteira.example/friends",
+  });
+
+  assert.equal(sent?.to, "bruno@example.com");
+  assert.match(String(sent?.subject), /Novo convite de amizade/);
+  assert.match(String(sent?.html), /Ana Paula/);
+  assert.match(String(sent?.html), /@ana\.paula/);
+  assert.match(String(sent?.html), /https:\/\/carteira\.example\/friends/);
+  assert.match(String(sent?.text), /Ana Paula/);
 });
