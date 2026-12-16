@@ -76,3 +76,13 @@ for (const messagingPresent of [true, false]) {
     assert.equal(calls.some(call => /TRUNCATE|DROP|ALTER|CREATE|_prisma_migrations/.test(call.sql)), false);
   });
 }
+
+test("manutenção inclui recurring_transactions antes de accounts e categories no reset", () => {
+  assert.equal((REQUIRED_TABLES as readonly string[]).includes("recurring_transactions"), true);
+  const recurringIndex = RESET_TABLES.indexOf("recurring_transactions");
+  const categoriesIndex = RESET_TABLES.indexOf("categories");
+  const accountsIndex = RESET_TABLES.indexOf("accounts");
+  assert.ok(recurringIndex >= 0, "recurring_transactions deve constar em RESET_TABLES");
+  assert.ok(recurringIndex < categoriesIndex, "recurring_transactions deve ser limpa antes de categories");
+  assert.ok(recurringIndex < accountsIndex, "recurring_transactions deve ser limpa antes de accounts");
+});

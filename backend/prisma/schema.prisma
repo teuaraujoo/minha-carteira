@@ -95,24 +95,37 @@ enum TransactionStatus {
   PENDING
 }
 
+enum RecurringFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+enum RecurringTransactionStatus {
+  ACTIVE
+  INACTIVE
+}
+
 model User {
-  id            String           @id @default(uuid()) @db.Uuid
-  username      String           @unique
-  name          String
-  email         String           @unique
-  phone         String
-  role          UserRole         @default(USER)
-  passwordHash  String           @map("password_hash")
-  capabilities  UserCapability[] @default([])
-  status        UserStatus       @default(ACTIVE)
-  createdAt     DateTime         @default(now()) @map("created_at")
-  updatedAt     DateTime         @updatedAt @map("updated_at")
-  inactivatedAt DateTime?        @map("inactivated_at")
-  refreshTokens RefreshToken[]
-  storedFiles   StoredFile[]
-  accounts      Account[]
-  categories    Category[]
-  transactions  Transaction[]
+  id                    String                 @id @default(uuid()) @db.Uuid
+  username              String                 @unique
+  name                  String
+  email                 String                 @unique
+  phone                 String
+  role                  UserRole               @default(USER)
+  passwordHash          String                 @map("password_hash")
+  capabilities          UserCapability[]       @default([])
+  status                UserStatus             @default(ACTIVE)
+  createdAt             DateTime               @default(now()) @map("created_at")
+  updatedAt             DateTime               @updatedAt @map("updated_at")
+  inactivatedAt         DateTime?              @map("inactivated_at")
+  refreshTokens         RefreshToken[]
+  storedFiles           StoredFile[]
+  accounts              Account[]
+  categories            Category[]
+  transactions          Transaction[]
+  recurringTransactions RecurringTransaction[]
 
   @@index([status, inactivatedAt])
   @@map("users")
@@ -197,8 +210,9 @@ model Account {
   inactivatedAt  DateTime?     @map("inactivated_at")
   createdAt      DateTime      @default(now()) @map("created_at")
   updatedAt      DateTime      @updatedAt @map("updated_at")
-  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  transactions   Transaction[]
+  user                  User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions          Transaction[]
+  recurringTransactions RecurringTransaction[]
 
   @@index([userId, status])
   @@index([userId, type, status])
@@ -207,17 +221,18 @@ model Account {
 }
 
 model Category {
-  id           String         @id @default(uuid()) @db.Uuid
-  userId       String?        @map("user_id") @db.Uuid
-  name         String         @db.VarChar(60)
-  color        String?        @db.VarChar(7)
-  icon         String?        @db.VarChar(40)
-  isDefault    Boolean        @default(false) @map("is_default")
-  status       CategoryStatus @default(ACTIVE)
-  createdAt    DateTime       @default(now()) @map("created_at")
-  updatedAt    DateTime       @updatedAt @map("updated_at")
-  user         User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  transactions Transaction[]
+  id                    String                 @id @default(uuid()) @db.Uuid
+  userId                String?                @map("user_id") @db.Uuid
+  name                  String                 @db.VarChar(60)
+  color                 String?                @db.VarChar(7)
+  icon                  String?                @db.VarChar(40)
+  isDefault             Boolean                @default(false) @map("is_default")
+  status                CategoryStatus         @default(ACTIVE)
+  createdAt             DateTime               @default(now()) @map("created_at")
+  updatedAt             DateTime               @updatedAt @map("updated_at")
+  user                  User?                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions          Transaction[]
+  recurringTransactions RecurringTransaction[]
 
   @@index([userId, status])
   @@index([isDefault, status])
@@ -249,4 +264,33 @@ model Transaction {
   @@index([userId, status, deletedAt])
   @@index([userId, type, deletedAt])
   @@map("transactions")
+}
+
+model RecurringTransaction {
+  id            String                     @id @default(uuid()) @db.Uuid
+  userId        String                     @map("user_id") @db.Uuid
+  accountId     String?                    @map("account_id") @db.Uuid
+  categoryId    String?                    @map("category_id") @db.Uuid
+  name          String                     @db.VarChar(80)
+  description   String?                    @db.VarChar(500)
+  amount        Decimal                    @db.Decimal(14, 2)
+  type          TransactionType
+  frequency     RecurringFrequency         @default(MONTHLY)
+  interval      Int                        @default(1)
+  startDate     DateTime                   @map("start_date") @db.Date
+  endDate       DateTime?                  @map("end_date") @db.Date
+  nextRunDate   DateTime                   @map("next_run_date") @db.Date
+  status        RecurringTransactionStatus @default(ACTIVE)
+  inactivatedAt DateTime?                  @map("inactivated_at")
+  deletedAt     DateTime?                  @map("deleted_at")
+  createdAt     DateTime                   @default(now()) @map("created_at")
+  updatedAt     DateTime                   @updatedAt @map("updated_at")
+  user          User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account       Account?                   @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  category      Category?                  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([userId, deletedAt, status])
+  @@index([userId, deletedAt, nextRunDate])
+  @@index([userId, accountId, deletedAt])
+  @@map("recurring_transactions")
 }
