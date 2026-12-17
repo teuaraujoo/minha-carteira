@@ -17,7 +17,7 @@ Em `model GoalContribution` e `model GroupContribution`:
 - Relação opcional `transaction Transaction? @relation(fields: [transactionId], references: [id], onDelete: Restrict)`
 - Constraint CHECK no PostgreSQL garantindo consistência:
   - `(kind = 'CONTRIBUTION' AND transaction_id IS NOT NULL AND reversed_contribution_id IS NULL) OR (kind = 'REVERSAL' AND transaction_id IS NULL AND reversed_contribution_id IS NOT NULL)`
-- FK auto-referenciada opcional em `reversed_contribution_id` → `id` com `ON DELETE SET NULL`.
+- FK auto-referenciada opcional em `reversed_contribution_id` → `id` com `ON DELETE CASCADE`.
 
 > `database-maintenance.ts` não precisa de novas tabelas (todas as 15 tabelas já estão registradas).
 

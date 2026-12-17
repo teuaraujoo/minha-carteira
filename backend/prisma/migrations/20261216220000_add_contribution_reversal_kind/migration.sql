@@ -26,7 +26,7 @@ BEGIN
     ALTER TABLE "goal_contributions"
       ADD CONSTRAINT "goal_contributions_reversed_contribution_id_fkey"
       FOREIGN KEY ("reversed_contribution_id") REFERENCES "goal_contributions"("id")
-      ON DELETE SET NULL ON UPDATE CASCADE;
+      ON DELETE CASCADE ON UPDATE CASCADE;
   END IF;
 
   IF NOT EXISTS (
@@ -59,7 +59,7 @@ BEGIN
     ALTER TABLE "group_contributions"
       ADD CONSTRAINT "group_contributions_reversed_contribution_id_fkey"
       FOREIGN KEY ("reversed_contribution_id") REFERENCES "group_contributions"("id")
-      ON DELETE SET NULL ON UPDATE CASCADE;
+      ON DELETE CASCADE ON UPDATE CASCADE;
   END IF;
 
   IF NOT EXISTS (

@@ -357,7 +357,7 @@ model GoalContribution {
   user                 User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   account              Account           @relation(fields: [accountId], references: [id], onDelete: Restrict)
   transaction          Transaction?      @relation(fields: [transactionId], references: [id], onDelete: Restrict)
-  reversedContribution GoalContribution? @relation("GoalContributionReversal", fields: [reversedContributionId], references: [id], onDelete: SetNull)
+  reversedContribution GoalContribution? @relation("GoalContributionReversal", fields: [reversedContributionId], references: [id], onDelete: Cascade)
   reversal             GoalContribution? @relation("GoalContributionReversal")
 
   @@index([goalId, contributedAt])
@@ -461,7 +461,7 @@ model GroupContribution {
   user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   account              Account            @relation(fields: [accountId], references: [id], onDelete: Restrict)
   transaction          Transaction?       @relation(fields: [transactionId], references: [id], onDelete: Restrict)
-  reversedContribution GroupContribution? @relation("GroupContributionReversal", fields: [reversedContributionId], references: [id], onDelete: SetNull)
+  reversedContribution GroupContribution? @relation("GroupContributionReversal", fields: [reversedContributionId], references: [id], onDelete: Cascade)
   reversal             GroupContribution? @relation("GroupContributionReversal")
 
   @@index([groupId, contributedAt])
