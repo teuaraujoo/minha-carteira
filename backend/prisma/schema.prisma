@@ -95,6 +95,12 @@ enum TransactionStatus {
   PENDING
 }
 
+enum GoalStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+}
+
 enum FriendshipStatus {
   PENDING
   ACCEPTED
@@ -121,30 +127,46 @@ enum GroupMemberStatus {
   REMOVED
 }
 
+enum RecurringFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+enum RecurringTransactionStatus {
+  ACTIVE
+  INACTIVE
+}
+
 model User {
-  id            String           @id @default(uuid()) @db.Uuid
-  username      String           @unique
-  name          String
-  email         String           @unique
-  phone         String
-  role          UserRole         @default(USER)
-  passwordHash  String           @map("password_hash")
-  capabilities  UserCapability[] @default([])
-  status        UserStatus       @default(ACTIVE)
-  createdAt     DateTime         @default(now()) @map("created_at")
-  updatedAt     DateTime         @updatedAt @map("updated_at")
-  inactivatedAt DateTime?        @map("inactivated_at")
-  refreshTokens RefreshToken[]
-  storedFiles   StoredFile[]
-  accounts            Account[]
-  categories          Category[]
-  transactions        Transaction[]
-  sentFriendships     Friendship[]        @relation("FriendshipRequester")
-  receivedFriendships Friendship[]        @relation("FriendshipAddressee")
-  ownedGroups         Group[]             @relation("GroupOwner")
-  groupMemberships    GroupMember[]       @relation("GroupMemberUser")
-  sentGroupInvites    GroupMember[]       @relation("GroupMemberInvitedBy")
-  groupContributions  GroupContribution[]
+  id                    String                 @id @default(uuid()) @db.Uuid
+  username              String                 @unique
+  name                  String
+  email                 String                 @unique
+  phone                 String
+  role                  UserRole               @default(USER)
+  passwordHash          String                 @map("password_hash")
+  capabilities          UserCapability[]       @default([])
+  status                UserStatus             @default(ACTIVE)
+  createdAt             DateTime               @default(now()) @map("created_at")
+  updatedAt             DateTime               @updatedAt @map("updated_at")
+  inactivatedAt         DateTime?              @map("inactivated_at")
+  refreshTokens         RefreshToken[]
+  storedFiles           StoredFile[]
+  accounts              Account[]
+  categories            Category[]
+  transactions          Transaction[]
+  budgets               Budget[]
+  recurringTransactions RecurringTransaction[]
+  goals                 Goal[]
+  goalContributions     GoalContribution[]
+  sentFriendships       Friendship[]           @relation("FriendshipRequester")
+  receivedFriendships   Friendship[]           @relation("FriendshipAddressee")
+  ownedGroups           Group[]                @relation("GroupOwner")
+  groupMemberships      GroupMember[]          @relation("GroupMemberUser")
+  sentGroupInvites      GroupMember[]          @relation("GroupMemberInvitedBy")
+  groupContributions    GroupContribution[]
 
   @@index([status, inactivatedAt])
   @@index([phone])
@@ -230,9 +252,11 @@ model Account {
   inactivatedAt  DateTime?     @map("inactivated_at")
   createdAt      DateTime      @default(now()) @map("created_at")
   updatedAt      DateTime      @updatedAt @map("updated_at")
-  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  transactions       Transaction[]
-  groupContributions GroupContribution[]
+  user                  User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions          Transaction[]
+  recurringTransactions RecurringTransaction[]
+  goalContributions     GoalContribution[]
+  groupContributions    GroupContribution[]
 
   @@index([userId, status])
   @@index([userId, type, status])
@@ -241,17 +265,19 @@ model Account {
 }
 
 model Category {
-  id           String         @id @default(uuid()) @db.Uuid
-  userId       String?        @map("user_id") @db.Uuid
-  name         String         @db.VarChar(60)
-  color        String?        @db.VarChar(7)
-  icon         String?        @db.VarChar(40)
-  isDefault    Boolean        @default(false) @map("is_default")
-  status       CategoryStatus @default(ACTIVE)
-  createdAt    DateTime       @default(now()) @map("created_at")
-  updatedAt    DateTime       @updatedAt @map("updated_at")
-  user         User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  transactions Transaction[]
+  id                    String                 @id @default(uuid()) @db.Uuid
+  userId                String?                @map("user_id") @db.Uuid
+  name                  String                 @db.VarChar(60)
+  color                 String?                @db.VarChar(7)
+  icon                  String?                @db.VarChar(40)
+  isDefault             Boolean                @default(false) @map("is_default")
+  status                CategoryStatus         @default(ACTIVE)
+  createdAt             DateTime               @default(now()) @map("created_at")
+  updatedAt             DateTime               @updatedAt @map("updated_at")
+  user                  User?                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions          Transaction[]
+  budgets               Budget[]
+  recurringTransactions RecurringTransaction[]
 
   @@index([userId, status])
   @@index([isDefault, status])
@@ -276,6 +302,7 @@ model Transaction {
   user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   account           Account            @relation(fields: [accountId], references: [id], onDelete: Restrict)
   category          Category?          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  goalContribution  GoalContribution?
   groupContribution GroupContribution?
 
   @@index([userId, deletedAt, transactionDate])
@@ -284,6 +311,69 @@ model Transaction {
   @@index([userId, status, deletedAt])
   @@index([userId, type, deletedAt])
   @@map("transactions")
+}
+
+model Goal {
+  id            String     @id @default(uuid()) @db.Uuid
+  userId        String     @map("user_id") @db.Uuid
+  name          String     @db.VarChar(80)
+  description   String?    @db.VarChar(255)
+  color         String?    @db.VarChar(7)
+  icon          String?    @db.VarChar(40)
+  targetAmount  Decimal?   @map("target_amount") @db.Decimal(14, 2)
+  currentAmount Decimal    @default(0) @map("current_amount") @db.Decimal(14, 2)
+  targetDate    DateTime?  @map("target_date") @db.Date
+  status        GoalStatus @default(ACTIVE)
+  completedAt   DateTime?  @map("completed_at")
+  createdAt     DateTime   @default(now()) @map("created_at")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
+
+  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contributions GoalContribution[]
+
+  @@index([userId, status])
+  @@index([userId, targetDate])
+  @@map("goals")
+}
+
+model GoalContribution {
+  id            String   @id @default(uuid()) @db.Uuid
+  goalId        String   @map("goal_id") @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  accountId     String   @map("account_id") @db.Uuid
+  transactionId String   @unique @map("transaction_id") @db.Uuid
+  amount        Decimal  @db.Decimal(14, 2)
+  description   String?  @db.VarChar(160)
+  contributedAt DateTime @default(now()) @map("contributed_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  goal        Goal        @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account     Account     @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+
+  @@index([goalId, contributedAt])
+  @@index([userId, contributedAt])
+  @@map("goal_contributions")
+}
+
+model Budget {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  categoryId  String   @map("category_id") @db.Uuid
+  year        Int
+  month       Int
+  limitAmount Decimal  @map("limit_amount") @db.Decimal(14, 2)
+  notes       String?  @db.VarChar(300)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, categoryId, year, month])
+  @@index([userId, year, month])
+  @@index([userId, categoryId])
+  @@map("budgets")
 }
 
 model Friendship {
@@ -365,4 +455,33 @@ model GroupContribution {
   @@index([groupId, contributedAt])
   @@index([userId, contributedAt])
   @@map("group_contributions")
+}
+
+model RecurringTransaction {
+  id            String                     @id @default(uuid()) @db.Uuid
+  userId        String                     @map("user_id") @db.Uuid
+  accountId     String?                    @map("account_id") @db.Uuid
+  categoryId    String?                    @map("category_id") @db.Uuid
+  name          String                     @db.VarChar(80)
+  description   String?                    @db.VarChar(500)
+  amount        Decimal                    @db.Decimal(14, 2)
+  type          TransactionType
+  frequency     RecurringFrequency         @default(MONTHLY)
+  interval      Int                        @default(1)
+  startDate     DateTime                   @map("start_date") @db.Date
+  endDate       DateTime?                  @map("end_date") @db.Date
+  nextRunDate   DateTime                   @map("next_run_date") @db.Date
+  status        RecurringTransactionStatus @default(ACTIVE)
+  inactivatedAt DateTime?                  @map("inactivated_at")
+  deletedAt     DateTime?                  @map("deleted_at")
+  createdAt     DateTime                   @default(now()) @map("created_at")
+  updatedAt     DateTime                   @updatedAt @map("updated_at")
+  user          User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account       Account?                   @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  category      Category?                  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([userId, deletedAt, status])
+  @@index([userId, deletedAt, nextRunDate])
+  @@index([userId, accountId, deletedAt])
+  @@map("recurring_transactions")
 }

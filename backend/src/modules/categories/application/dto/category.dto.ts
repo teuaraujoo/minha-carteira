@@ -41,6 +41,19 @@ export interface DeleteCategoryInputDto {
   categoryId: string;
 }
 
+export interface GetCategoryDeletionImpactInputDto {
+  userId: string;
+  categoryId: string;
+}
+
+export interface CategoryDeletionImpactDto {
+  categoryId: string;
+  linkedTransactionsCount: number;
+  linkedBudgetsCount: number;
+  linkedActiveRecurringCount: number;
+  canDelete: boolean;
+}
+
 export interface CategoryResponseDto {
   id: string;
   userId: string | null;

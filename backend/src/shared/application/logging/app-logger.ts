@@ -7,6 +7,7 @@ export const LOG_MODULES = [
   "categories",
   "transactions",
   "recurring-transactions",
+  "budgets",
   "dashboard",
   "friendships",
   "users",
@@ -51,7 +52,16 @@ export type LogEvent =
   | "transactions.confirmed"
   | "transactions.deleted"
   | "friendships.request.email-sent"
-  | "friendships.request.email-failed";
+  | "friendships.request.email-failed"
+  | "budgets.created"
+  | "budgets.copied"
+  | "budgets.updated"
+  | "budgets.deleted"
+  | "recurring_transactions.created"
+  | "recurring_transactions.updated"
+  | "recurring_transactions.deactivated"
+  | "recurring_transactions.reactivated"
+  | "recurring_transactions.deleted";
 
 export interface ApprovedLogContext {
   operation?: string;
@@ -62,6 +72,7 @@ export interface ApprovedLogContext {
   categoryId?: string;
   transactionId?: string;
   recurringTransactionId?: string;
+  budgetId?: string;
 }
 
 export interface LogHttp {

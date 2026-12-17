@@ -210,6 +210,7 @@ const CONTEXT_FIELDS = {
   categoryId: "string",
   transactionId: "string",
   recurringTransactionId: "string",
+  budgetId: "string",
 } as const;
 
 export function sanitizeLogContext(value: unknown): Record<string, string | number> | undefined {

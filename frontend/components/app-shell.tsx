@@ -48,7 +48,9 @@ const navigationItems = [
 const pageTitles: Record<string, string> = {
   "/profile": "Perfil",
   "/accounts": "Contas",
+  "/budgets": "Orçamentos",
   "/recurring-transactions": "Recorrências",
+  "/goals": "Metas",
   "/friends": "Amigos",
   "/groups": "Grupos",
 };
