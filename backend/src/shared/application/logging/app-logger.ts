@@ -53,7 +53,12 @@ export type LogEvent =
   | "budgets.created"
   | "budgets.copied"
   | "budgets.updated"
-  | "budgets.deleted";
+  | "budgets.deleted"
+  | "recurring_transactions.created"
+  | "recurring_transactions.updated"
+  | "recurring_transactions.deactivated"
+  | "recurring_transactions.reactivated"
+  | "recurring_transactions.deleted";
 
 export interface ApprovedLogContext {
   operation?: string;

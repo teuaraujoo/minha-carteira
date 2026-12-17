@@ -23,6 +23,9 @@ export interface CreateAppOptions {
   categoriesRouter?: Router;
   transactionsRouter?: Router;
   budgetsRouter?: Router;
+  friendshipsRouter?: Router;
+  groupsRouter?: Router;
+  recurringTransactionsRouter?: Router;
   allowedOrigins: string[];
 }
 
@@ -56,6 +59,15 @@ export function createApp(options: CreateAppOptions) {
   }
   if (options.budgetsRouter) {
     app.use("/api/v1/budgets", options.budgetsRouter);
+  }
+  if (options.friendshipsRouter) {
+    app.use("/api/v1/friendships", options.friendshipsRouter);
+  }
+  if (options.groupsRouter) {
+    app.use("/api/v1/groups", options.groupsRouter);
+  }
+  if (options.recurringTransactionsRouter) {
+    app.use("/api/v1/recurring-transactions", options.recurringTransactionsRouter);
   }
 
   app.get("/", (_request, response) => {

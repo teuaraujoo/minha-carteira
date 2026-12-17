@@ -1,5 +1,8 @@
 import type { Prisma, PrismaClient } from "../../../../../generated/prisma/client.js";
-import { CategoryStatus as PrismaCategoryStatus } from "../../../../../generated/prisma/enums.js";
+import {
+  CategoryStatus as PrismaCategoryStatus,
+  RecurringTransactionStatus as PrismaRecurringTransactionStatus,
+} from "../../../../../generated/prisma/enums.js";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
 import { CategoryMapper, type CategoryRecord } from "../../application/mappers/category.mapper.js";
 import { Category } from "../../domain/entities/category.entity.js";
@@ -10,18 +13,8 @@ import type { CategoryPaginationQuery, PaginatedCategoriesResult } from "../../d
 export type PrismaCategoryClient = Pick<PrismaClient, "category"> & {
   transaction?: Pick<PrismaClient["transaction"], "count"> | undefined;
   budget?: Pick<PrismaClient["budget"], "count"> | undefined;
-  recurringTransaction?:
-    | {
-        count(args: {
-          where: {
-            categoryId: string;
-            userId: string;
-            deletedAt: null;
-            status: "ACTIVE";
-          };
-        }): Promise<number>;
-      }
-    | undefined;
+  recurringTransaction?: Partial<Pick<PrismaClient["recurringTransaction"], "count" | "updateMany">> | undefined;
+  $transaction?: PrismaClient["$transaction"] | undefined;
 };
 
 export class PrismaCategoryRepository implements ICategoryRepository {
@@ -171,14 +164,55 @@ export class PrismaCategoryRepository implements ICategoryRepository {
 
   async deleteByIdAndUserId(id: string, userId: string): Promise<boolean> {
     try {
-      const result = await this.prisma.category.deleteMany({
-        where: {
-          id,
-          userId,
-          isDefault: false,
+      const now = new Date();
+      const executeDeletion = async (
+        client: Partial<Pick<PrismaClient, "category">> & {
+          recurringTransaction?: Partial<Pick<PrismaClient["recurringTransaction"], "updateMany">> | undefined;
         },
-      });
-      return result.count > 0;
+      ): Promise<boolean> => {
+        if (typeof client.recurringTransaction?.updateMany === "function") {
+          // Desativa recorrências ativas vinculadas à categoria antes da exclusão física.
+          await client.recurringTransaction.updateMany({
+            where: {
+              categoryId: id,
+              userId,
+              deletedAt: null,
+              status: PrismaRecurringTransactionStatus.ACTIVE,
+            },
+            data: {
+              status: PrismaRecurringTransactionStatus.INACTIVE,
+              inactivatedAt: now,
+              categoryId: null,
+              updatedAt: now,
+            },
+          });
+          // Limpa referências remanescentes (inativas ou excluídas logicamente).
+          await client.recurringTransaction.updateMany({
+            where: {
+              categoryId: id,
+              userId,
+            },
+            data: {
+              categoryId: null,
+            },
+          });
+        }
+        const result = await client.category!.deleteMany({
+          where: {
+            id,
+            userId,
+            isDefault: false,
+          },
+        });
+        return result.count > 0;
+      };
+
+      if (typeof this.prisma.$transaction === "function") {
+        return await this.prisma.$transaction(async (tx) => executeDeletion(tx));
+      }
+      return await executeDeletion(
+        this.prisma as Partial<Pick<PrismaClient, "category" | "recurringTransaction">>,
+      );
     } catch (error) {
       throw mapPrismaCategoryError(error);
     }
@@ -209,7 +243,7 @@ export class PrismaCategoryRepository implements ICategoryRepository {
     categoryId: string,
     userId: string,
   ): Promise<number> {
-    if (!this.prisma.recurringTransaction) return 0;
+    if (typeof this.prisma.recurringTransaction?.count !== "function") return 0;
     return this.prisma.recurringTransaction.count({
       where: {
         categoryId,

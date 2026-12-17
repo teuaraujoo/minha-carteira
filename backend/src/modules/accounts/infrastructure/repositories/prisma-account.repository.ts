@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from "../../../../../generated/prisma/clien
 import {
   AccountStatus as PrismaAccountStatus,
   AccountType as PrismaAccountType,
+  RecurringTransactionStatus as PrismaRecurringTransactionStatus,
 } from "../../../../../generated/prisma/enums.js";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
 import { Account } from "../../domain/entities/account.entity.js";
@@ -163,10 +164,50 @@ export class PrismaAccountRepository implements IAccountRepository {
 
   async deleteByIdAndUserId(id: string, userId: string): Promise<boolean> {
     try {
-      const result = await this.prisma.account.deleteMany({
-        where: { id, userId },
-      });
-      return result.count > 0;
+      const now = new Date();
+      const executeDeletion = async (
+        client: Partial<Pick<PrismaClient, "account" | "recurringTransaction">>,
+      ): Promise<boolean> => {
+        if (client.recurringTransaction) {
+          // Desativa recorrências ativas vinculadas à conta antes da exclusão física.
+          await client.recurringTransaction.updateMany({
+            where: {
+              accountId: id,
+              userId,
+              deletedAt: null,
+              status: PrismaRecurringTransactionStatus.ACTIVE,
+            },
+            data: {
+              status: PrismaRecurringTransactionStatus.INACTIVE,
+              inactivatedAt: now,
+              accountId: null,
+              updatedAt: now,
+            },
+          });
+          // Limpa referências remanescentes (inativas ou excluídas logicamente).
+          await client.recurringTransaction.updateMany({
+            where: {
+              accountId: id,
+              userId,
+            },
+            data: {
+              accountId: null,
+            },
+          });
+        }
+        const result = await client.account!.deleteMany({
+          where: { id, userId },
+        });
+        return result.count > 0;
+      };
+
+      const transactionalClient = this.prisma as Partial<
+        Pick<PrismaClient, "$transaction" | "account" | "recurringTransaction">
+      >;
+      if (typeof transactionalClient.$transaction === "function") {
+        return await transactionalClient.$transaction(async (tx) => executeDeletion(tx));
+      }
+      return await executeDeletion(transactionalClient);
     } catch (error) {
       throw mapPrismaAccountError(error);
     }
