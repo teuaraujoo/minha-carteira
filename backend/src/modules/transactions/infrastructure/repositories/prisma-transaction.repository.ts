@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Prisma, PrismaClient } from "../../../../../generated/prisma/client.js";
+import { Prisma, type PrismaClient } from "../../../../../generated/prisma/client.js";
 import {
   AccountStatus as PrismaAccountStatus,
   TransactionStatus as PrismaTransactionStatus,
@@ -34,6 +34,7 @@ export interface PrismaTransactionScope {
   groupContribution?: Pick<PrismaClient["groupContribution"], "findFirst" | "create"> | undefined;
   goal?: Pick<PrismaClient["goal"], "findUnique" | "update"> | undefined;
   group?: Pick<PrismaClient["group"], "findUnique" | "update"> | undefined;
+  $executeRaw?: PrismaClient["$executeRaw"] | undefined;
 }
 
 export interface PrismaTransactionClient {
@@ -416,26 +417,38 @@ export class PrismaTransactionRepository implements ITransactionRepository {
               },
             });
 
-            const goal = await tx.goal.findUnique({
-              where: { id: goalContrib.goalId },
-              select: { currentAmount: true },
-            });
-            if (goal) {
-              const nextCurrentAmount = Math.max(
-                0,
-                Number(
-                  (
-                    decimalToNumber(goal.currentAmount) - decimalToNumber(goalContrib.amount)
-                  ).toFixed(2),
-                ),
-              );
-              // Mantém status e completedAt intactos mesmo após estorno em meta já concluída.
-              await tx.goal.update({
+            const reversalAmount = decimalToNumber(goalContrib.amount).toFixed(2);
+            if (typeof tx.$executeRaw === "function") {
+              // Atualização atômica em SQL evita lost update sob concorrência mantendo status e completed_at intactos.
+              await tx.$executeRaw(Prisma.sql`
+                UPDATE "goals"
+                SET "current_amount" = GREATEST(0, "current_amount" - ${reversalAmount}::decimal),
+                    "updated_at" = ${transaction.updatedAt}
+                WHERE "id" = ${goalContrib.goalId}::uuid
+                  AND "user_id" = ${transaction.userId}::uuid
+              `);
+            } else {
+              const goal = await tx.goal.findUnique({
                 where: { id: goalContrib.goalId },
-                data: {
-                  currentAmount: nextCurrentAmount.toFixed(2),
-                },
+                select: { currentAmount: true },
               });
+              if (goal) {
+                const nextCurrentAmount = Math.max(
+                  0,
+                  Number(
+                    (
+                      decimalToNumber(goal.currentAmount) - decimalToNumber(goalContrib.amount)
+                    ).toFixed(2),
+                  ),
+                );
+                // Mantém status e completedAt intactos mesmo após estorno em meta já concluída.
+                await tx.goal.update({
+                  where: { id: goalContrib.goalId },
+                  data: {
+                    currentAmount: nextCurrentAmount.toFixed(2),
+                  },
+                });
+              }
             }
           }
         }
@@ -478,20 +491,39 @@ export class PrismaTransactionRepository implements ITransactionRepository {
               },
             });
 
-            const nextGroupAmount = Math.max(
-              0,
-              Number(
-                (
-                  decimalToNumber(groupContrib.group.amount) - decimalToNumber(groupContrib.amount)
-                ).toFixed(2),
-              ),
-            );
-            await tx.group.update({
-              where: { id: groupContrib.groupId },
-              data: {
-                amount: nextGroupAmount.toFixed(2),
-              },
-            });
+            const reversalAmount = decimalToNumber(groupContrib.amount).toFixed(2);
+            if (typeof tx.$executeRaw === "function") {
+              // Decremento atômico condicionado a status = ACTIVE evita lost update e corrida com encerramento do grupo.
+              const affectedRows = await tx.$executeRaw(Prisma.sql`
+                UPDATE "groups"
+                SET "amount" = GREATEST(0, "amount" - ${reversalAmount}::decimal),
+                    "updated_at" = ${transaction.updatedAt}
+                WHERE "id" = ${groupContrib.groupId}::uuid
+                  AND "status" = 'ACTIVE'
+              `);
+              if (affectedRows === 0) {
+                throw new AppError({
+                  status: 409,
+                  code: ErrorCode.CONFLICT,
+                  message: "Não é possível excluir uma transação vinculada a um grupo já encerrado.",
+                });
+              }
+            } else {
+              const nextGroupAmount = Math.max(
+                0,
+                Number(
+                  (
+                    decimalToNumber(groupContrib.group.amount) - decimalToNumber(groupContrib.amount)
+                  ).toFixed(2),
+                ),
+              );
+              await tx.group.update({
+                where: { id: groupContrib.groupId },
+                data: {
+                  amount: nextGroupAmount.toFixed(2),
+                },
+              });
+            }
           }
         }
 

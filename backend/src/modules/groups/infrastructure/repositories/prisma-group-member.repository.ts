@@ -1,6 +1,11 @@
 import type { PrismaClient } from "../../../../../generated/prisma/client.js";
 import { GroupMember } from "../../domain/entities/group-member.entity.js";
-import { GroupMemberRole, GroupMemberStatus, GroupStatus } from "../../domain/enums/group.enums.js";
+import {
+  ContributionKind,
+  GroupMemberRole,
+  GroupMemberStatus,
+  GroupStatus,
+} from "../../domain/enums/group.enums.js";
 import type {
   GroupMemberWithUser,
   IGroupMemberRepository,
@@ -34,8 +39,41 @@ function mapMember(row: {
   });
 }
 
+interface GroupedKindAmountRow {
+  kind: string;
+  _sum: { amount: unknown };
+}
+
+function roundMoney(value: number): number {
+  const normalized = Math.abs(value) < 0.005 ? 0 : value;
+  return Number(normalized.toFixed(2));
+}
+
+/** Soma contribuições e subtrai estornos (REVERSAL) aplicando arredondamento monetário e piso zero. */
+export function computeSignedContributionTotal(rows: readonly GroupedKindAmountRow[]): number {
+  let total = 0;
+  for (const row of rows) {
+    const amount = Number(row._sum.amount ?? 0);
+    if (row.kind === ContributionKind.REVERSAL) {
+      total -= amount;
+    } else {
+      total += amount;
+    }
+  }
+  return Math.max(0, roundMoney(total));
+}
+
 export class PrismaGroupMemberRepository implements IGroupMemberRepository {
   constructor(private readonly prisma: PrismaClient) {}
+
+  private async computeUserTotalContributed(groupId: string, userId: string): Promise<number> {
+    const grouped = await this.prisma.groupContribution.groupBy({
+      by: ["kind"],
+      where: { groupId, userId },
+      _sum: { amount: true },
+    });
+    return computeSignedContributionTotal(grouped);
+  }
 
   async findByGroupAndUser(groupId: string, userId: string): Promise<GroupMember | null> {
     const row = await this.prisma.groupMember.findUnique({
@@ -71,15 +109,12 @@ export class PrismaGroupMemberRepository implements IGroupMemberRepository {
       },
     });
 
-    const totalAgg = await this.prisma.groupContribution.aggregate({
-      where: { groupId: input.groupId, userId: input.userId },
-      _sum: { amount: true },
-    });
+    const totalContributed = await this.computeUserTotalContributed(input.groupId, input.userId);
 
     return {
       member: mapMember(row),
       user: row.user,
-      totalContributed: Number(totalAgg._sum.amount ?? 0),
+      totalContributed,
     };
   }
 
@@ -101,15 +136,12 @@ export class PrismaGroupMemberRepository implements IGroupMemberRepository {
       },
     });
 
-    const totalAgg = await this.prisma.groupContribution.aggregate({
-      where: { groupId: row.groupId, userId: row.userId },
-      _sum: { amount: true },
-    });
+    const totalContributed = await this.computeUserTotalContributed(row.groupId, row.userId);
 
     return {
       member: mapMember(row),
       user: row.user,
-      totalContributed: Number(totalAgg._sum.amount ?? 0),
+      totalContributed,
     };
   }
 
@@ -126,21 +158,23 @@ export class PrismaGroupMemberRepository implements IGroupMemberRepository {
         orderBy: [{ role: "asc" }, { createdAt: "asc" }],
       }),
       this.prisma.groupContribution.groupBy({
-        by: ["userId"],
+        by: ["userId", "kind"],
         where: { groupId },
         _sum: { amount: true },
       }),
     ]);
 
-    const totalByUserId = new Map<string, number>();
+    const rowsByUserId = new Map<string, GroupedKindAmountRow[]>();
     for (const item of totals) {
-      totalByUserId.set(item.userId, Number(item._sum.amount ?? 0));
+      const list = rowsByUserId.get(item.userId) ?? [];
+      list.push({ kind: item.kind, _sum: item._sum });
+      rowsByUserId.set(item.userId, list);
     }
 
     return members.map((row) => ({
       member: mapMember(row),
       user: row.user,
-      totalContributed: totalByUserId.get(row.userId) ?? 0,
+      totalContributed: computeSignedContributionTotal(rowsByUserId.get(row.userId) ?? []),
     }));
   }
 

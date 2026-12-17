@@ -703,3 +703,135 @@ test("getSeriesByGoal e getSeriesByGroup subtraem REVERSAL ('down') com piso 0 n
     { date: "2026-12-11", totalAmount: -200, cumulativeAmount: 0 },
   ]);
 });
+
+test("softDelete usa Prisma.sql atômico com GREATEST(0, ...) quando tx.$executeRaw está disponível e lança 409 se grupo não estiver ACTIVE", async () => {
+  const { state, client } = createTransactionalPrismaMock();
+
+  const txGoalId = "13131313-1313-4313-8313-131313131311";
+  const txGroupActiveId = "13131313-1313-4313-8313-131313131312";
+  const txGroupRaceClosedId = "13131313-1313-4313-8313-131313131313";
+  const goalId = "23232323-2323-4323-8323-232323232321";
+  const groupActiveId = "23232323-2323-4323-8323-232323232322";
+  const groupRaceId = "23232323-2323-4323-8323-232323232323";
+
+  state.transactions.set(txGoalId, makeTxRow(txGoalId, 180));
+  state.transactions.set(txGroupActiveId, makeTxRow(txGroupActiveId, 120));
+  state.transactions.set(txGroupRaceClosedId, makeTxRow(txGroupRaceClosedId, 90));
+
+  state.goals.set(goalId, {
+    id: goalId,
+    name: "Meta Atômica",
+    status: "COMPLETED",
+    currentAmount: 500,
+    completedAt: new Date("2026-12-10T00:00:00.000Z"),
+  });
+  state.goalContributions.push({
+    id: "34343434-3434-4434-8434-343434343431",
+    goalId,
+    userId: ownerId,
+    accountId,
+    kind: "CONTRIBUTION",
+    transactionId: txGoalId,
+    reversedContributionId: null,
+    amount: 180,
+    description: "Meta",
+    contributedAt: new Date("2026-12-10T00:00:00.000Z"),
+  });
+
+  state.groups.set(groupActiveId, {
+    id: groupActiveId,
+    name: "Grupo Atômico",
+    status: "ACTIVE",
+    amount: 300,
+  });
+  state.groupContributions.push({
+    id: "34343434-3434-4434-8434-343434343432",
+    groupId: groupActiveId,
+    userId: ownerId,
+    accountId,
+    kind: "CONTRIBUTION",
+    transactionId: txGroupActiveId,
+    reversedContributionId: null,
+    amount: 120,
+    description: "Grupo",
+    contributedAt: new Date("2026-12-10T00:00:00.000Z"),
+  });
+
+  state.groups.set(groupRaceId, {
+    id: groupRaceId,
+    name: "Grupo Concorrido",
+    status: "ACTIVE", // leitura inicial vê ACTIVE, mas UPDATE ... AND status = 'ACTIVE' retorna 0
+    amount: 200,
+  });
+  state.groupContributions.push({
+    id: "34343434-3434-4434-8434-343434343433",
+    groupId: groupRaceId,
+    userId: ownerId,
+    accountId,
+    kind: "CONTRIBUTION",
+    transactionId: txGroupRaceClosedId,
+    reversedContributionId: null,
+    amount: 90,
+    description: "Grupo concorrido",
+    contributedAt: new Date("2026-12-10T00:00:00.000Z"),
+  });
+
+  const executedSql: Array<{ sql: string; values: readonly unknown[] }> = [];
+  let simulateZeroAffectedOnGroup = false;
+
+  const clientWithRaw: PrismaTransactionClient = {
+    ...client,
+    async $transaction<T>(fn: (tx: PrismaTransactionScope) => Promise<T>): Promise<T> {
+      return client.$transaction(async (scope) => {
+        const rawScope: PrismaTransactionScope = {
+          ...scope,
+          $executeRaw: (async (query: { strings?: readonly string[]; values?: readonly unknown[] }) => {
+            const sqlText = (query.strings ?? []).join("?");
+            const values = query.values ?? [];
+            executedSql.push({ sql: sqlText, values });
+            if (simulateZeroAffectedOnGroup && sqlText.includes('UPDATE "groups"')) {
+              return 0;
+            }
+            return 1;
+          }) as unknown as NonNullable<PrismaTransactionScope["$executeRaw"]>,
+        };
+        return fn(rawScope);
+      });
+    },
+  };
+
+  const repo = new PrismaTransactionRepository(clientWithRaw);
+
+  // 1) Meta: executa UPDATE "goals" com GREATEST(0, ...)
+  const txGoal = TransactionMapper.toEntity(makeTxRow(txGoalId, 180));
+  txGoal.softDelete();
+  assert.equal(await repo.softDelete(txGoal), true);
+  assert.equal(executedSql.length, 1);
+  assert.match(executedSql[0]!.sql, /UPDATE "goals"/);
+  assert.match(executedSql[0]!.sql, /GREATEST\(0,\s*"current_amount"\s*-/);
+  assert.equal(executedSql[0]!.values[0], "180.00");
+  assert.equal(executedSql[0]!.values[2], goalId);
+  assert.equal(executedSql[0]!.values[3], ownerId);
+
+  // 2) Grupo ativo: executa UPDATE "groups" com GREATEST(0, ...) AND "status" = 'ACTIVE'
+  const txGroupActive = TransactionMapper.toEntity(makeTxRow(txGroupActiveId, 120));
+  txGroupActive.softDelete();
+  assert.equal(await repo.softDelete(txGroupActive), true);
+  assert.equal(executedSql.length, 2);
+  assert.match(executedSql[1]!.sql, /UPDATE "groups"/);
+  assert.match(executedSql[1]!.sql, /"status" = 'ACTIVE'/);
+  assert.equal(executedSql[1]!.values[0], "120.00");
+  assert.equal(executedSql[1]!.values[2], groupActiveId);
+
+  // 3) Grupo encerrado concorrentemente (affectedRows === 0) -> 409 e rollback da transação
+  simulateZeroAffectedOnGroup = true;
+  const balanceBeforeRace = state.accounts.get(accountId)!.currentBalance;
+  const txGroupRace = TransactionMapper.toEntity(makeTxRow(txGroupRaceClosedId, 90));
+  txGroupRace.softDelete();
+  await assert.rejects(
+    () => repo.softDelete(txGroupRace),
+    (err: unknown) => err instanceof AppError && err.status === 409,
+  );
+  assert.equal(state.transactions.get(txGroupRaceClosedId)?.deletedAt, null);
+  assert.equal(state.accounts.get(accountId)?.currentBalance, balanceBeforeRace);
+});
