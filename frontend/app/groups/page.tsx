@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { Check, Plus, Users, X } from "lucide-react";
+import { Check, CheckCircle2, Mail, PiggyBank, Plus, Users, X } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { GroupCard } from "@/components/groups/group-card";
 import { GroupFormDialog } from "@/components/groups/group-form-dialog";
@@ -27,9 +27,8 @@ export default function GroupsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [busyInviteId, setBusyInviteId] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
+  const reloadData = useCallback(async () => {
     try {
-      setLoading(true);
       const [groupsRes, invitesRes] = await Promise.all([
         groupsService.listGroups(undefined, 1, 50),
         groupsService.listPendingInvites(1, 50),
@@ -44,8 +43,36 @@ export default function GroupsPage() {
   }, []);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    let active = true;
+
+    Promise.all([
+      groupsService.listGroups(undefined, 1, 50),
+      groupsService.listPendingInvites(1, 50),
+    ])
+      .then(([groupsRes, invitesRes]) => {
+        if (!active) return;
+        setGroups(groupsRes.items);
+        setInvites(invitesRes.items);
+      })
+      .catch((error) => {
+        if (!active) return;
+        toast.error(error instanceof ApiClientError ? error.message : "Erro ao carregar grupos.");
+      })
+      .finally(() => {
+        if (!active) return;
+        setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const summary = useMemo(() => {
+    const activeCount = groups.filter((g) => g.status === "ACTIVE").length;
+    const totalSaved = groups.reduce((acc, g) => acc + g.amount, 0);
+    return { activeCount, totalSaved };
+  }, [groups]);
 
   async function handleCreateGroup(payload: CreateGroupPayload) {
     try {
@@ -53,7 +80,7 @@ export default function GroupsPage() {
       await groupsService.createGroup(payload);
       toast.success("Grupo criado com sucesso!");
       setCreateOpen(false);
-      await loadData();
+      await reloadData();
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao criar grupo.");
     } finally {
@@ -66,7 +93,7 @@ export default function GroupsPage() {
       setBusyInviteId(groupId);
       await groupsService.acceptInvite(groupId);
       toast.success("Convite aceito! Você agora faz parte do grupo.");
-      await loadData();
+      await reloadData();
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao aceitar convite.");
     } finally {
@@ -79,7 +106,7 @@ export default function GroupsPage() {
       setBusyInviteId(groupId);
       await groupsService.declineInvite(groupId);
       toast.success("Convite recusado.");
-      await loadData();
+      await reloadData();
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao recusar convite.");
     } finally {
@@ -97,38 +124,104 @@ export default function GroupsPage() {
               Organize metas individuais ou compartilhadas com seus amigos e acompanhe cada aporte.
             </p>
           </div>
-          <Button onClick={() => setCreateOpen(true)}>
+          <Button
+            onClick={() => setCreateOpen(true)}
+            className="bg-[#015363] text-white hover:bg-[#012048]"
+          >
             <Plus className="mr-1.5 size-4" />
             Novo grupo
           </Button>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Card className="border-emerald-500/25 bg-emerald-500/[0.04]">
+            <CardContent className="flex items-center justify-between p-4">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">Grupos ativos</p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                  {summary.activeCount}
+                </p>
+              </div>
+              <div className="flex size-10 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                <CheckCircle2 className="size-5" />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-[#00C7C4]/35 bg-[#00C7C4]/[0.05]">
+            <CardContent className="flex items-center justify-between p-4">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">Total acumulado</p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-[#015363] dark:text-[#00C7C4]">
+                  {formatCurrencyBRL(summary.totalSaved)}
+                </p>
+              </div>
+              <div className="flex size-10 items-center justify-center rounded-lg bg-[#00C7C4]/15 text-[#015363] dark:text-[#00C7C4]">
+                <PiggyBank className="size-5" />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-amber-500/25 bg-amber-500/[0.04]">
+            <CardContent className="flex items-center justify-between p-4">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">Convites pendentes</p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-amber-700 dark:text-amber-400">
+                  {invites.length}
+                </p>
+              </div>
+              <div className="flex size-10 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                <Mail className="size-5" />
+              </div>
+            </CardContent>
+          </Card>
         </div>
 
         {invites.length > 0 && (
           <div className="space-y-3">
             <div className="flex items-center gap-2">
               <h2 className="text-base font-semibold">Convites pendentes</h2>
-              <Badge>{invites.length}</Badge>
+              <Badge
+                variant="outline"
+                className="border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-400"
+              >
+                {invites.length}
+              </Badge>
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               {invites.map((invite) => {
                 const isBusy = busyInviteId === invite.groupId;
                 return (
-                  <Card key={invite.memberId} className="border-[#00C7C4]/50">
-                    <CardContent className="flex items-center justify-between gap-4 p-4">
+                  <Card key={invite.memberId} className="border-l-4 border-l-amber-500">
+                    <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
                       <div className="min-w-0">
-                        <p className="truncate font-semibold">{invite.groupName}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="truncate font-semibold">{invite.groupName}</p>
+                          <Badge
+                            variant="outline"
+                            className="gap-1.5 border-amber-500/30 bg-amber-500/15 text-xs text-amber-700 dark:text-amber-400"
+                          >
+                            <span className="size-1.5 rounded-full bg-amber-500" />
+                            Pendente
+                          </Badge>
+                        </div>
                         <p className="text-xs text-muted-foreground">
                           {invite.invitedBy
                             ? `Convidado por ${invite.invitedBy.name} (@${invite.invitedBy.username})`
                             : "Convite para participar"}
                         </p>
-                        <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+                        <p className="mt-1 text-xs font-medium text-emerald-700 tabular-nums dark:text-emerald-400">
                           Acumulado: {formatCurrencyBRL(invite.amount)}
                           {invite.goal !== null ? ` • Meta: ${formatCurrencyBRL(invite.goal)}` : ""}
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
-                        <Button size="sm" disabled={isBusy} onClick={() => handleAcceptInvite(invite.groupId)}>
+                        <Button
+                          size="sm"
+                          disabled={isBusy}
+                          onClick={() => handleAcceptInvite(invite.groupId)}
+                          className="bg-emerald-600 text-white hover:bg-emerald-700"
+                        >
                           <Check className="mr-1 size-4" />
                           Aceitar
                         </Button>
@@ -137,6 +230,7 @@ export default function GroupsPage() {
                           size="sm"
                           disabled={isBusy}
                           onClick={() => handleDeclineInvite(invite.groupId)}
+                          className="border-red-500/30 text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400"
                         >
                           <X className="mr-1 size-4" />
                           Recusar
@@ -157,7 +251,7 @@ export default function GroupsPage() {
         ) : groups.length === 0 ? (
           <Empty className="border bg-card">
             <EmptyHeader>
-              <EmptyMedia variant="icon">
+              <EmptyMedia variant="icon" className="bg-[#00C7C4]/15 text-[#015363] dark:text-[#00C7C4]">
                 <Users className="size-5" />
               </EmptyMedia>
               <EmptyTitle>Nenhum grupo cadastrado</EmptyTitle>
@@ -166,7 +260,10 @@ export default function GroupsPage() {
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
-              <Button onClick={() => setCreateOpen(true)}>
+              <Button
+                onClick={() => setCreateOpen(true)}
+                className="bg-[#015363] text-white hover:bg-[#012048]"
+              >
                 <Plus className="mr-1.5 size-4" />
                 Criar primeiro grupo
               </Button>

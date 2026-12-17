@@ -9,6 +9,7 @@ export const LOG_MODULES = [
   "recurring-transactions",
   "budgets",
   "dashboard",
+  "friendships",
   "users",
 ] as const;
 
@@ -50,6 +51,8 @@ export type LogEvent =
   | "transactions.created"
   | "transactions.confirmed"
   | "transactions.deleted"
+  | "friendships.request.email-sent"
+  | "friendships.request.email-failed"
   | "budgets.created"
   | "budgets.copied"
   | "budgets.updated"

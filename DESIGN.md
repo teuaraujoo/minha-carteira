@@ -163,6 +163,18 @@ Padding: 24px
 
 Priorizar bordas e contraste entre superfícies em vez de sombras fortes.
 
+### Badges semânticos e destaque de status
+
+Em listas, cards e cabeçalhos (ex.: Amigos, Grupos, Orçamentos e Dashboard), utilizar badges com fundo translúcido (`15%`), borda suave (`30%`) e ponto indicador colorido (`size-1.5 rounded-full`), acompanhados opcionalmente de barra superior ou borda lateral de acento:
+
+| Estado | Semântica | Cor base |
+|---|---|---|
+| `Ativo` / `Amigo` / `No limite` | `success` | Emerald / `#16A34A` |
+| `Pendente` / `Atenção` (`>= 80%`) | `warning` | Amber / `#F59E0B` |
+| `Concluído` / `Aguardando` | `info` | Sky / `#0284C7` |
+| `Encerrado` / `Bloqueado` / `Estourado` | `error` | Red / `#DC2626` |
+| `Criador` / Acumulado / Marca | `secondary` / `accent` | `#015363` / `#00C7C4` |
+
 ---
 
 ## 6. Ícones

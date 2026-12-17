@@ -16,6 +16,13 @@ interface UserSearchPanelProps {
   onSendRequest: (userId: string) => void;
 }
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export function UserSearchPanel({
   results,
   searching,
@@ -44,7 +51,11 @@ export function UserSearchPanel({
             className="pl-9"
           />
         </div>
-        <Button type="submit" disabled={searching || query.trim().length < 2}>
+        <Button
+          type="submit"
+          disabled={searching || query.trim().length < 2}
+          className="bg-[#015363] text-white hover:bg-[#012048]"
+        >
           {searching ? "Buscando..." : "Buscar"}
         </Button>
       </form>
@@ -54,26 +65,62 @@ export function UserSearchPanel({
           {results.map((user) => {
             const isBusy = busyUserId === user.id;
             return (
-              <Card key={user.id}>
+              <Card key={user.id} className="transition-colors hover:border-[#00C7C4]/60">
                 <CardContent className="flex items-center justify-between gap-4 p-4">
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-foreground">{user.name}</p>
-                    <p className="truncate text-sm text-muted-foreground">@{user.username}</p>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[#015363]/25 bg-[#015363]/10 text-xs font-semibold text-[#015363] dark:border-[#00C7C4]/30 dark:bg-[#00C7C4]/10 dark:text-[#00C7C4]">
+                      {getInitials(user.name)}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-foreground">{user.name}</p>
+                      <p className="truncate text-sm text-muted-foreground">@{user.username}</p>
+                    </div>
                   </div>
                   <div className="shrink-0">
                     {user.friendshipStatus === "ACCEPTED" && (
-                      <Badge variant="secondary">Já é amigo</Badge>
+                      <Badge
+                        variant="outline"
+                        className="gap-1.5 border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                      >
+                        <span className="size-1.5 rounded-full bg-emerald-500" />
+                        Já é amigo
+                      </Badge>
                     )}
                     {user.friendshipStatus === "PENDING" && (
-                      <Badge variant="outline">
+                      <Badge
+                        variant="outline"
+                        className={
+                          user.direction === "SENT"
+                            ? "gap-1.5 border-sky-500/30 bg-sky-500/15 text-sky-700 dark:text-sky-400"
+                            : "gap-1.5 border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-400"
+                        }
+                      >
+                        <span
+                          className={
+                            user.direction === "SENT"
+                              ? "size-1.5 rounded-full bg-sky-500"
+                              : "size-1.5 rounded-full bg-amber-500"
+                          }
+                        />
                         {user.direction === "SENT" ? "Solicitação enviada" : "Convite pendente"}
                       </Badge>
                     )}
                     {user.friendshipStatus === "BLOCKED" && (
-                      <Badge variant="destructive">Bloqueado</Badge>
+                      <Badge
+                        variant="outline"
+                        className="gap-1.5 border-red-500/30 bg-red-500/15 text-red-700 dark:text-red-400"
+                      >
+                        <span className="size-1.5 rounded-full bg-red-500" />
+                        Bloqueado
+                      </Badge>
                     )}
                     {(user.friendshipStatus === null || user.friendshipStatus === "DECLINED") && (
-                      <Button size="sm" disabled={isBusy} onClick={() => onSendRequest(user.id)}>
+                      <Button
+                        size="sm"
+                        disabled={isBusy}
+                        onClick={() => onSendRequest(user.id)}
+                        className="bg-[#015363] text-white hover:bg-[#012048]"
+                      >
                         <UserPlus className="mr-1.5 size-4" />
                         Adicionar
                       </Button>

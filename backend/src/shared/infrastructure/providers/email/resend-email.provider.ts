@@ -1,7 +1,7 @@
 import { Resend } from "resend";
 import { AppError, ErrorCode } from "../../../presentation/http/app-error.js";
 import type { EmailProvider } from "../../../application/contracts/email-provider.contract.js";
-import type { AccountReactivationEmail, MfaCodeEmail, PasswordChangedEmail, PasswordResetEmail } from "../../../application/interfaces/auth-emails.interfaces.js";
+import type { AccountReactivationEmail, FriendRequestEmail, MfaCodeEmail, PasswordChangedEmail, PasswordResetEmail } from "../../../application/interfaces/auth-emails.interfaces.js";
 import { AuthEmailTemplates, type EmailInlineAttachment } from "./auth-email-templates.js";
 
 export class ResendEmailProvider implements EmailProvider {
@@ -49,6 +49,20 @@ export class ResendEmailProvider implements EmailProvider {
     });
   }
 
+  async sendFriendRequest(input: FriendRequestEmail): Promise<void> {
+    const content = await this.templates.friendRequest({
+      recipientName: input.recipientName,
+      requesterName: input.requesterName,
+      requesterUsername: input.requesterUsername,
+      friendsUrl: input.friendsUrl,
+    });
+    await this.send({
+      to: input.email,
+      subject: "Novo convite de amizade — Minha Carteira",
+      ...content,
+    });
+  }
+
   private async send(input: {
     to: string;
     subject: string;
@@ -65,12 +79,19 @@ export class ResendEmailProvider implements EmailProvider {
         html: input.html,
         ...(input.attachments?.length ? { attachments: input.attachments } : {}),
       });
-      if (result.error || !result.data?.id) throw new Error("O Resend não confirmou o envio.");
-    } catch {
+      if (result.error || !result.data?.id) {
+        const providerReason =
+          result.error && typeof result.error === "object" && "name" in result.error
+            ? String(result.error.name)
+            : "unknown_provider_error";
+        throw new Error(`O Resend não confirmou o envio (${providerReason}).`);
+      }
+    } catch (error) {
       throw new AppError({
         status: 502,
         code: ErrorCode.INTERNAL_ERROR,
         message: "Não foi possível enviar o e-mail de autenticação.",
+        cause: error,
       });
     }
   }

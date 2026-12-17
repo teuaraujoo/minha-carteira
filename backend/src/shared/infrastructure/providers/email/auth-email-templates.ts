@@ -17,7 +17,8 @@ type AuthEmailTemplateName =
   | "password-reset.html"
   | "password-changed.html"
   | "account-reactivation.html"
-  | "mfa-code.html";
+  | "mfa-code.html"
+  | "friend-request.html";
 
 type LayoutTemplateName = "layout.html" | AuthEmailTemplateName;
 
@@ -75,6 +76,33 @@ export class AuthEmailTemplates {
         EXPIRES_IN_MINUTES: String(expiresInMinutes),
       },
       text: `Seu código de verificação do Minha Carteira é: ${trimmedCode}\n\nEste código expira em ${expiresInMinutes} minutos.\nSe você não solicitou este código, ignore esta mensagem.`,
+    });
+  }
+
+  async friendRequest(input: {
+    recipientName: string;
+    requesterName: string;
+    requesterUsername: string;
+    friendsUrl: string;
+  }): Promise<RenderedEmailTemplate> {
+    const recipientName = input.recipientName.trim() || "usuário";
+    const requesterName = input.requesterName.trim();
+    const requesterUsername = input.requesterUsername.trim();
+    if (!requesterName || !requesterUsername) {
+      throw new Error("Os dados de quem enviou o convite de amizade são obrigatórios.");
+    }
+    const safeUrl = validateLink(input.friendsUrl);
+    return this.buildEmail({
+      templateName: "friend-request.html",
+      title: "Novo convite de amizade — Minha Carteira",
+      preheader: `${requesterName} (@${requesterUsername}) enviou um convite de amizade para você.`,
+      variables: {
+        RECIPIENT_NAME: recipientName,
+        REQUESTER_NAME: requesterName,
+        REQUESTER_USERNAME: requesterUsername,
+        FRIENDS_URL: safeUrl,
+      },
+      text: `Olá, ${recipientName}!\n\n${requesterName} (@${requesterUsername}) enviou um convite de amizade para você no Minha Carteira.\n\nAcesse para responder ao convite: ${safeUrl}\n\nSuas contas, saldos e transações permanecem privados.`,
     });
   }
 

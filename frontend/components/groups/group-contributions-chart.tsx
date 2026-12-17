@@ -44,7 +44,7 @@ export function GroupContributionsChart({
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={(value: string) => {
-                  const [y, m, d] = value.split("-");
+                  const [, m, d] = value.split("-");
                   return d && m ? `${d}/${m}` : value;
                 }}
               />

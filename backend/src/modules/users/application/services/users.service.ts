@@ -129,9 +129,17 @@ export class UserService {
     const user = await this.userRepository.findActiveById(input.userId);
     if (!user) throw new AppError({ status: 404, code: ErrorCode.NOT_FOUND, message: "Usuário não encontrado." });
 
+    const normalizedPhone = input.phone !== undefined ? input.phone.trim() : undefined;
+    if (normalizedPhone !== undefined && normalizedPhone !== user.phone) {
+      const existingByPhone = await this.userRepository.findByPhone(normalizedPhone);
+      if (existingByPhone && existingByPhone.id !== user.id) {
+        throw new AppError({ status: 409, code: ErrorCode.CONFLICT, message: "Este número de telefone já está em uso." });
+      }
+    }
+
     user.updateProfile({
       ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.phone !== undefined ? { phone: input.phone } : {}),
+      ...(normalizedPhone !== undefined ? { phone: normalizedPhone } : {}),
     });
     await this.userRepository.save(user);
     return this.getMyProfile(input.userId);
@@ -164,12 +172,16 @@ export class UserService {
     const username = input.username.trim().toLowerCase();
     const email = input.email.trim().toLowerCase();
     const name = input.name.trim();
+    const phone = input.phone.trim();
 
     if (await this.userRepository.findByEmail(email)) {
       throw new AppError({ status: 409, code: ErrorCode.CONFLICT, message: "E-mail ou nome de usuário já está em uso." });
     }
     if (await this.userRepository.findByUsername(username)) {
       throw new AppError({ status: 409, code: ErrorCode.CONFLICT, message: "E-mail ou nome de usuário já está em uso." });
+    }
+    if (await this.userRepository.findByPhone(phone)) {
+      throw new AppError({ status: 409, code: ErrorCode.CONFLICT, message: "Este número de telefone já está em uso." });
     }
 
     const passwordHash = await this.passwordHasher.hash(input.password);
@@ -181,7 +193,7 @@ export class UserService {
       username,
       name,
       email,
-      phone: input.phone,
+      phone,
       passwordHash,
       createdAt: new Date(),
     });
