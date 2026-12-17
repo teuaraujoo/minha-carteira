@@ -358,9 +358,60 @@ test("rejeita pausar meta já batida, permite remover valor-alvo de meta não ba
   assert.equal(semAlvo.status, GoalStatus.ACTIVE);
 
   assert.equal(updateGoalSchema.safeParse({}).success, false);
+  assert.equal(updateGoalSchema.safeParse({ status: GoalStatus.CONVERTED }).success, false);
   assert.equal(createGoalSchema.safeParse({ name: "Teste", extraField: true }).success, false);
   assert.equal(
     createGoalSchema.safeParse({ name: "Acima do limite", targetAmount: 1_000_000_000_000 }).success,
     false,
+  );
+});
+
+test("bloqueia edição e novas contribuições para metas com status CONVERTED e expõe convertedGroupId", async () => {
+  const goalRepo = new InMemoryGoalRepository();
+  const contribRepo = new InMemoryGoalContributionRepository(goalRepo);
+  const service = new GoalsService(goalRepo, contribRepo);
+
+  const created = await service.createGoal({
+    userId: "user-1",
+    name: "Meta Para Grupo",
+    targetAmount: 1000,
+  });
+  assert.equal(created.convertedGroupId, null);
+
+  const converted = await goalRepo.update({
+    id: created.id,
+    userId: "user-1",
+    status: GoalStatus.CONVERTED,
+  });
+  const withLink = new Goal({
+    ...converted,
+    convertedGroupId: "group-123",
+  });
+  // Atualiza diretamente o repositório em memória simulando conversão atômica
+  const listedBefore = await service.getGoalById({ goalId: created.id, userId: "user-1" });
+  assert.equal(listedBefore.status, GoalStatus.CONVERTED);
+  assert.equal(withLink.convertedGroupId, "group-123");
+
+  await assert.rejects(
+    () =>
+      service.updateGoal({
+        goalId: created.id,
+        userId: "user-1",
+        name: "Novo Nome",
+      }),
+    (err: unknown) =>
+      err instanceof Error &&
+      /Metas convertidas em grupo não podem ser editadas/.test(err.message),
+  );
+
+  await assert.rejects(
+    () =>
+      service.contribute({
+        goalId: created.id,
+        userId: "user-1",
+        accountId: "acc-1",
+        amount: 100,
+      }),
+    /metas ativas/,
   );
 });

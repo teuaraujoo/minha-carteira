@@ -1,10 +1,20 @@
 import { z } from "zod";
+import { createStrictCivilOrIsoDateSchema } from "../../../../shared/presentation/http/strict-date-schema.js";
 import { GroupStatus } from "../../domain/enums/group.enums.js";
+
+const MAX_DECIMAL_14_2 = 999_999_999_999.99;
 
 const moneyAmountSchema = z
   .number({ message: "Informe um valor numérico válido." })
+  .finite("Informe um valor numérico finito.")
   .positive("O valor deve ser maior que zero.")
-  .refine((val) => Math.round(val * 100) === val * 100, "O valor pode ter no máximo 2 casas decimais.");
+  .max(MAX_DECIMAL_14_2, "O valor excede o limite máximo permitido.")
+  .refine(
+    (val) => Math.abs(val * 100 - Math.round(val * 100)) < 1e-6,
+    "O valor pode ter no máximo 2 casas decimais.",
+  );
+
+const strictDateSchema = createStrictCivilOrIsoDateSchema();
 
 export const groupIdParamSchema = z.object({
   groupId: z.string().uuid("O identificador do grupo deve ser um UUID válido."),
@@ -26,6 +36,17 @@ export const createGroupSchema = z.object({
   targetDate: z.coerce.date().nullable().optional(),
   inviteeIds: z.array(z.string().uuid("Identificador de amigo inválido.")).max(50).optional(),
 });
+
+export const createGroupFromGoalSchema = z
+  .object({
+    goalId: z.string().uuid("O identificador da meta deve ser um UUID válido."),
+    name: z.string().trim().min(2, "O nome do grupo deve ter pelo menos 2 caracteres.").max(80).optional(),
+    description: z.string().trim().max(255).nullable().optional(),
+    goal: moneyAmountSchema.nullable().optional(),
+    targetDate: strictDateSchema.nullable().optional(),
+    inviteeIds: z.array(z.string().uuid("Identificador de amigo inválido.")).max(50).optional(),
+  })
+  .strict();
 
 export const updateGroupSchema = z.object({
   name: z.string().trim().min(2, "O nome do grupo deve ter pelo menos 2 caracteres.").max(80).optional(),
