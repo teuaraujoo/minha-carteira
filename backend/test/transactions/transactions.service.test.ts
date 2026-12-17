@@ -31,6 +31,7 @@ import type {
   PaginatedTransactionsResult,
   TransactionPaginationQuery,
 } from "../../src/modules/transactions/domain/interfaces/transaction.interfaces.js";
+import type { TransactionDeletionImpactDto } from "../../src/modules/transactions/application/dto/transaction.dto.js";
 import {
   PrismaTransactionRepository,
   type PrismaTransactionClient,
@@ -168,6 +169,21 @@ class TestTransactionRepository implements ITransactionRepository {
     return this.items.find(
       (item) => item.id === id && item.userId === userId && item.deletedAt === null,
     ) ?? null;
+  }
+
+  async findDeletionImpact(
+    id: string,
+    userId: string,
+  ): Promise<TransactionDeletionImpactDto | null> {
+    const found = await this.findByIdAndUserId(id, userId);
+    if (!found) return null;
+    return {
+      transactionId: found.id,
+      hasLinkedContribution: false,
+      canDelete: true,
+      blockReason: null,
+      linkedContribution: null,
+    };
   }
 
   async findManyByUserId(query: TransactionPaginationQuery): Promise<PaginatedTransactionsResult> {

@@ -3,6 +3,7 @@
 import { apiRequest } from "@/services/api-client";
 
 export type GoalStatus = "ACTIVE" | "PAUSED" | "COMPLETED";
+export type ContributionKind = "CONTRIBUTION" | "REVERSAL";
 
 export interface PaginationMetaDto {
   page: number;
@@ -37,7 +38,8 @@ export interface GoalContributionDto {
   userId: string;
   accountId: string;
   accountName: string;
-  transactionId: string;
+  kind: ContributionKind;
+  transactionId: string | null;
   amount: number;
   description: string | null;
   contributedAt: string;
@@ -99,7 +101,9 @@ export const goalsService = {
   },
 
   async getGoalById(goalId: string): Promise<GoalDetailDto> {
-    const { data } = await apiRequest<GoalDetailDto>(`/api/v1/goals/${goalId}`);
+    const { data } = await apiRequest<GoalDetailDto>(
+      `/api/v1/goals/${encodeURIComponent(goalId)}`,
+    );
     return data;
   },
 
@@ -112,15 +116,18 @@ export const goalsService = {
   },
 
   async updateGoal(goalId: string, payload: UpdateGoalPayload): Promise<GoalSummaryDto> {
-    const { data } = await apiRequest<GoalSummaryDto>(`/api/v1/goals/${goalId}`, {
-      method: "PATCH",
-      body: payload,
-    });
+    const { data } = await apiRequest<GoalSummaryDto>(
+      `/api/v1/goals/${encodeURIComponent(goalId)}`,
+      {
+        method: "PATCH",
+        body: payload,
+      },
+    );
     return data;
   },
 
   async deleteGoal(goalId: string): Promise<void> {
-    await apiRequest<void>(`/api/v1/goals/${goalId}`, {
+    await apiRequest<void>(`/api/v1/goals/${encodeURIComponent(goalId)}`, {
       method: "DELETE",
     });
   },
@@ -130,7 +137,7 @@ export const goalsService = {
     payload: CreateGoalContributionPayload,
   ): Promise<CreateGoalContributionResultDto> {
     const { data } = await apiRequest<CreateGoalContributionResultDto>(
-      `/api/v1/goals/${goalId}/contributions`,
+      `/api/v1/goals/${encodeURIComponent(goalId)}/contributions`,
       {
         method: "POST",
         body: payload,
@@ -145,7 +152,7 @@ export const goalsService = {
     pageSize = 20,
   ): Promise<{ data: GoalContributionsResponseDto; meta: PaginationMetaDto }> {
     const { data, meta } = await apiRequest<GoalContributionsResponseDto, PaginationMetaDto>(
-      `/api/v1/goals/${goalId}/contributions`,
+      `/api/v1/goals/${encodeURIComponent(goalId)}/contributions`,
       {
         query: { page, pageSize },
       },

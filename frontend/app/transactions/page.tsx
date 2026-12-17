@@ -13,6 +13,7 @@ import toast from "react-hot-toast";
 
 import { AccountMetricCard } from "@/components/accounts/account-metric-card";
 import { AppShell } from "@/components/app-shell";
+import { TransactionDeleteDialog } from "@/components/transactions/transaction-delete-dialog";
 import { TransactionDetailDialog } from "@/components/transactions/transaction-detail-dialog";
 import { TransactionFormDialog } from "@/components/transactions/transaction-form-dialog";
 import {
@@ -91,6 +92,8 @@ export default function TransactionsPage() {
   const [selectedTransactionId, setSelectedTransactionId] = useState<
     string | null
   >(null);
+  const [transactionToDelete, setTransactionToDelete] =
+    useState<TransactionDto | null>(null);
 
   const [sortField, sortDirection] = useMemo<
     [TransactionSortField, TransactionSortDirection]
@@ -287,18 +290,8 @@ export default function TransactionsPage() {
     }
   };
 
-  const handleDeleteTransaction = async (tx: TransactionDto) => {
-    try {
-      await transactionsService.deleteTransaction(tx.id);
-      toast.success(`Transação "${tx.description}" excluída.`);
-      reloadTransactions();
-    } catch (error) {
-      toast.error(
-        error instanceof ApiClientError
-          ? error.message
-          : "Não foi possível excluir a transação.",
-      );
-    }
+  const handleRequestDeleteTransaction = (tx: TransactionDto) => {
+    setTransactionToDelete(tx);
   };
 
   return (
@@ -619,7 +612,7 @@ export default function TransactionsPage() {
           onToggleSort={handleToggleSort}
           onSelectTransaction={(tx) => setSelectedTransactionId(tx.id)}
           onConfirmTransaction={handleConfirmTransaction}
-          onDeleteTransaction={handleDeleteTransaction}
+          onDeleteTransaction={handleRequestDeleteTransaction}
           onClearFilters={clearFilters}
         />
 
@@ -646,7 +639,19 @@ export default function TransactionsPage() {
             }
           }}
           onConfirmTransaction={handleConfirmTransaction}
-          onDeleteTransaction={handleDeleteTransaction}
+          onDeleteTransaction={handleRequestDeleteTransaction}
+        />
+
+        {/* Modal de exclusão com checagem de impacto em metas e grupos */}
+        <TransactionDeleteDialog
+          transaction={transactionToDelete}
+          hideValues={hideValues}
+          onOpenChange={(open) => {
+            if (!open) {
+              setTransactionToDelete(null);
+            }
+          }}
+          onDeleted={reloadTransactions}
         />
       </section>
     </AppShell>

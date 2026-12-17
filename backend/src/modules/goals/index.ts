@@ -1,6 +1,6 @@
 export { Goal } from "./domain/entities/goal.entity.js";
 export { GoalContribution } from "./domain/entities/goal-contribution.entity.js";
-export { GoalStatus } from "./domain/enums/goal.enums.js";
+export { ContributionKind, GoalStatus } from "./domain/enums/goal.enums.js";
 export type { IGoalRepository } from "./domain/interfaces/goal-repository.interface.js";
 export type { IGoalContributionRepository } from "./domain/interfaces/goal-contribution-repository.interface.js";
 export { GoalsService } from "./application/services/goals.service.js";

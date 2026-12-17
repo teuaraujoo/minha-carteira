@@ -50,6 +50,32 @@ export interface DeleteTransactionInputDto {
   transactionId: string;
 }
 
+export interface GetTransactionDeletionImpactInputDto {
+  userId: string;
+  transactionId: string;
+}
+
+export type LinkedContributionTargetType = "GOAL" | "GROUP";
+
+export interface LinkedContributionImpactDto {
+  targetType: LinkedContributionTargetType;
+  contributionId: string;
+  targetId: string;
+  targetName: string;
+  targetStatus: string;
+  amount: number;
+  alreadyReversed: boolean;
+  goalRemainsCompleted: boolean;
+}
+
+export interface TransactionDeletionImpactDto {
+  transactionId: string;
+  hasLinkedContribution: boolean;
+  canDelete: boolean;
+  blockReason: string | null;
+  linkedContribution: LinkedContributionImpactDto | null;
+}
+
 export interface TransactionResponseDto {
   id: string;
   accountId: string;

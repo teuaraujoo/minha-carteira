@@ -14,8 +14,10 @@ import type {
   CreateTransactionDto,
   DeleteTransactionInputDto,
   GetTransactionByIdInputDto,
+  GetTransactionDeletionImpactInputDto,
   ListTransactionsQueryDto,
   PaginatedTransactionsResponseDto,
+  TransactionDeletionImpactDto,
   TransactionResponseDto,
 } from "../dto/transaction.dto.js";
 import { TransactionMapper } from "../mappers/transaction.mapper.js";
@@ -131,6 +133,20 @@ export class TransactionsService {
   async getTransactionById(input: GetTransactionByIdInputDto): Promise<TransactionResponseDto> {
     const transaction = await this.findOwnedOrThrow(input.transactionId, input.userId);
     return TransactionMapper.toDto(transaction);
+  }
+
+  /** Verifica vínculos de contribuição (meta/grupo) e se a exclusão é permitida para a transação. */
+  async getDeletionImpact(
+    input: GetTransactionDeletionImpactInputDto,
+  ): Promise<TransactionDeletionImpactDto> {
+    const impact = await this.transactionRepository.findDeletionImpact(
+      input.transactionId,
+      input.userId,
+    );
+    if (!impact) {
+      throw transactionNotFoundError();
+    }
+    return impact;
   }
 
   /** Confirma uma receita ou despesa pendente, validando sempre o status atual. */

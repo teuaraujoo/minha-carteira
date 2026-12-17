@@ -49,6 +49,7 @@ export function GroupContributionsChart({
                 }}
               />
               <YAxis
+                domain={[0, "auto"]}
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={(val: number) => formatCurrencyBRL(val)}

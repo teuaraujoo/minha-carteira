@@ -27,6 +27,7 @@ export function createTransactionsRouter(
 
   router.post("/", requireCsrf, controller.create);
   router.get("/", controller.list);
+  router.get("/:transactionId/deletion-impact", controller.getDeletionImpact);
   router.get("/:transactionId", controller.getById);
   router.patch("/:transactionId/confirm", requireCsrf, controller.confirm);
   router.delete("/:transactionId", requireCsrf, controller.delete);

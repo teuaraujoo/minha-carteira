@@ -3,3 +3,8 @@ export enum GoalStatus {
   PAUSED = "PAUSED",
   COMPLETED = "COMPLETED",
 }
+
+export enum ContributionKind {
+  CONTRIBUTION = "CONTRIBUTION",
+  REVERSAL = "REVERSAL",
+}

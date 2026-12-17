@@ -220,8 +220,8 @@ export function TransactionsTable({
                 </span>
               </div>
 
-              {isPendingIncome ? (
-                <div className="mt-3 flex items-center justify-end gap-2 border-t border-border/70 pt-2.5">
+              <div className="mt-3 flex items-center justify-end gap-2 border-t border-border/70 pt-2.5">
+                {isPendingIncome ? (
                   <Button
                     type="button"
                     size="sm"
@@ -236,22 +236,22 @@ export function TransactionsTable({
                     <Check className="size-3.5" aria-hidden="true" />
                     Confirmar
                   </Button>
+                ) : null}
 
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="destructive"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onDeleteTransaction(tx);
-                    }}
-                    aria-label={`Excluir receita ${tx.description}`}
-                    title="Excluir receita"
-                  >
-                    <Trash2 className="size-3.5" aria-hidden="true" />
-                  </Button>
-                </div>
-              ) : null}
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="destructive"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onDeleteTransaction(tx);
+                  }}
+                  aria-label={`Excluir transação ${tx.description}`}
+                  title="Excluir transação"
+                >
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                </Button>
+              </div>
             </li>
           );
         })}
@@ -438,15 +438,15 @@ export function TransactionsTable({
                   {formatDisplayCurrency(tx.amount, hideValues)}
                 </td>
 
-                {/* Ações ao passar o mouse em receitas pendentes */}
+                {/* Ações da linha */}
                 <td className="px-4 py-3.5 text-right align-middle">
-                  {isPendingIncome ? (
-                    <div
-                      className={cn(
-                        "inline-flex items-center justify-end gap-1.5 transition-opacity duration-150",
-                        "md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100",
-                      )}
-                    >
+                  <div
+                    className={cn(
+                      "inline-flex items-center justify-end gap-1.5 transition-opacity duration-150",
+                      "md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100",
+                    )}
+                  >
+                    {isPendingIncome ? (
                       <Button
                         type="button"
                         size="xs"
@@ -462,24 +462,22 @@ export function TransactionsTable({
                         <Check className="size-3.5" aria-hidden="true" />
                         Confirmar
                       </Button>
+                    ) : null}
 
-                      <Button
-                        type="button"
-                        size="icon-xs"
-                        variant="destructive"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onDeleteTransaction(tx);
-                        }}
-                        aria-label={`Excluir receita ${tx.description}`}
-                        title="Excluir receita"
-                      >
-                        <Trash2 className="size-3.5" aria-hidden="true" />
-                      </Button>
-                    </div>
-                  ) : (
-                    <span className="text-xs text-muted-foreground/50">—</span>
-                  )}
+                    <Button
+                      type="button"
+                      size="icon-xs"
+                      variant="destructive"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onDeleteTransaction(tx);
+                      }}
+                      aria-label={`Excluir transação ${tx.description}`}
+                      title="Excluir transação"
+                    >
+                      <Trash2 className="size-3.5" aria-hidden="true" />
+                    </Button>
+                  </div>
                 </td>
               </tr>
             );

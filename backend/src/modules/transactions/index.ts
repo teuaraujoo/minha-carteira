@@ -19,8 +19,12 @@ export type {
   CreateTransactionDto,
   DeleteTransactionInputDto,
   GetTransactionByIdInputDto,
+  GetTransactionDeletionImpactInputDto,
+  LinkedContributionImpactDto,
+  LinkedContributionTargetType,
   ListTransactionsQueryDto,
   PaginatedTransactionsResponseDto,
+  TransactionDeletionImpactDto,
   TransactionListMetaSummaryDto,
   TransactionResponseDto,
 } from "./application/dto/transaction.dto.js";

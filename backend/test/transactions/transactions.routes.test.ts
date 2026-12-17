@@ -36,6 +36,7 @@ import {
   TransactionType,
   type ITransactionRepository,
   type PaginatedTransactionsResult,
+  type TransactionDeletionImpactDto,
   type TransactionPaginationQuery,
 } from "../../src/modules/transactions/index.js";
 import type { UserService } from "../../src/modules/users/application/services/users.service.js";
@@ -184,6 +185,21 @@ class HttpMemoryTransactionRepository implements ITransactionRepository {
     return this.items.find(
       (item) => item.id === id && item.userId === userId && item.deletedAt === null,
     ) ?? null;
+  }
+
+  async findDeletionImpact(
+    id: string,
+    userId: string,
+  ): Promise<TransactionDeletionImpactDto | null> {
+    const found = await this.findByIdAndUserId(id, userId);
+    if (!found) return null;
+    return {
+      transactionId: found.id,
+      hasLinkedContribution: false,
+      canDelete: true,
+      blockReason: null,
+      linkedContribution: null,
+    };
   }
 
   async findManyByUserId(query: TransactionPaginationQuery): Promise<PaginatedTransactionsResult> {

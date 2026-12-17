@@ -1,10 +1,12 @@
-import type { Prisma, PrismaClient } from "../../../../../generated/prisma/client.js";
+import { randomUUID } from "node:crypto";
+import { Prisma, type PrismaClient } from "../../../../../generated/prisma/client.js";
 import {
   AccountStatus as PrismaAccountStatus,
   TransactionStatus as PrismaTransactionStatus,
   TransactionType as PrismaTransactionType,
 } from "../../../../../generated/prisma/enums.js";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
+import type { TransactionDeletionImpactDto } from "../../application/dto/transaction.dto.js";
 import {
   decimalToNumber,
   TransactionMapper,
@@ -28,6 +30,11 @@ export interface PrismaTransactionScope {
     "create" | "findFirst" | "updateMany" | "findUniqueOrThrow"
   >;
   account: Pick<PrismaClient["account"], "update">;
+  goalContribution?: Pick<PrismaClient["goalContribution"], "findFirst" | "create"> | undefined;
+  groupContribution?: Pick<PrismaClient["groupContribution"], "findFirst" | "create"> | undefined;
+  goal?: Pick<PrismaClient["goal"], "findUnique" | "update"> | undefined;
+  group?: Pick<PrismaClient["group"], "findUnique" | "update"> | undefined;
+  $executeRaw?: PrismaClient["$executeRaw"] | undefined;
 }
 
 export interface PrismaTransactionClient {
@@ -36,6 +43,10 @@ export interface PrismaTransactionClient {
     "create" | "findFirst" | "findMany" | "count" | "aggregate" | "updateMany" | "findUniqueOrThrow"
   >;
   account: Pick<PrismaClient["account"], "update">;
+  goalContribution?: Pick<PrismaClient["goalContribution"], "findFirst" | "create"> | undefined;
+  groupContribution?: Pick<PrismaClient["groupContribution"], "findFirst" | "create"> | undefined;
+  goal?: Pick<PrismaClient["goal"], "findUnique" | "update"> | undefined;
+  group?: Pick<PrismaClient["group"], "findUnique" | "update"> | undefined;
   $transaction<T>(fn: (tx: PrismaTransactionScope) => Promise<T>): Promise<T>;
 }
 
@@ -97,6 +108,100 @@ export class PrismaTransactionRepository implements ITransactionRepository {
       },
     });
     return found ? TransactionMapper.toEntity(found as TransactionRecord) : null;
+  }
+
+  async findDeletionImpact(
+    id: string,
+    userId: string,
+  ): Promise<TransactionDeletionImpactDto | null> {
+    const txRecord = await this.prisma.transaction.findFirst({
+      where: {
+        id,
+        userId,
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+    if (!txRecord) {
+      return null;
+    }
+
+    const goalContrib = this.prisma.goalContribution
+      ? await this.prisma.goalContribution.findFirst({
+          where: { transactionId: id, kind: "CONTRIBUTION" },
+          select: {
+            id: true,
+            goalId: true,
+            amount: true,
+            goal: { select: { id: true, name: true, status: true, completedAt: true } },
+            reversal: { select: { id: true } },
+          },
+        })
+      : null;
+
+    if (goalContrib) {
+      const goalRemainsCompleted =
+        goalContrib.goal.status === "COMPLETED" || goalContrib.goal.completedAt !== null;
+      return {
+        transactionId: id,
+        hasLinkedContribution: true,
+        canDelete: true,
+        blockReason: null,
+        linkedContribution: {
+          targetType: "GOAL",
+          contributionId: goalContrib.id,
+          targetId: goalContrib.goal.id,
+          targetName: goalContrib.goal.name,
+          targetStatus: goalContrib.goal.status,
+          amount: decimalToNumber(goalContrib.amount),
+          alreadyReversed: Boolean(goalContrib.reversal),
+          goalRemainsCompleted,
+        },
+      };
+    }
+
+    const groupContrib = this.prisma.groupContribution
+      ? await this.prisma.groupContribution.findFirst({
+          where: { transactionId: id, kind: "CONTRIBUTION" },
+          select: {
+            id: true,
+            groupId: true,
+            amount: true,
+            group: { select: { id: true, name: true, status: true } },
+            reversal: { select: { id: true } },
+          },
+        })
+      : null;
+
+    if (groupContrib) {
+      const isGroupActive = groupContrib.group.status === "ACTIVE";
+      return {
+        transactionId: id,
+        hasLinkedContribution: true,
+        canDelete: isGroupActive,
+        blockReason: isGroupActive
+          ? null
+          : "Não é possível excluir uma transação vinculada a um grupo já encerrado.",
+        linkedContribution: {
+          targetType: "GROUP",
+          contributionId: groupContrib.id,
+          targetId: groupContrib.group.id,
+          targetName: groupContrib.group.name,
+          targetStatus: groupContrib.group.status,
+          amount: decimalToNumber(groupContrib.amount),
+          alreadyReversed: Boolean(groupContrib.reversal),
+          goalRemainsCompleted: false,
+        },
+      };
+    }
+
+    return {
+      transactionId: id,
+      hasLinkedContribution: false,
+      canDelete: true,
+      blockReason: null,
+      linkedContribution: null,
+    };
   }
 
   async findManyByUserId(query: TransactionPaginationQuery): Promise<PaginatedTransactionsResult> {
@@ -262,6 +367,7 @@ export class PrismaTransactionRepository implements ITransactionRepository {
     if (transaction.deletedAt === null) {
       throw new TypeError("A transação deve possuir deletedAt definido para exclusão lógica.");
     }
+    const deletedAt = transaction.deletedAt;
 
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -280,6 +386,145 @@ export class PrismaTransactionRepository implements ITransactionRepository {
 
         if (result.count === 0) {
           return false;
+        }
+
+        if (tx.goalContribution && tx.goal) {
+          const goalContrib = await tx.goalContribution.findFirst({
+            where: { transactionId: transaction.id, kind: "CONTRIBUTION" },
+            select: {
+              id: true,
+              goalId: true,
+              userId: true,
+              accountId: true,
+              amount: true,
+              reversal: { select: { id: true } },
+            },
+          });
+
+          if (goalContrib && !goalContrib.reversal) {
+            await tx.goalContribution.create({
+              data: {
+                id: randomUUID(),
+                goalId: goalContrib.goalId,
+                userId: goalContrib.userId,
+                accountId: goalContrib.accountId,
+                kind: "REVERSAL",
+                transactionId: null,
+                reversedContributionId: goalContrib.id,
+                amount: decimalToNumber(goalContrib.amount).toFixed(2),
+                description: "Estorno de contribuição (transação excluída)",
+                contributedAt: deletedAt,
+              },
+            });
+
+            const reversalAmount = decimalToNumber(goalContrib.amount).toFixed(2);
+            if (typeof tx.$executeRaw === "function") {
+              // Atualização atômica em SQL evita lost update sob concorrência mantendo status e completed_at intactos.
+              await tx.$executeRaw(Prisma.sql`
+                UPDATE "goals"
+                SET "current_amount" = GREATEST(0, "current_amount" - ${reversalAmount}::decimal),
+                    "updated_at" = ${transaction.updatedAt}
+                WHERE "id" = ${goalContrib.goalId}::uuid
+                  AND "user_id" = ${transaction.userId}::uuid
+              `);
+            } else {
+              const goal = await tx.goal.findUnique({
+                where: { id: goalContrib.goalId },
+                select: { currentAmount: true },
+              });
+              if (goal) {
+                const nextCurrentAmount = Math.max(
+                  0,
+                  Number(
+                    (
+                      decimalToNumber(goal.currentAmount) - decimalToNumber(goalContrib.amount)
+                    ).toFixed(2),
+                  ),
+                );
+                // Mantém status e completedAt intactos mesmo após estorno em meta já concluída.
+                await tx.goal.update({
+                  where: { id: goalContrib.goalId },
+                  data: {
+                    currentAmount: nextCurrentAmount.toFixed(2),
+                  },
+                });
+              }
+            }
+          }
+        }
+
+        if (tx.groupContribution && tx.group) {
+          const groupContrib = await tx.groupContribution.findFirst({
+            where: { transactionId: transaction.id, kind: "CONTRIBUTION" },
+            select: {
+              id: true,
+              groupId: true,
+              userId: true,
+              accountId: true,
+              amount: true,
+              reversal: { select: { id: true } },
+              group: { select: { id: true, status: true, amount: true } },
+            },
+          });
+
+          if (groupContrib && !groupContrib.reversal) {
+            if (groupContrib.group.status !== "ACTIVE") {
+              throw new AppError({
+                status: 409,
+                code: ErrorCode.CONFLICT,
+                message: "Não é possível excluir uma transação vinculada a um grupo já encerrado.",
+              });
+            }
+
+            await tx.groupContribution.create({
+              data: {
+                id: randomUUID(),
+                groupId: groupContrib.groupId,
+                userId: groupContrib.userId,
+                accountId: groupContrib.accountId,
+                kind: "REVERSAL",
+                transactionId: null,
+                reversedContributionId: groupContrib.id,
+                amount: decimalToNumber(groupContrib.amount).toFixed(2),
+                description: "Estorno de contribuição (transação excluída)",
+                contributedAt: deletedAt,
+              },
+            });
+
+            const reversalAmount = decimalToNumber(groupContrib.amount).toFixed(2);
+            if (typeof tx.$executeRaw === "function") {
+              // Decremento atômico condicionado a status = ACTIVE evita lost update e corrida com encerramento do grupo.
+              const affectedRows = await tx.$executeRaw(Prisma.sql`
+                UPDATE "groups"
+                SET "amount" = GREATEST(0, "amount" - ${reversalAmount}::decimal),
+                    "updated_at" = ${transaction.updatedAt}
+                WHERE "id" = ${groupContrib.groupId}::uuid
+                  AND "status" = 'ACTIVE'
+              `);
+              if (affectedRows === 0) {
+                throw new AppError({
+                  status: 409,
+                  code: ErrorCode.CONFLICT,
+                  message: "Não é possível excluir uma transação vinculada a um grupo já encerrado.",
+                });
+              }
+            } else {
+              const nextGroupAmount = Math.max(
+                0,
+                Number(
+                  (
+                    decimalToNumber(groupContrib.group.amount) - decimalToNumber(groupContrib.amount)
+                  ).toFixed(2),
+                ),
+              );
+              await tx.group.update({
+                where: { id: groupContrib.groupId },
+                data: {
+                  amount: nextGroupAmount.toFixed(2),
+                },
+              });
+            }
+          }
         }
 
         // Apenas transações confirmadas haviam impactado o saldo e precisam de estorno.

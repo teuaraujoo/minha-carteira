@@ -16,3 +16,8 @@ export enum GroupMemberStatus {
   LEFT = "LEFT",
   REMOVED = "REMOVED",
 }
+
+export enum ContributionKind {
+  CONTRIBUTION = "CONTRIBUTION",
+  REVERSAL = "REVERSAL",
+}

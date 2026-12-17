@@ -72,6 +72,7 @@ function toContributionDto(record: GroupContributionWithDetails): GroupContribut
     userUsername: user.username,
     accountId: contribution.accountId,
     accountName: account.name,
+    kind: contribution.kind,
     transactionId: contribution.transactionId,
     amount: contribution.amount,
     description: contribution.description,

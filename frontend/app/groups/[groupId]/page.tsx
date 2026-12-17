@@ -37,6 +37,9 @@ import {
   type UpdateGroupPayload,
 } from "@/services/groups.service";
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const groupStatusBadge: Record<
   GroupDetailDto["status"],
   { label: string; badgeClass: string; dotClass: string }
@@ -70,6 +73,7 @@ export default function GroupDetailPage() {
   const params = useParams<{ groupId: string }>();
   const router = useRouter();
   const groupId = params?.groupId ?? "";
+  const isValidGroupId = UUID_PATTERN.test(groupId);
 
   const [group, setGroup] = useState<GroupDetailDto | null>(null);
   const [contributions, setContributions] = useState<GroupContributionDto[]>([]);
@@ -77,6 +81,7 @@ export default function GroupDetailPage() {
   const [accounts, setAccounts] = useState<AccountDto[]>([]);
   const [friends, setFriends] = useState<FriendshipDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const effectiveLoading = isValidGroupId && loading;
 
   const [editOpen, setEditOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -85,6 +90,7 @@ export default function GroupDetailPage() {
   const [invitingUserId, setInvitingUserId] = useState<string | null>(null);
 
   const reloadData = useCallback(async () => {
+    if (!isValidGroupId) return;
     try {
       const [detail, contribRes, accountsRes, friendsRes] = await Promise.all([
         groupsService.getGroupById(groupId),
@@ -102,9 +108,10 @@ export default function GroupDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [groupId]);
+  }, [groupId, isValidGroupId]);
 
   useEffect(() => {
+    if (!isValidGroupId) return;
     let active = true;
 
     Promise.all([
@@ -133,7 +140,7 @@ export default function GroupDetailPage() {
     return () => {
       active = false;
     };
-  }, [groupId]);
+  }, [groupId, isValidGroupId]);
 
   const existingMemberUserIds = useMemo(
     () => new Set(group?.members.map((m) => m.userId) ?? []),
@@ -205,9 +212,18 @@ export default function GroupDetailPage() {
 
   return (
     <AppShell>
-      {loading || !group ? (
-        <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">
-          {loading ? "Carregando detalhes do grupo..." : "Grupo não encontrado."}
+      {effectiveLoading || !group ? (
+        <div className="space-y-3 rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">
+          <p>{effectiveLoading ? "Carregando detalhes do grupo..." : "Grupo não encontrado."}</p>
+          {!effectiveLoading ? (
+            <Link
+              href="/groups"
+              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+            >
+              <ArrowLeft className="size-3.5" />
+              Voltar para Grupos
+            </Link>
+          ) : null}
         </div>
       ) : (
         <div className="space-y-6">
@@ -349,30 +365,62 @@ export default function GroupDetailPage() {
                   </CardContent>
                 </Card>
               ) : (
-                contributions.map((item) => (
-                  <Card key={item.id} className="border-l-4 border-l-emerald-500">
-                    <CardContent className="flex items-center justify-between gap-4 p-4">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/12 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                          {getInitials(item.userName)}
+                contributions.map((item) => {
+                  const isReversal = item.kind === "REVERSAL";
+                  return (
+                    <Card
+                      key={item.id}
+                      className={
+                        isReversal
+                          ? "border-l-4 border-l-red-500"
+                          : "border-l-4 border-l-emerald-500"
+                      }
+                    >
+                      <CardContent className="flex items-center justify-between gap-4 p-4">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div
+                            className={
+                              isReversal
+                                ? "flex size-9 shrink-0 items-center justify-center rounded-full border border-red-500/30 bg-red-500/12 text-xs font-semibold text-red-700 dark:text-red-400"
+                                : "flex size-9 shrink-0 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/12 text-xs font-semibold text-emerald-700 dark:text-emerald-400"
+                            }
+                          >
+                            {getInitials(item.userName)}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="font-medium text-foreground">
+                                {item.userName}{" "}
+                                <span className="text-xs text-muted-foreground">
+                                  (@{item.userUsername})
+                                </span>
+                              </p>
+                              {isReversal ? (
+                                <Badge variant="destructive">Estorno</Badge>
+                              ) : null}
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                              {item.description ||
+                                (isReversal ? "Estorno de contribuição" : "Contribuição")}{" "}
+                              • Conta: {item.accountName} •{" "}
+                              {new Date(item.contributedAt).toLocaleDateString("pt-BR")}
+                            </p>
+                          </div>
                         </div>
-                        <div className="min-w-0">
-                          <p className="font-medium text-foreground">
-                            {item.userName}{" "}
-                            <span className="text-xs text-muted-foreground">(@{item.userUsername})</span>
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {item.description || "Contribuição"} • Conta: {item.accountName} •{" "}
-                            {new Date(item.contributedAt).toLocaleDateString("pt-BR")}
-                          </p>
-                        </div>
-                      </div>
-                      <p className="shrink-0 font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
-                        +{formatCurrencyBRL(item.amount)}
-                      </p>
-                    </CardContent>
-                  </Card>
-                ))
+                        <p
+                          className={
+                            isReversal
+                              ? "shrink-0 font-semibold tabular-nums text-destructive"
+                              : "shrink-0 font-semibold tabular-nums text-emerald-600 dark:text-emerald-400"
+                          }
+                        >
+                          {isReversal ? "-" : "+"}
+                          {formatCurrencyBRL(item.amount)}
+                        </p>
+                      </CardContent>
+                    </Card>
+                  );
+                })
               )}
             </TabsContent>
 
