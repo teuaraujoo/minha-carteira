@@ -17,12 +17,18 @@ export const GOAL_STATUS_LABEL: Record<GoalStatus, string> = {
   ACTIVE: "Ativa",
   PAUSED: "Pausada",
   COMPLETED: "Concluída",
+  CONVERTED: "Convertida",
 };
 
 export const GOAL_STATUS_BADGE_VARIANT: Record<GoalStatus, "default" | "secondary" | "outline"> = {
   ACTIVE: "default",
   PAUSED: "outline",
   COMPLETED: "secondary",
+  CONVERTED: "outline",
+};
+
+export const GOAL_STATUS_BADGE_CLASS: Partial<Record<GoalStatus, string>> = {
+  CONVERTED: "border-[#00C7C4]/50 bg-[#00C7C4]/10 text-[#015363] dark:text-[#00C7C4]",
 };
 
 export const GOAL_COLOR_OPTIONS = [

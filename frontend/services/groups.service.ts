@@ -94,6 +94,15 @@ export interface CreateGroupPayload {
   inviteeIds?: string[];
 }
 
+export interface CreateGroupFromGoalPayload {
+  goalId: string;
+  name?: string;
+  description?: string | null;
+  goal?: number | null;
+  targetDate?: string | null;
+  inviteeIds?: string[];
+}
+
 export interface UpdateGroupPayload {
   name?: string;
   description?: string | null;
@@ -133,6 +142,14 @@ export const groupsService = {
 
   async createGroup(payload: CreateGroupPayload): Promise<GroupSummaryDto> {
     const { data } = await apiRequest<GroupSummaryDto>("/api/v1/groups", {
+      method: "POST",
+      body: payload,
+    });
+    return data;
+  },
+
+  async createGroupFromGoal(payload: CreateGroupFromGoalPayload): Promise<GroupSummaryDto> {
+    const { data } = await apiRequest<GroupSummaryDto>("/api/v1/groups/from-goal", {
       method: "POST",
       body: payload,
     });
