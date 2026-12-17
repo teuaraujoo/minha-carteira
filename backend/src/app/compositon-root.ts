@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Resend } from "resend";
 import { BcryptPasswordHasher } from "../shared/infrastructure/security/bcrypt-password-hasher.js";
 import prisma from "../shared/infrastructure/database/prisma-client.js";
+import { isSwaggerEnabledForEnvironment } from "../shared/presentation/docs/swagger.routes.js";
 import { PrismaUsersRepository } from "../modules/users/infrastructure/repositories/users.repository.js";
 import { UserService } from "../modules/users/application/services/users.service.js";
 import { JsonWebTokenProvider } from "../modules/auth/infrastructure/security/jsonwebtoken.provider.js";
@@ -224,6 +225,7 @@ export function createCompositionRoot() {
     groupsRouter,
     recurringTransactionsRouter,
     allowedOrigins,
+    enableSwagger: isSwaggerEnabledForEnvironment(process.env.NODE_ENV),
   });
 
   return { app, logger };
