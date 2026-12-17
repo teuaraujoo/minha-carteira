@@ -1,0 +1,30 @@
+import { dashboardQuerySchema } from "../../../../modules/dashboard/presentation/schemas/dashboard.schemas.js";
+import {
+  authSecurity,
+  schemaRef,
+  standardErrorResponses,
+  successResponse,
+  zodObjectToQueryParams,
+} from "../openapi-helpers.js";
+import type { OpenApiPathItem } from "../openapi-types.js";
+
+export const dashboardPaths: Record<string, OpenApiPathItem> = {
+  "/api/v1/dashboard": {
+    get: {
+      operationId: "getDashboardOverview",
+      tags: ["Dashboard"],
+      summary: "Retorna visão consolidada do dashboard financeiro",
+      description:
+        "Orquestra saldo consolidado, fluxo de caixa mensal, despesas por categoria, evolução de fluxo, alertas de orçamentos e transações recentes.",
+      security: authSecurity,
+      parameters: zodObjectToQueryParams(dashboardQuerySchema, {
+        competence: "Competência alvo no formato YYYY-MM (padrão: mês atual).",
+        months: "Quantidade de meses na série histórica de fluxo de caixa (3 a 12, padrão: 6).",
+      }),
+      responses: {
+        200: successResponse("Dashboard consolidado retornado com sucesso.", schemaRef("Dashboard")),
+        ...standardErrorResponses([400, 401]),
+      },
+    },
+  },
+};

@@ -13,6 +13,10 @@ import {
   terminateStartedResponse,
 } from "../shared/presentation/middlewares/error-middleware.js";
 import { createRequestLoggingMiddleware } from "../shared/presentation/middlewares/request-logging-middleware.js";
+import {
+  createSwaggerRouter,
+  isSwaggerEnabledForEnvironment,
+} from "../shared/presentation/docs/swagger.routes.js";
 import type { Router } from "express";
 
 export interface CreateAppOptions {
@@ -29,6 +33,7 @@ export interface CreateAppOptions {
   groupsRouter?: Router;
   recurringTransactionsRouter?: Router;
   allowedOrigins: string[];
+  enableSwagger?: boolean;
 }
 
 export function createApp(options: CreateAppOptions) {
@@ -85,6 +90,12 @@ export function createApp(options: CreateAppOptions) {
   app.get("/health", (_request, response) => {
     response.status(200).json({ status: "ok" });
   });
+
+  const swaggerEnabled =
+    options.enableSwagger ?? isSwaggerEnabledForEnvironment(process.env.NODE_ENV);
+  if (swaggerEnabled) {
+    app.use("/api/docs", createSwaggerRouter());
+  }
 
   app.use(bodyParserErrorHandler);
   app.use(notFoundHandler);
