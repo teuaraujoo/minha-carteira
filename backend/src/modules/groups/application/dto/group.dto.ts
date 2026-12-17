@@ -1,4 +1,9 @@
-import type { GroupMemberRole, GroupMemberStatus, GroupStatus } from "../../domain/enums/group.enums.js";
+import type {
+  ContributionKind,
+  GroupMemberRole,
+  GroupMemberStatus,
+  GroupStatus,
+} from "../../domain/enums/group.enums.js";
 
 export interface GroupSummaryDto {
   id: string;
@@ -61,7 +66,8 @@ export interface GroupContributionDto {
   userUsername: string;
   accountId: string;
   accountName: string;
-  transactionId: string;
+  kind: ContributionKind;
+  transactionId: string | null;
   amount: number;
   description: string | null;
   contributedAt: string;

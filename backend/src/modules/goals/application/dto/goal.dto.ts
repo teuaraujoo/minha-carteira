@@ -1,4 +1,4 @@
-import type { GoalStatus } from "../../domain/enums/goal.enums.js";
+import type { ContributionKind, GoalStatus } from "../../domain/enums/goal.enums.js";
 
 export interface GoalSummaryDto {
   id: string;
@@ -26,7 +26,8 @@ export interface GoalContributionDto {
   userId: string;
   accountId: string;
   accountName: string;
-  transactionId: string;
+  kind: ContributionKind;
+  transactionId: string | null;
   amount: number;
   description: string | null;
   contributedAt: string;

@@ -74,6 +74,13 @@ export class TransactionsController {
     sendSuccess(response, transaction);
   };
 
+  getDeletionImpact = async (request: Request, response: Response): Promise<void> => {
+    const userId = requireUserId(request);
+    const transactionId = parseTransactionIdParam(request);
+    const impact = await this.transactionsService.getDeletionImpact({ userId, transactionId });
+    sendSuccess(response, impact);
+  };
+
   confirm = async (request: Request, response: Response): Promise<void> => {
     const userId = requireUserId(request);
     const transactionId = parseTransactionIdParam(request);

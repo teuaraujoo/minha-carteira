@@ -52,8 +52,9 @@ export function GoalContributionsChart({
                   className="text-xs"
                 />
                 <YAxis
-                  tickFormatter={(value: number) => `R$ ${value}`}
-                  width={76}
+                  domain={[0, "auto"]}
+                  tickFormatter={(value: number) => formatCurrencyBRL(value)}
+                  width={90}
                   className="text-xs"
                 />
                 <Tooltip

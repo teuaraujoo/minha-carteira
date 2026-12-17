@@ -1,6 +1,7 @@
 import type { PrismaClient } from "../../../../../generated/prisma/client.js";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
 import { GroupContribution } from "../../domain/entities/group-contribution.entity.js";
+import { ContributionKind } from "../../domain/enums/group.enums.js";
 import type {
   GroupContributionSeriesItem,
   GroupContributionWithDetails,
@@ -14,7 +15,9 @@ function mapContribution(row: {
   groupId: string;
   userId: string;
   accountId: string;
-  transactionId: string;
+  kind?: string;
+  transactionId: string | null;
+  reversedContributionId?: string | null;
   amount: { toNumber?: () => number } | number | string;
   description: string | null;
   contributedAt: Date;
@@ -25,7 +28,9 @@ function mapContribution(row: {
     groupId: row.groupId,
     userId: row.userId,
     accountId: row.accountId,
+    kind: (row.kind as ContributionKind | undefined) ?? ContributionKind.CONTRIBUTION,
     transactionId: row.transactionId,
+    reversedContributionId: row.reversedContributionId ?? null,
     amount: Number(row.amount),
     description: row.description,
     contributedAt: row.contributedAt,
@@ -174,7 +179,7 @@ export class PrismaGroupContributionRepository implements IGroupContributionRepo
   async getSeriesByGroup(groupId: string): Promise<GroupContributionSeriesItem[]> {
     const rows = await this.prisma.groupContribution.findMany({
       where: { groupId },
-      select: { contributedAt: true, amount: true },
+      select: { contributedAt: true, amount: true, kind: true },
       orderBy: { contributedAt: "asc" },
     });
 
@@ -182,12 +187,14 @@ export class PrismaGroupContributionRepository implements IGroupContributionRepo
     for (const row of rows) {
       const dateKey = row.contributedAt.toISOString().slice(0, 10);
       const current = dailyMap.get(dateKey) ?? 0;
-      dailyMap.set(dateKey, Math.round((current + Number(row.amount)) * 100) / 100);
+      const signedAmount =
+        row.kind === ContributionKind.REVERSAL ? -Number(row.amount) : Number(row.amount);
+      dailyMap.set(dateKey, Math.round((current + signedAmount) * 100) / 100);
     }
 
     let cumulative = 0;
     return Array.from(dailyMap.entries()).map(([date, totalAmount]) => {
-      cumulative = Math.round((cumulative + totalAmount) * 100) / 100;
+      cumulative = Math.max(0, Math.round((cumulative + totalAmount) * 100) / 100);
       return {
         date,
         totalAmount,

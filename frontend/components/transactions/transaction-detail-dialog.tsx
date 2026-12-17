@@ -197,8 +197,8 @@ export function TransactionDetailDialog({
         </div>
 
         <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-          {isPendingIncome ? (
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            {isPendingIncome ? (
               <Button
                 type="button"
                 variant="outline"
@@ -208,23 +208,23 @@ export function TransactionDetailDialog({
                 <Check className="size-4" aria-hidden="true" />
                 Confirmar receita
               </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={handleDelete}
-                className="w-full sm:w-auto"
-              >
-                <Trash2 className="size-4" aria-hidden="true" />
-                Excluir
-              </Button>
-            </div>
-          ) : null}
+            ) : null}
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleDelete}
+              className="w-full sm:w-auto"
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+              Excluir
+            </Button>
+          </div>
 
           <Button
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
-            className={cn("w-full sm:w-auto", !isPendingIncome && "sm:ml-auto")}
+            className="w-full sm:w-auto"
           >
             Fechar
           </Button>

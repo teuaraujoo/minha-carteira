@@ -1,9 +1,13 @@
+import { ContributionKind } from "../enums/goal.enums.js";
+
 export interface GoalContributionProps {
   id: string;
   goalId: string;
   userId: string;
   accountId: string;
-  transactionId: string;
+  kind?: ContributionKind;
+  transactionId: string | null;
+  reversedContributionId?: string | null;
   amount: number;
   description: string | null;
   contributedAt: Date;
@@ -15,7 +19,9 @@ export class GoalContribution {
   readonly goalId: string;
   readonly userId: string;
   readonly accountId: string;
-  readonly transactionId: string;
+  readonly kind: ContributionKind;
+  readonly transactionId: string | null;
+  readonly reversedContributionId: string | null;
   readonly amount: number;
   readonly description: string | null;
   readonly contributedAt: Date;
@@ -26,7 +32,9 @@ export class GoalContribution {
     this.goalId = props.goalId;
     this.userId = props.userId;
     this.accountId = props.accountId;
+    this.kind = props.kind ?? ContributionKind.CONTRIBUTION;
     this.transactionId = props.transactionId;
+    this.reversedContributionId = props.reversedContributionId ?? null;
     this.amount = props.amount;
     this.description = props.description;
     this.contributedAt = props.contributedAt;

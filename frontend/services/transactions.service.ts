@@ -6,6 +6,26 @@ export type TransactionKind = "INCOME" | "EXPENSE";
 export type TransactionStatus = "CONFIRMED" | "PENDING";
 export type TransactionSortBy = "transactionDate" | "amount" | "createdAt";
 export type SortOrder = "asc" | "desc";
+export type LinkedContributionTargetType = "GOAL" | "GROUP";
+
+export interface LinkedContributionImpactDto {
+  targetType: LinkedContributionTargetType;
+  contributionId: string;
+  targetId: string;
+  targetName: string;
+  targetStatus: string;
+  amount: number;
+  alreadyReversed: boolean;
+  goalRemainsCompleted: boolean;
+}
+
+export interface TransactionDeletionImpactDto {
+  transactionId: string;
+  hasLinkedContribution: boolean;
+  canDelete: boolean;
+  blockReason: string | null;
+  linkedContribution: LinkedContributionImpactDto | null;
+}
 
 export interface TransactionDto {
   id: string;
@@ -84,7 +104,14 @@ export const transactionsService = {
 
   async getTransactionById(transactionId: string): Promise<TransactionDto> {
     const { data } = await apiRequest<TransactionDto>(
-      `/api/v1/transactions/${transactionId}`,
+      `/api/v1/transactions/${encodeURIComponent(transactionId)}`,
+    );
+    return data;
+  },
+
+  async getDeletionImpact(transactionId: string): Promise<TransactionDeletionImpactDto> {
+    const { data } = await apiRequest<TransactionDeletionImpactDto>(
+      `/api/v1/transactions/${encodeURIComponent(transactionId)}/deletion-impact`,
     );
     return data;
   },
@@ -101,15 +128,18 @@ export const transactionsService = {
 
   async confirmTransaction(transactionId: string): Promise<TransactionDto> {
     const { data } = await apiRequest<TransactionDto>(
-      `/api/v1/transactions/${transactionId}/confirm`,
+      `/api/v1/transactions/${encodeURIComponent(transactionId)}/confirm`,
       { method: "PATCH" },
     );
     return data;
   },
 
   async deleteTransaction(transactionId: string): Promise<void> {
-    await apiRequest<void>(`/api/v1/transactions/${transactionId}`, {
-      method: "DELETE",
-    });
+    await apiRequest<void>(
+      `/api/v1/transactions/${encodeURIComponent(transactionId)}`,
+      {
+        method: "DELETE",
+      },
+    );
   },
 };

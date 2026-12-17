@@ -101,6 +101,11 @@ enum GoalStatus {
   COMPLETED
 }
 
+enum ContributionKind {
+  CONTRIBUTION
+  REVERSAL
+}
+
 enum FriendshipStatus {
   PENDING
   ACCEPTED
@@ -336,20 +341,24 @@ model Goal {
 }
 
 model GoalContribution {
-  id            String   @id @default(uuid()) @db.Uuid
-  goalId        String   @map("goal_id") @db.Uuid
-  userId        String   @map("user_id") @db.Uuid
-  accountId     String   @map("account_id") @db.Uuid
-  transactionId String   @unique @map("transaction_id") @db.Uuid
-  amount        Decimal  @db.Decimal(14, 2)
-  description   String?  @db.VarChar(160)
-  contributedAt DateTime @default(now()) @map("contributed_at")
-  createdAt     DateTime @default(now()) @map("created_at")
+  id                     String           @id @default(uuid()) @db.Uuid
+  goalId                 String           @map("goal_id") @db.Uuid
+  userId                 String           @map("user_id") @db.Uuid
+  accountId              String           @map("account_id") @db.Uuid
+  kind                   ContributionKind @default(CONTRIBUTION)
+  transactionId          String?          @unique @map("transaction_id") @db.Uuid
+  reversedContributionId String?          @unique @map("reversed_contribution_id") @db.Uuid
+  amount                 Decimal          @db.Decimal(14, 2)
+  description            String?          @db.VarChar(160)
+  contributedAt          DateTime         @default(now()) @map("contributed_at")
+  createdAt              DateTime         @default(now()) @map("created_at")
 
-  goal        Goal        @relation(fields: [goalId], references: [id], onDelete: Cascade)
-  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  account     Account     @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  goal                 Goal              @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  user                 User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account              Account           @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  transaction          Transaction?      @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  reversedContribution GoalContribution? @relation("GoalContributionReversal", fields: [reversedContributionId], references: [id], onDelete: SetNull)
+  reversal             GoalContribution? @relation("GoalContributionReversal")
 
   @@index([goalId, contributedAt])
   @@index([userId, contributedAt])
@@ -436,20 +445,24 @@ model GroupMember {
 }
 
 model GroupContribution {
-  id            String   @id @default(uuid()) @db.Uuid
-  groupId       String   @map("group_id") @db.Uuid
-  userId        String   @map("user_id") @db.Uuid
-  accountId     String   @map("account_id") @db.Uuid
-  transactionId String   @unique @map("transaction_id") @db.Uuid
-  amount        Decimal  @db.Decimal(14, 2)
-  description   String?  @db.VarChar(160)
-  contributedAt DateTime @default(now()) @map("contributed_at")
-  createdAt     DateTime @default(now()) @map("created_at")
+  id                     String           @id @default(uuid()) @db.Uuid
+  groupId                String           @map("group_id") @db.Uuid
+  userId                 String           @map("user_id") @db.Uuid
+  accountId              String           @map("account_id") @db.Uuid
+  kind                   ContributionKind @default(CONTRIBUTION)
+  transactionId          String?          @unique @map("transaction_id") @db.Uuid
+  reversedContributionId String?          @unique @map("reversed_contribution_id") @db.Uuid
+  amount                 Decimal          @db.Decimal(14, 2)
+  description            String?          @db.VarChar(160)
+  contributedAt          DateTime         @default(now()) @map("contributed_at")
+  createdAt              DateTime         @default(now()) @map("created_at")
 
-  group       Group       @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  account     Account     @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  group                Group              @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account              Account            @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  transaction          Transaction?       @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  reversedContribution GroupContribution? @relation("GroupContributionReversal", fields: [reversedContributionId], references: [id], onDelete: SetNull)
+  reversal             GroupContribution? @relation("GroupContributionReversal")
 
   @@index([groupId, contributedAt])
   @@index([userId, contributedAt])

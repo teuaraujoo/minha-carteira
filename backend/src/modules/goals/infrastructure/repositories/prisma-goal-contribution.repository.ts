@@ -1,6 +1,7 @@
 import type { PrismaClient } from "../../../../../generated/prisma/client.js";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
 import { GoalContribution } from "../../domain/entities/goal-contribution.entity.js";
+import { ContributionKind } from "../../domain/enums/goal.enums.js";
 import type {
   GoalContributionSeriesItem,
   GoalContributionWithAccount,
@@ -15,7 +16,9 @@ function mapContribution(row: {
   goalId: string;
   userId: string;
   accountId: string;
-  transactionId: string;
+  kind?: string;
+  transactionId: string | null;
+  reversedContributionId?: string | null;
   amount: { toNumber?: () => number } | number | string;
   description: string | null;
   contributedAt: Date;
@@ -26,7 +29,9 @@ function mapContribution(row: {
     goalId: row.goalId,
     userId: row.userId,
     accountId: row.accountId,
+    kind: (row.kind as ContributionKind | undefined) ?? ContributionKind.CONTRIBUTION,
     transactionId: row.transactionId,
+    reversedContributionId: row.reversedContributionId ?? null,
     amount: Number(row.amount),
     description: row.description,
     contributedAt: row.contributedAt,
@@ -173,20 +178,22 @@ export class PrismaGoalContributionRepository implements IGoalContributionReposi
   async getSeriesByGoal(goalId: string, userId: string): Promise<GoalContributionSeriesItem[]> {
     const rows = await this.prisma.goalContribution.findMany({
       where: { goalId, userId },
-      select: { amount: true, contributedAt: true },
+      select: { amount: true, kind: true, contributedAt: true },
       orderBy: { contributedAt: "asc" },
     });
 
     const dailyMap = new Map<string, number>();
     for (const row of rows) {
       const dayKey = row.contributedAt.toISOString().slice(0, 10);
-      dailyMap.set(dayKey, (dailyMap.get(dayKey) ?? 0) + Number(row.amount));
+      const signedAmount =
+        row.kind === ContributionKind.REVERSAL ? -Number(row.amount) : Number(row.amount);
+      dailyMap.set(dayKey, (dailyMap.get(dayKey) ?? 0) + signedAmount);
     }
 
     let runningTotal = 0;
     return Array.from(dailyMap.entries()).map(([date, totalAmount]) => {
       const roundedDay = Math.round(totalAmount * 100) / 100;
-      runningTotal = Math.round((runningTotal + roundedDay) * 100) / 100;
+      runningTotal = Math.max(0, Math.round((runningTotal + roundedDay) * 100) / 100);
       return {
         date,
         totalAmount: roundedDay,

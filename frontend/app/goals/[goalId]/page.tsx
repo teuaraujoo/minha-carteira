@@ -365,24 +365,39 @@ export default function GoalDetailPage() {
               </Card>
             ) : (
               <div className="space-y-2">
-                {contributions.map((item) => (
-                  <Card key={item.id}>
-                    <CardContent className="flex items-center justify-between gap-4 p-4">
-                      <div className="min-w-0">
-                        <p className="font-medium text-foreground">
-                          {item.description || "Contribuição"}
+                {contributions.map((item) => {
+                  const isReversal = item.kind === "REVERSAL";
+                  return (
+                    <Card key={item.id}>
+                      <CardContent className="flex items-center justify-between gap-4 p-4">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-medium text-foreground">
+                              {item.description || (isReversal ? "Estorno de contribuição" : "Contribuição")}
+                            </p>
+                            {isReversal ? (
+                              <Badge variant="destructive">Estorno</Badge>
+                            ) : null}
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            Conta: {item.accountName} •{" "}
+                            {new Date(item.contributedAt).toLocaleDateString("pt-BR")}
+                          </p>
+                        </div>
+                        <p
+                          className={
+                            isReversal
+                              ? "shrink-0 font-semibold tabular-nums text-destructive"
+                              : "shrink-0 font-semibold tabular-nums text-emerald-600"
+                          }
+                        >
+                          {isReversal ? "-" : "+"}
+                          {formatCurrencyBRL(item.amount)}
                         </p>
-                        <p className="text-xs text-muted-foreground">
-                          Conta: {item.accountName} •{" "}
-                          {new Date(item.contributedAt).toLocaleDateString("pt-BR")}
-                        </p>
-                      </div>
-                      <p className="shrink-0 font-semibold tabular-nums text-emerald-600">
-                        +{formatCurrencyBRL(item.amount)}
-                      </p>
-                    </CardContent>
-                  </Card>
-                ))}
+                      </CardContent>
+                    </Card>
+                  );
+                })}
               </div>
             )}
           </div>

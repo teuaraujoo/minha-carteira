@@ -45,6 +45,7 @@ function toContributionDto(record: GoalContributionWithAccount): GoalContributio
     userId: contribution.userId,
     accountId: contribution.accountId,
     accountName: account.name,
+    kind: contribution.kind,
     transactionId: contribution.transactionId,
     amount: contribution.amount,
     description: contribution.description,

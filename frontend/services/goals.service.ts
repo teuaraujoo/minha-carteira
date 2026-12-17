@@ -3,6 +3,7 @@
 import { apiRequest } from "@/services/api-client";
 
 export type GoalStatus = "ACTIVE" | "PAUSED" | "COMPLETED";
+export type ContributionKind = "CONTRIBUTION" | "REVERSAL";
 
 export interface PaginationMetaDto {
   page: number;
@@ -37,7 +38,8 @@ export interface GoalContributionDto {
   userId: string;
   accountId: string;
   accountName: string;
-  transactionId: string;
+  kind: ContributionKind;
+  transactionId: string | null;
   amount: number;
   description: string | null;
   contributedAt: string;

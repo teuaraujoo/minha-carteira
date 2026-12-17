@@ -6,6 +6,7 @@ import type { PaginationMetaDto } from "@/services/friendships.service";
 export type GroupStatus = "ACTIVE" | "COMPLETED" | "CANCELLED";
 export type GroupMemberRole = "OWNER" | "MEMBER";
 export type GroupMemberStatus = "PENDING" | "ACCEPTED" | "DECLINED" | "LEFT" | "REMOVED";
+export type ContributionKind = "CONTRIBUTION" | "REVERSAL";
 
 export interface GroupSummaryDto {
   id: string;
@@ -68,7 +69,8 @@ export interface GroupContributionDto {
   userUsername: string;
   accountId: string;
   accountName: string;
-  transactionId: string;
+  kind: ContributionKind;
+  transactionId: string | null;
   amount: number;
   description: string | null;
   contributedAt: string;

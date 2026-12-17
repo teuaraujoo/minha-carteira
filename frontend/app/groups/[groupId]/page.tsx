@@ -47,7 +47,6 @@ export default function GroupDetailPage() {
 
   const loadData = useCallback(async () => {
     try {
-      setLoading(true);
       const [detail, contribRes, accountsRes, friendsRes] = await Promise.all([
         groupsService.getGroupById(groupId),
         groupsService.listContributions(groupId, 1, 50),
@@ -67,8 +66,34 @@ export default function GroupDetailPage() {
   }, [groupId]);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    if (!groupId) return;
+    let active = true;
+    Promise.all([
+      groupsService.getGroupById(groupId),
+      groupsService.listContributions(groupId, 1, 50),
+      accountsService.listAccounts({ status: "ACTIVE", pageSize: 50 }),
+      friendshipsService.listFriends(1, 50),
+    ])
+      .then(([detail, contribRes, accountsRes, friendsRes]) => {
+        if (!active) return;
+        setGroup(detail);
+        setContributions(contribRes.data.items);
+        setSeries(contribRes.data.series);
+        setAccounts(accountsRes.items);
+        setFriends(friendsRes.items);
+      })
+      .catch((error) => {
+        if (active) {
+          toast.error(error instanceof ApiClientError ? error.message : "Erro ao carregar grupo.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [groupId]);
 
   const existingMemberUserIds = useMemo(
     () => new Set(group?.members.map((m) => m.userId) ?? []),
@@ -243,24 +268,43 @@ export default function GroupDetailPage() {
                   </CardContent>
                 </Card>
               ) : (
-                contributions.map((item) => (
-                  <Card key={item.id}>
-                    <CardContent className="flex items-center justify-between gap-4 p-4">
-                      <div className="min-w-0">
-                        <p className="font-medium text-foreground">
-                          {item.userName} <span className="text-xs text-muted-foreground">(@{item.userUsername})</span>
+                contributions.map((item) => {
+                  const isReversal = item.kind === "REVERSAL";
+                  return (
+                    <Card key={item.id}>
+                      <CardContent className="flex items-center justify-between gap-4 p-4">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-medium text-foreground">
+                              {item.userName}{" "}
+                              <span className="text-xs text-muted-foreground">
+                                (@{item.userUsername})
+                              </span>
+                            </p>
+                            {isReversal ? (
+                              <Badge variant="destructive">Estorno</Badge>
+                            ) : null}
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            {item.description || (isReversal ? "Estorno de contribuição" : "Contribuição")}{" "}
+                            • Conta: {item.accountName} •{" "}
+                            {new Date(item.contributedAt).toLocaleDateString("pt-BR")}
+                          </p>
+                        </div>
+                        <p
+                          className={
+                            isReversal
+                              ? "shrink-0 font-semibold tabular-nums text-destructive"
+                              : "shrink-0 font-semibold tabular-nums text-emerald-600"
+                          }
+                        >
+                          {isReversal ? "-" : "+"}
+                          {formatCurrencyBRL(item.amount)}
                         </p>
-                        <p className="text-xs text-muted-foreground">
-                          {item.description || "Contribuição"} • Conta: {item.accountName} •{" "}
-                          {new Date(item.contributedAt).toLocaleDateString("pt-BR")}
-                        </p>
-                      </div>
-                      <p className="shrink-0 font-semibold tabular-nums text-emerald-600">
-                        +{formatCurrencyBRL(item.amount)}
-                      </p>
-                    </CardContent>
-                  </Card>
-                ))
+                      </CardContent>
+                    </Card>
+                  );
+                })
               )}
             </TabsContent>
 
