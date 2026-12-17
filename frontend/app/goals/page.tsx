@@ -102,6 +102,7 @@ export default function GoalsPage() {
             <TabsTrigger value="ACTIVE">Ativas</TabsTrigger>
             <TabsTrigger value="PAUSED">Pausadas</TabsTrigger>
             <TabsTrigger value="COMPLETED">Concluídas</TabsTrigger>
+            <TabsTrigger value="CONVERTED">Convertidas</TabsTrigger>
           </TabsList>
         </Tabs>
 

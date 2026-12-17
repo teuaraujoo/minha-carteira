@@ -2,7 +2,7 @@
 
 import { apiRequest } from "@/services/api-client";
 
-export type GoalStatus = "ACTIVE" | "PAUSED" | "COMPLETED";
+export type GoalStatus = "ACTIVE" | "PAUSED" | "COMPLETED" | "CONVERTED";
 export type ContributionKind = "CONTRIBUTION" | "REVERSAL";
 
 export interface PaginationMetaDto {
@@ -26,6 +26,7 @@ export interface GoalSummaryDto {
   targetDate: string | null;
   status: GoalStatus;
   completedAt: string | null;
+  convertedGroupId: string | null;
   createdAt: string;
   updatedAt: string;
 }

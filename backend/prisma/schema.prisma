@@ -99,6 +99,7 @@ enum GoalStatus {
   ACTIVE
   PAUSED
   COMPLETED
+  CONVERTED
 }
 
 enum ContributionKind {
@@ -319,22 +320,24 @@ model Transaction {
 }
 
 model Goal {
-  id            String     @id @default(uuid()) @db.Uuid
-  userId        String     @map("user_id") @db.Uuid
-  name          String     @db.VarChar(80)
-  description   String?    @db.VarChar(255)
-  color         String?    @db.VarChar(7)
-  icon          String?    @db.VarChar(40)
-  targetAmount  Decimal?   @map("target_amount") @db.Decimal(14, 2)
-  currentAmount Decimal    @default(0) @map("current_amount") @db.Decimal(14, 2)
-  targetDate    DateTime?  @map("target_date") @db.Date
-  status        GoalStatus @default(ACTIVE)
-  completedAt   DateTime?  @map("completed_at")
-  createdAt     DateTime   @default(now()) @map("created_at")
-  updatedAt     DateTime   @updatedAt @map("updated_at")
+  id               String     @id @default(uuid()) @db.Uuid
+  userId           String     @map("user_id") @db.Uuid
+  name             String     @db.VarChar(80)
+  description      String?    @db.VarChar(255)
+  color            String?    @db.VarChar(7)
+  icon             String?    @db.VarChar(40)
+  targetAmount     Decimal?   @map("target_amount") @db.Decimal(14, 2)
+  currentAmount    Decimal    @default(0) @map("current_amount") @db.Decimal(14, 2)
+  targetDate       DateTime?  @map("target_date") @db.Date
+  status           GoalStatus @default(ACTIVE)
+  completedAt      DateTime?  @map("completed_at")
+  convertedGroupId String?    @unique @map("converted_group_id") @db.Uuid
+  createdAt        DateTime   @default(now()) @map("created_at")
+  updatedAt        DateTime   @updatedAt @map("updated_at")
 
-  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  contributions GoalContribution[]
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  convertedGroup Group?             @relation("ConvertedGoalGroup", fields: [convertedGroupId], references: [id], onDelete: SetNull)
+  contributions  GoalContribution[]
 
   @@index([userId, status])
   @@index([userId, targetDate])
@@ -418,6 +421,7 @@ model Group {
   owner         User                @relation("GroupOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   members       GroupMember[]
   contributions GroupContribution[]
+  sourceGoal    Goal?               @relation("ConvertedGoalGroup")
 
   @@index([ownerId, status])
   @@map("groups")

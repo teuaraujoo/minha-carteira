@@ -32,6 +32,7 @@ function toGoalSummaryDto(goal: Goal): GoalSummaryDto {
     targetDate: goal.targetDate ? goal.targetDate.toISOString().slice(0, 10) : null,
     status: goal.status,
     completedAt: goal.completedAt ? goal.completedAt.toISOString() : null,
+    convertedGroupId: goal.convertedGroupId,
     createdAt: goal.createdAt.toISOString(),
     updatedAt: goal.updatedAt.toISOString(),
   };
@@ -136,6 +137,14 @@ export class GoalsService {
         status: 404,
         code: ErrorCode.NOT_FOUND,
         message: "Meta não encontrada.",
+      });
+    }
+
+    if (existing.status === GoalStatus.CONVERTED) {
+      throw new AppError({
+        status: 409,
+        code: ErrorCode.CONFLICT,
+        message: "Metas convertidas em grupo não podem ser editadas.",
       });
     }
 

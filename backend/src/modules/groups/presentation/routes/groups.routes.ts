@@ -24,6 +24,9 @@ export function createGroupsRouter(
   const validateCsrf = createCsrfValidationMiddleware(new Set(allowedOrigins));
 
   router.post("/", authenticate, validateCsrf, (request, response) => controller.create(request, response));
+  router.post("/from-goal", authenticate, validateCsrf, (request, response) =>
+    controller.createFromGoal(request, response),
+  );
   router.get("/", authenticate, (request, response) => controller.list(request, response));
   router.get("/invites", authenticate, (request, response) => controller.listInvites(request, response));
   router.get("/:groupId", authenticate, (request, response) => controller.getById(request, response));

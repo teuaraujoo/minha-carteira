@@ -5,6 +5,7 @@ import { sendCreated, sendNoContent, sendSuccess } from "../../../../shared/pres
 import type { GroupsService } from "../../application/services/groups.service.js";
 import {
   createGroupContributionSchema,
+  createGroupFromGoalSchema,
   createGroupSchema,
   groupIdParamSchema,
   groupMemberParamSchema,
@@ -30,6 +31,26 @@ export class GroupsController {
     const group = await this.groupsService.createGroup({
       ownerId: userId,
       name: parsed.data.name,
+      ...(parsed.data.description !== undefined ? { description: parsed.data.description } : {}),
+      ...(parsed.data.goal !== undefined ? { goal: parsed.data.goal } : {}),
+      ...(parsed.data.targetDate !== undefined ? { targetDate: parsed.data.targetDate } : {}),
+      ...(parsed.data.inviteeIds !== undefined ? { inviteeIds: parsed.data.inviteeIds } : {}),
+    });
+
+    sendCreated(response, group);
+  }
+
+  async createFromGoal(request: Request, response: Response): Promise<void> {
+    const userId = requireUserId(request);
+    const parsed = createGroupFromGoalSchema.safeParse(request.body);
+    if (!parsed.success) {
+      throw validationError("Dados para conversão da meta em grupo inválidos.", parsed.error);
+    }
+
+    const group = await this.groupsService.createGroupFromGoal({
+      ownerId: userId,
+      goalId: parsed.data.goalId,
+      ...(parsed.data.name !== undefined ? { name: parsed.data.name } : {}),
       ...(parsed.data.description !== undefined ? { description: parsed.data.description } : {}),
       ...(parsed.data.goal !== undefined ? { goal: parsed.data.goal } : {}),
       ...(parsed.data.targetDate !== undefined ? { targetDate: parsed.data.targetDate } : {}),

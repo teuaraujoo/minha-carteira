@@ -18,6 +18,18 @@ export interface CreateGroupInput {
   inviteeMembers: Array<{ id: string; userId: string }>;
 }
 
+export interface CreateGroupFromGoalInput {
+  groupId: string;
+  ownerId: string;
+  ownerMemberId: string;
+  goalId: string;
+  name?: string;
+  description?: string | null;
+  goal?: number | null;
+  targetDate?: Date | null;
+  inviteeMembers: Array<{ id: string; userId: string }>;
+}
+
 export interface UpdateGroupInput {
   id: string;
   name?: string;
@@ -29,6 +41,7 @@ export interface UpdateGroupInput {
 
 export interface IGroupRepository {
   create(input: CreateGroupInput): Promise<GroupListRecord>;
+  createFromGoal(input: CreateGroupFromGoalInput): Promise<GroupListRecord>;
   findById(id: string): Promise<Group | null>;
   findByIdWithCount(id: string, userId: string): Promise<GroupListRecord | null>;
   listByMemberUser(params: {

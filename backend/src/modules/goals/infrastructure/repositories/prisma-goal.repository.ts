@@ -19,6 +19,7 @@ export function mapGoalRow(row: {
   targetDate: Date | null;
   status: string;
   completedAt: Date | null;
+  convertedGroupId?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }): Goal {
@@ -34,6 +35,7 @@ export function mapGoalRow(row: {
     targetDate: row.targetDate,
     status: row.status as GoalStatus,
     completedAt: row.completedAt,
+    convertedGroupId: row.convertedGroupId ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   });
