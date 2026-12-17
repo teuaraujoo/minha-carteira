@@ -13,6 +13,75 @@ const moneyAmountSchema = z
     "O valor pode ter no máximo 2 casas decimais.",
   );
 
+const MIN_GOAL_DATE_YEAR = 1900;
+const MAX_GOAL_DATE_YEAR = 2100;
+const CIVIL_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const ISO_DATETIME_PATTERN =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$/;
+
+function isValidCivilCalendarDate(year: number, month: number, day: number): boolean {
+  if (year < MIN_GOAL_DATE_YEAR || year > MAX_GOAL_DATE_YEAR) return false;
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const candidate = new Date(Date.UTC(year, month - 1, day));
+  return (
+    candidate.getUTCFullYear() === year &&
+    candidate.getUTCMonth() === month - 1 &&
+    candidate.getUTCDate() === day
+  );
+}
+
+function parseStrictDateInput(value: string): Date | null {
+  const trimmed = value.trim();
+  const civilMatch = CIVIL_DATE_PATTERN.exec(trimmed);
+  if (civilMatch) {
+    const year = Number.parseInt(civilMatch[1]!, 10);
+    const month = Number.parseInt(civilMatch[2]!, 10);
+    const day = Number.parseInt(civilMatch[3]!, 10);
+    if (!isValidCivilCalendarDate(year, month, day)) {
+      return null;
+    }
+    return new Date(Date.UTC(year, month - 1, day));
+  }
+
+  const isoMatch = ISO_DATETIME_PATTERN.exec(trimmed);
+  if (!isoMatch) {
+    return null;
+  }
+
+  const year = Number.parseInt(isoMatch[1]!, 10);
+  const month = Number.parseInt(isoMatch[2]!, 10);
+  const day = Number.parseInt(isoMatch[3]!, 10);
+  const hour = Number.parseInt(isoMatch[4]!, 10);
+  const minute = Number.parseInt(isoMatch[5]!, 10);
+  const second = Number.parseInt(isoMatch[6]!, 10);
+  const timezone = isoMatch[7]!;
+
+  if (!isValidCivilCalendarDate(year, month, day)) {
+    return null;
+  }
+  if (hour > 23 || minute > 59 || second > 59) {
+    return null;
+  }
+  if (timezone !== "Z") {
+    const tzHours = Number.parseInt(timezone.slice(1, 3), 10);
+    const tzMinutes = Number.parseInt(timezone.slice(4, 6), 10);
+    if (tzHours > 23 || tzMinutes > 59) {
+      return null;
+    }
+  }
+
+  const parsed = new Date(trimmed);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+const strictDateSchema = z
+  .string({ error: "Informe uma data válida no formato YYYY-MM-DD ou ISO-8601." })
+  .refine(
+    (value) => parseStrictDateInput(value) !== null,
+    `Informe uma data válida no formato YYYY-MM-DD ou ISO-8601 entre ${MIN_GOAL_DATE_YEAR} e ${MAX_GOAL_DATE_YEAR}.`,
+  )
+  .transform((value) => parseStrictDateInput(value)!);
+
 const hexColorSchema = z
   .string()
   .trim()
@@ -39,7 +108,7 @@ export const createGoalSchema = z
     color: hexColorSchema.nullable().optional(),
     icon: z.string().trim().min(1).max(40).nullable().optional(),
     targetAmount: moneyAmountSchema.nullable().optional(),
-    targetDate: z.coerce.date().nullable().optional(),
+    targetDate: strictDateSchema.nullable().optional(),
   })
   .strict();
 
@@ -55,7 +124,7 @@ export const updateGoalSchema = z
     color: hexColorSchema.nullable().optional(),
     icon: z.string().trim().min(1).max(40).nullable().optional(),
     targetAmount: moneyAmountSchema.nullable().optional(),
-    targetDate: z.coerce.date().nullable().optional(),
+    targetDate: strictDateSchema.nullable().optional(),
     status: z.nativeEnum(GoalStatus).optional(),
   })
   .strict()
@@ -66,6 +135,6 @@ export const createGoalContributionSchema = z
     accountId: z.string().uuid("Selecione uma conta financeira válida."),
     amount: moneyAmountSchema,
     description: z.string().trim().max(160).nullable().optional(),
-    contributedAt: z.coerce.date().optional(),
+    contributedAt: strictDateSchema.optional(),
   })
   .strict();
