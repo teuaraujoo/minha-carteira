@@ -125,7 +125,9 @@ export const groupsService = {
   },
 
   async getGroupById(groupId: string): Promise<GroupDetailDto> {
-    const { data } = await apiRequest<GroupDetailDto>(`/api/v1/groups/${groupId}`);
+    const { data } = await apiRequest<GroupDetailDto>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}`,
+    );
     return data;
   },
 
@@ -138,50 +140,65 @@ export const groupsService = {
   },
 
   async updateGroup(groupId: string, payload: UpdateGroupPayload): Promise<GroupSummaryDto> {
-    const { data } = await apiRequest<GroupSummaryDto>(`/api/v1/groups/${groupId}`, {
-      method: "PATCH",
-      body: payload,
-    });
+    const { data } = await apiRequest<GroupSummaryDto>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}`,
+      {
+        method: "PATCH",
+        body: payload,
+      },
+    );
     return data;
   },
 
   async inviteFriend(groupId: string, userId: string): Promise<GroupMemberDto> {
-    const { data } = await apiRequest<GroupMemberDto>(`/api/v1/groups/${groupId}/invites`, {
-      method: "POST",
-      body: { userId },
-    });
+    const { data } = await apiRequest<GroupMemberDto>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/invites`,
+      {
+        method: "POST",
+        body: { userId },
+      },
+    );
     return data;
   },
 
   async acceptInvite(groupId: string): Promise<GroupMemberDto> {
-    const { data } = await apiRequest<GroupMemberDto>(`/api/v1/groups/${groupId}/invites/accept`, {
-      method: "PATCH",
-    });
+    const { data } = await apiRequest<GroupMemberDto>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/invites/accept`,
+      {
+        method: "PATCH",
+      },
+    );
     return data;
   },
 
   async declineInvite(groupId: string): Promise<GroupMemberDto> {
-    const { data } = await apiRequest<GroupMemberDto>(`/api/v1/groups/${groupId}/invites/decline`, {
-      method: "PATCH",
-    });
+    const { data } = await apiRequest<GroupMemberDto>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/invites/decline`,
+      {
+        method: "PATCH",
+      },
+    );
     return data;
   },
 
   async leaveGroup(groupId: string): Promise<void> {
-    await apiRequest<void>(`/api/v1/groups/${groupId}/leave`, {
+    await apiRequest<void>(`/api/v1/groups/${encodeURIComponent(groupId)}/leave`, {
       method: "PATCH",
     });
   },
 
   async removeMember(groupId: string, memberId: string): Promise<void> {
-    await apiRequest<void>(`/api/v1/groups/${groupId}/members/${memberId}`, {
-      method: "DELETE",
-    });
+    await apiRequest<void>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(memberId)}`,
+      {
+        method: "DELETE",
+      },
+    );
   },
 
   async contribute(groupId: string, payload: CreateContributionPayload): Promise<{ contribution: GroupContributionDto; groupAmount: number }> {
     const { data } = await apiRequest<{ contribution: GroupContributionDto; groupAmount: number }>(
-      `/api/v1/groups/${groupId}/contributions`,
+      `/api/v1/groups/${encodeURIComponent(groupId)}/contributions`,
       {
         method: "POST",
         body: payload,
@@ -192,7 +209,7 @@ export const groupsService = {
 
   async listContributions(groupId: string, page = 1, pageSize = 20): Promise<{ data: GroupContributionsResponseDto; meta: PaginationMetaDto }> {
     const { data, meta } = await apiRequest<GroupContributionsResponseDto, PaginationMetaDto>(
-      `/api/v1/groups/${groupId}/contributions`,
+      `/api/v1/groups/${encodeURIComponent(groupId)}/contributions`,
       { query: { page, pageSize } },
     );
     return { data, meta };

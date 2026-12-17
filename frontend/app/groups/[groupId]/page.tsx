@@ -27,10 +27,14 @@ import {
   type UpdateGroupPayload,
 } from "@/services/groups.service";
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export default function GroupDetailPage() {
   const params = useParams<{ groupId: string }>();
   const router = useRouter();
   const groupId = params?.groupId ?? "";
+  const isValidGroupId = UUID_PATTERN.test(groupId);
 
   const [group, setGroup] = useState<GroupDetailDto | null>(null);
   const [contributions, setContributions] = useState<GroupContributionDto[]>([]);
@@ -38,6 +42,7 @@ export default function GroupDetailPage() {
   const [accounts, setAccounts] = useState<AccountDto[]>([]);
   const [friends, setFriends] = useState<FriendshipDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const effectiveLoading = isValidGroupId && loading;
 
   const [editOpen, setEditOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -46,6 +51,7 @@ export default function GroupDetailPage() {
   const [invitingUserId, setInvitingUserId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
+    if (!isValidGroupId) return;
     try {
       const [detail, contribRes, accountsRes, friendsRes] = await Promise.all([
         groupsService.getGroupById(groupId),
@@ -63,10 +69,10 @@ export default function GroupDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [groupId]);
+  }, [groupId, isValidGroupId]);
 
   useEffect(() => {
-    if (!groupId) return;
+    if (!isValidGroupId) return;
     let active = true;
     Promise.all([
       groupsService.getGroupById(groupId),
@@ -93,7 +99,7 @@ export default function GroupDetailPage() {
     return () => {
       active = false;
     };
-  }, [groupId]);
+  }, [groupId, isValidGroupId]);
 
   const existingMemberUserIds = useMemo(
     () => new Set(group?.members.map((m) => m.userId) ?? []),
@@ -163,9 +169,18 @@ export default function GroupDetailPage() {
 
   return (
     <AppShell>
-      {loading || !group ? (
-        <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">
-          {loading ? "Carregando detalhes do grupo..." : "Grupo não encontrado."}
+      {effectiveLoading || !group ? (
+        <div className="space-y-3 rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">
+          <p>{effectiveLoading ? "Carregando detalhes do grupo..." : "Grupo não encontrado."}</p>
+          {!effectiveLoading ? (
+            <Link
+              href="/groups"
+              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+            >
+              <ArrowLeft className="size-3.5" />
+              Voltar para Grupos
+            </Link>
+          ) : null}
         </div>
       ) : (
         <div className="space-y-6">
