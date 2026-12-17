@@ -40,16 +40,21 @@ import {
   type UpdateGoalPayload,
 } from "@/services/goals.service";
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export default function GoalDetailPage() {
   const params = useParams<{ goalId: string }>();
   const router = useRouter();
   const goalId = params?.goalId ?? "";
+  const isValidGoalId = UUID_PATTERN.test(goalId);
 
   const [goal, setGoal] = useState<GoalDetailDto | null>(null);
   const [contributions, setContributions] = useState<GoalContributionDto[]>([]);
   const [series, setSeries] = useState<GoalContributionsResponseDto["series"]>([]);
   const [accounts, setAccounts] = useState<AccountDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const effectiveLoading = isValidGoalId && loading;
 
   const [editOpen, setEditOpen] = useState(false);
   const [reopenMode, setReopenMode] = useState(false);
@@ -58,6 +63,7 @@ export default function GoalDetailPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const loadData = useCallback(async () => {
+    if (!isValidGoalId) return;
     try {
       const [detail, contribRes, accountsRes] = await Promise.all([
         goalsService.getGoalById(goalId),
@@ -73,10 +79,10 @@ export default function GoalDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [goalId]);
+  }, [goalId, isValidGoalId]);
 
   useEffect(() => {
-    if (!goalId) return;
+    if (!isValidGoalId) return;
     let active = true;
     Promise.all([
       goalsService.getGoalById(goalId),
@@ -101,7 +107,7 @@ export default function GoalDetailPage() {
     return () => {
       active = false;
     };
-  }, [goalId]);
+  }, [goalId, isValidGoalId]);
 
   async function handleUpdateGoal(payload: UpdateGoalPayload) {
     try {
@@ -185,9 +191,18 @@ export default function GoalDetailPage() {
 
   return (
     <AppShell>
-      {loading || !goal ? (
-        <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">
-          {loading ? "Carregando detalhes da meta..." : "Meta não encontrada."}
+      {effectiveLoading || !goal ? (
+        <div className="space-y-3 rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">
+          <p>{effectiveLoading ? "Carregando detalhes da meta..." : "Meta não encontrada."}</p>
+          {!effectiveLoading ? (
+            <Link
+              href="/goals"
+              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+            >
+              <ArrowLeft className="size-3.5" />
+              Voltar para Metas
+            </Link>
+          ) : null}
         </div>
       ) : (
         <div className="space-y-6">
