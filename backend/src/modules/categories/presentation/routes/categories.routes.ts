@@ -27,6 +27,7 @@ export function createCategoriesRouter(
 
   router.get("/", controller.list);
   router.post("/", requireCsrf, controller.create);
+  router.get("/:categoryId/deletion-impact", controller.getDeletionImpact);
   router.get("/:categoryId", controller.getById);
   router.patch("/:categoryId", requireCsrf, controller.update);
   router.patch("/:categoryId/deactivate", requireCsrf, controller.deactivate);

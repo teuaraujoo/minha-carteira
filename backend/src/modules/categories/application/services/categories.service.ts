@@ -5,11 +5,13 @@ import { Category } from "../../domain/entities/category.entity.js";
 import type { ICategoryRepository } from "../../domain/interfaces/category-repository.interface.js";
 import type { CategoryPaginationQuery } from "../../domain/interfaces/category.interfaces.js";
 import type {
+  CategoryDeletionImpactDto,
   CategoryResponseDto,
   ChangeCategoryStatusInputDto,
   CreateCategoryDto,
   DeleteCategoryInputDto,
   GetCategoryByIdInputDto,
+  GetCategoryDeletionImpactInputDto,
   ListCategoriesQueryDto,
   PaginatedCategoriesResponseDto,
   UpdateCategoryDto,
@@ -176,6 +178,36 @@ export class CategoriesService {
     });
 
     return CategoryMapper.toDto(updated);
+  }
+
+  /** Consulta o impacto da exclusão de uma categoria personalizada (transações, orçamentos e recorrências). */
+  async getCategoryDeletionImpact(
+    input: GetCategoryDeletionImpactInputDto,
+  ): Promise<CategoryDeletionImpactDto> {
+    const category = await this.findAccessibleOrThrow(input.categoryId, input.userId);
+    assertCustomEditable(category, "excluídas");
+
+    const [linkedTransactionsCount, linkedBudgetsCount, linkedActiveRecurringCount] =
+      await Promise.all([
+        this.categoryRepository.countLinkedTransactions(category.id, input.userId),
+        this.categoryRepository.countLinkedBudgets
+          ? this.categoryRepository.countLinkedBudgets(category.id, input.userId)
+          : Promise.resolve(0),
+        this.categoryRepository.countLinkedActiveRecurringTransactions
+          ? this.categoryRepository.countLinkedActiveRecurringTransactions(
+              category.id,
+              input.userId,
+            )
+          : Promise.resolve(0),
+      ]);
+
+    return {
+      categoryId: category.id,
+      linkedTransactionsCount,
+      linkedBudgetsCount,
+      linkedActiveRecurringCount,
+      canDelete: linkedTransactionsCount === 0,
+    };
   }
 
   /** Exclui fisicamente uma categoria personalizada quando não houver transações vinculadas. */

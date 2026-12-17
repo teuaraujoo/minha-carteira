@@ -13,4 +13,6 @@ export interface ICategoryRepository {
   update(category: Category): Promise<Category>;
   deleteByIdAndUserId(id: string, userId: string): Promise<boolean>;
   countLinkedTransactions(categoryId: string, userId: string): Promise<number>;
+  countLinkedBudgets?(categoryId: string, userId: string): Promise<number>;
+  countLinkedActiveRecurringTransactions?(categoryId: string, userId: string): Promise<number>;
 }
