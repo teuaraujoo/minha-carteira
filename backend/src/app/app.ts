@@ -22,6 +22,7 @@ export interface CreateAppOptions {
   accountsRouter?: Router;
   categoriesRouter?: Router;
   transactionsRouter?: Router;
+  goalsRouter?: Router;
   budgetsRouter?: Router;
   friendshipsRouter?: Router;
   groupsRouter?: Router;
@@ -56,6 +57,9 @@ export function createApp(options: CreateAppOptions) {
   }
   if (options.transactionsRouter) {
     app.use("/api/v1/transactions", options.transactionsRouter);
+  }
+  if (options.goalsRouter) {
+    app.use("/api/v1/goals", options.goalsRouter);
   }
   if (options.budgetsRouter) {
     app.use("/api/v1/budgets", options.budgetsRouter);

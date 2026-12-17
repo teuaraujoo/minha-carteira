@@ -27,6 +27,12 @@ import {
   createTransactionsRouter,
 } from "../modules/transactions/index.js";
 import {
+  GoalsService,
+  PrismaGoalRepository,
+  PrismaGoalContributionRepository,
+  createGoalsRouter,
+} from "../modules/goals/index.js";
+import {
   BudgetsService,
   PrismaBudgetRepository,
   createBudgetsRouter,
@@ -129,6 +135,16 @@ export function createCompositionRoot() {
     userService,
     allowedOrigins,
   );
+  const goalRepository = new PrismaGoalRepository(prisma);
+  const goalContributionRepository = new PrismaGoalContributionRepository(prisma);
+  const goalsService = new GoalsService(goalRepository, goalContributionRepository);
+  const goalsRouter = createGoalsRouter(
+    goalsService,
+    jwtProvider,
+    refreshTokenRepository,
+    userService,
+    allowedOrigins,
+  );
   const budgetRepository = new PrismaBudgetRepository(prisma);
   const budgetsService = new BudgetsService(budgetRepository, categoriesService, logger);
   const budgetsRouter = createBudgetsRouter(
@@ -184,6 +200,7 @@ export function createCompositionRoot() {
     accountsRouter,
     categoriesRouter,
     transactionsRouter,
+    goalsRouter,
     budgetsRouter,
     friendshipsRouter,
     groupsRouter,
