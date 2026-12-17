@@ -1,0 +1,118 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { formatCurrencyBRL } from "@/lib/formatters";
+import type { AccountDto } from "@/services/accounts.service";
+import type { CreateContributionPayload } from "@/services/groups.service";
+
+interface GroupContributionDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  accounts: AccountDto[];
+  submitting: boolean;
+  onSubmit: (payload: CreateContributionPayload) => Promise<void>;
+}
+
+export function GroupContributionDialog({
+  open,
+  onOpenChange,
+  accounts,
+  submitting,
+  onSubmit,
+}: GroupContributionDialogProps) {
+  const [accountId, setAccountId] = useState("");
+  const [amount, setAmount] = useState("");
+  const [description, setDescription] = useState("");
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    const numericAmount = Number(amount.replace(",", "."));
+    if (!accountId || !Number.isFinite(numericAmount) || numericAmount <= 0) {
+      return;
+    }
+
+    await onSubmit({
+      accountId,
+      amount: numericAmount,
+      description: description.trim() || null,
+    });
+    setAmount("");
+    setDescription("");
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Registrar contribuição</DialogTitle>
+          <DialogDescription>
+            O valor será debitado da conta financeira selecionada e registrado como uma transação na sua carteira.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label>Conta de origem</Label>
+            <Select value={accountId} onValueChange={(val) => setAccountId(val ?? "")}>
+              <SelectTrigger>
+                <SelectValue placeholder="Selecione uma conta ativa" />
+              </SelectTrigger>
+              <SelectContent>
+                {accounts.map((acc) => (
+                  <SelectItem key={acc.id} value={acc.id}>
+                    {acc.name} ({formatCurrencyBRL(acc.currentBalance)})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="contrib-amount">Valor (R$)</Label>
+            <Input
+              id="contrib-amount"
+              type="number"
+              step="0.01"
+              min="0.01"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="Ex: 150.00"
+              required
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="contrib-description">Descrição (opcional)</Label>
+            <Input
+              id="contrib-description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Ex: Aporte mensal"
+              maxLength={160}
+            />
+          </div>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={submitting || !accountId || !amount}>
+              {submitting ? "Registrando..." : "Confirmar contribuição"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
