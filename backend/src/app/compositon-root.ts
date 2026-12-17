@@ -38,6 +38,11 @@ import {
   createBudgetsRouter,
 } from "../modules/budgets/index.js";
 import {
+  DashboardService,
+  PrismaDashboardRepository,
+  createDashboardRouter,
+} from "../modules/dashboard/index.js";
+import {
   FriendshipsService,
   PrismaFriendshipRepository,
   createFriendshipsRouter,
@@ -154,6 +159,14 @@ export function createCompositionRoot() {
     userService,
     allowedOrigins,
   );
+  const dashboardRepository = new PrismaDashboardRepository(prisma);
+  const dashboardService = new DashboardService(dashboardRepository, budgetsService, logger);
+  const dashboardRouter = createDashboardRouter(
+    dashboardService,
+    jwtProvider,
+    refreshTokenRepository,
+    userService,
+  );
   const friendshipRepository = new PrismaFriendshipRepository(prisma);
   const friendshipsService = new FriendshipsService(friendshipRepository);
   const friendshipsRouter = createFriendshipsRouter(
@@ -202,6 +215,7 @@ export function createCompositionRoot() {
     transactionsRouter,
     goalsRouter,
     budgetsRouter,
+    dashboardRouter,
     friendshipsRouter,
     groupsRouter,
     recurringTransactionsRouter,

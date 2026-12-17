@@ -54,6 +54,7 @@ export type LogEvent =
   | "budgets.copied"
   | "budgets.updated"
   | "budgets.deleted"
+  | "dashboard.queried"
   | "recurring_transactions.created"
   | "recurring_transactions.updated"
   | "recurring_transactions.deactivated"
