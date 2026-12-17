@@ -18,8 +18,8 @@
 *   **Segurança:** cookies HttpOnly, Helmet, CORS, bcrypt e JWT
 - **File Structure:**
   - `backend/src` – Backend application source code
-  - `docs/` – All documentation 
-  - `frontend/src` – Frontend application source code
+  - `docs/` – All documentation
+  - `frontend/app`, `frontend/components`, `frontend/services`, `frontend/lib` – Frontend application source code (sem diretório `frontend/src`)
 
 ## Project Conventions:
 - Functions and variables: camelCase, such as `getMonthlySummary`.

@@ -1,0 +1,167 @@
+"use client";
+
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  Minus,
+  TrendingDown,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
+
+import { formatPercentageChange } from "@/components/dashboard/dashboard-catalog";
+import { AnimatedMetricNumber } from "@/components/ui/animated-metric-number";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import type { DashboardSummaryDto } from "@/services/dashboard.service";
+
+interface DashboardKpiCardsProps {
+  summary: DashboardSummaryDto;
+  hideValues: boolean;
+}
+
+function resolveChangeBadgeVariant(
+  percentage: number | null,
+  metric: "income" | "expense",
+): "success" | "destructive" | "muted" {
+  if (percentage === null || percentage === 0) return "muted";
+  if (metric === "income") {
+    return percentage > 0 ? "success" : "destructive";
+  }
+  // Para despesas, redução mês a mês é positiva e aumento é sinal de atenção/alerta.
+  return percentage < 0 ? "success" : "destructive";
+}
+
+function ChangeIcon({ percentage }: { percentage: number | null }) {
+  if (percentage === null || percentage === 0) {
+    return <Minus className="size-3" aria-hidden="true" />;
+  }
+  return percentage > 0 ? (
+    <ArrowUpRight className="size-3" aria-hidden="true" />
+  ) : (
+    <ArrowDownRight className="size-3" aria-hidden="true" />
+  );
+}
+
+export function DashboardKpiCards({
+  summary,
+  hideValues,
+}: DashboardKpiCardsProps) {
+  const accountsLabel =
+    summary.activeAccountsCount === 1
+      ? "1 conta ativa"
+      : `${summary.activeAccountsCount} contas ativas`;
+
+  const incomeBadgeVariant = resolveChangeBadgeVariant(
+    summary.incomeChangePercentage,
+    "income",
+  );
+  const expenseBadgeVariant = resolveChangeBadgeVariant(
+    summary.expenseChangePercentage,
+    "expense",
+  );
+
+  return (
+    <div className="grid grid-cols-1 gap-4 @[640px]:grid-cols-3">
+      {/* Card 1: Saldo consolidado */}
+      <Card size="sm" className="min-w-0">
+        <CardContent className="flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              Saldo consolidado
+            </span>
+            <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Wallet className="size-4" aria-hidden="true" />
+            </span>
+          </div>
+          <div className="space-y-1.5">
+            <p
+              className={cn(
+                "text-2xl font-bold tracking-tight tabular-nums",
+                summary.consolidatedBalance < 0
+                  ? "text-destructive"
+                  : "text-foreground",
+              )}
+            >
+              <AnimatedMetricNumber
+                value={summary.consolidatedBalance}
+                format="currency"
+                hidden={hideValues}
+              />
+            </p>
+            <p className="text-xs text-muted-foreground">{accountsLabel}</p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Card 2: Receitas do mês */}
+      <Card size="sm" className="min-w-0">
+        <CardContent className="flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              Receitas do mês
+            </span>
+            <span className="flex size-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              <TrendingUp className="size-4" aria-hidden="true" />
+            </span>
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-2xl font-bold tracking-tight text-emerald-600 tabular-nums dark:text-emerald-400">
+              <AnimatedMetricNumber
+                value={summary.monthlyIncome}
+                format="currency"
+                hidden={hideValues}
+              />
+            </p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge variant={incomeBadgeVariant} className="tabular-nums">
+                <ChangeIcon percentage={summary.incomeChangePercentage} />
+                {formatPercentageChange(summary.incomeChangePercentage)}
+              </Badge>
+              {summary.incomeChangePercentage !== null ? (
+                <span className="text-xs text-muted-foreground">
+                  vs. mês anterior
+                </span>
+              ) : null}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Card 3: Despesas do mês */}
+      <Card size="sm" className="min-w-0">
+        <CardContent className="flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              Despesas do mês
+            </span>
+            <span className="flex size-8 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400">
+              <TrendingDown className="size-4" aria-hidden="true" />
+            </span>
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-2xl font-bold tracking-tight text-rose-600 tabular-nums dark:text-rose-400">
+              <AnimatedMetricNumber
+                value={summary.monthlyExpense}
+                format="currency"
+                hidden={hideValues}
+              />
+            </p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge variant={expenseBadgeVariant} className="tabular-nums">
+                <ChangeIcon percentage={summary.expenseChangePercentage} />
+                {formatPercentageChange(summary.expenseChangePercentage)}
+              </Badge>
+              {summary.expenseChangePercentage !== null ? (
+                <span className="text-xs text-muted-foreground">
+                  vs. mês anterior
+                </span>
+              ) : null}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

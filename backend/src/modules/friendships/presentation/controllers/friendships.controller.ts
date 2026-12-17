@@ -90,6 +90,19 @@ export class FriendshipsController {
     sendSuccess(response, result.items, result.meta);
   }
 
+  async listBlocked(request: Request, response: Response): Promise<void> {
+    const userId = requireUserId(request);
+    const pagination = parsePagination(request.query);
+    const result = await this.friendshipsService.listBlocked({
+      userId,
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+      offset: pagination.offset,
+    });
+
+    sendSuccess(response, result.items, result.meta);
+  }
+
   async accept(request: Request, response: Response): Promise<void> {
     const userId = requireUserId(request);
     const friendshipId = parseFriendshipIdParam(request);

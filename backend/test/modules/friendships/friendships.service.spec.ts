@@ -4,6 +4,7 @@ import { FriendshipsService } from "../../../src/modules/friendships/application
 import { Friendship } from "../../../src/modules/friendships/domain/entities/friendship.entity.js";
 import { FriendshipStatus } from "../../../src/modules/friendships/domain/enums/friendship.enums.js";
 import type {
+  ActiveUserContact,
   CreateFriendshipInput,
   FriendshipWithUsers,
   IFriendshipRepository,
@@ -13,9 +14,12 @@ import type {
   UpdateFriendshipStatusInput,
   UserSearchRecord,
 } from "../../../src/modules/friendships/domain/interfaces/friendship-repository.interface.js";
+import type { FriendRequestEmail } from "../../../src/shared/application/interfaces/auth-emails.interfaces.js";
+import { noopLogger } from "../../../src/shared/application/logging/app-logger.js";
 
 class InMemoryFriendshipRepository implements IFriendshipRepository {
   readonly users = new Map<string, PublicUserSummary>();
+  readonly emails = new Map<string, string>();
   readonly items = new Map<string, Friendship>();
 
   async findById(id: string): Promise<Friendship | null> {
@@ -36,6 +40,13 @@ class InMemoryFriendshipRepository implements IFriendshipRepository {
 
   async findActiveUserById(userId: string): Promise<PublicUserSummary | null> {
     return this.users.get(userId) ?? null;
+  }
+
+  async findActiveUserContactById(userId: string): Promise<ActiveUserContact | null> {
+    const user = this.users.get(userId);
+    if (!user) return null;
+    const email = this.emails.get(userId) ?? `${user.username}@example.com`;
+    return { ...user, email };
   }
 
   async create(input: CreateFriendshipInput): Promise<FriendshipWithUsers> {
@@ -76,6 +87,7 @@ class InMemoryFriendshipRepository implements IFriendshipRepository {
       if (item.status !== query.status) return false;
       if (query.role === "requester") return item.requesterId === query.userId;
       if (query.role === "addressee") return item.addresseeId === query.userId;
+      if (query.role === "blocker") return item.blockedById === query.userId;
       return item.requesterId === query.userId || item.addresseeId === query.userId;
     });
     return {
@@ -156,4 +168,86 @@ test("permite recusar solicitação e desfazer amizade", async () => {
   await service.acceptRequest({ friendshipId: req2.id, userId: "u2" });
   await service.removeOrCancel({ friendshipId: req2.id, userId: "u1" });
   assert.equal(await service.areFriends("u1", "u2"), false);
+});
+
+test("exibe usuários bloqueados apenas para quem aplicou o bloqueio e permite desbloquear", async () => {
+  const repo = new InMemoryFriendshipRepository();
+  repo.users.set("u1", { id: "u1", name: "Ana", username: "ana" });
+  repo.users.set("u2", { id: "u2", name: "Bruno", username: "bruno" });
+  const service = new FriendshipsService(repo);
+
+  const req = await service.sendRequest({ requesterId: "u1", addresseeId: "u2" });
+  await service.acceptRequest({ friendshipId: req.id, userId: "u2" });
+  await service.blockUser({ friendshipId: req.id, userId: "u1" });
+
+  // Quem bloqueou (u1) vê u2 na lista de bloqueados.
+  const blockedForBlocker = await service.listBlocked({
+    userId: "u1",
+    page: 1,
+    pageSize: 20,
+    offset: 0,
+  });
+  assert.equal(blockedForBlocker.items.length, 1);
+  assert.equal(blockedForBlocker.items[0]?.friend.id, "u2");
+  assert.equal(blockedForBlocker.items[0]?.blockedById, "u1");
+
+  // Quem foi bloqueado (u2) não vê o bloqueio na sua lista.
+  const blockedForTarget = await service.listBlocked({
+    userId: "u2",
+    page: 1,
+    pageSize: 20,
+    offset: 0,
+  });
+  assert.equal(blockedForTarget.items.length, 0);
+
+  // Quem bloqueou pode desbloquear via removeOrCancel.
+  await service.removeOrCancel({ friendshipId: req.id, userId: "u1" });
+  const afterUnblock = await service.listBlocked({
+    userId: "u1",
+    page: 1,
+    pageSize: 20,
+    offset: 0,
+  });
+  assert.equal(afterUnblock.items.length, 0);
+});
+
+test("envia e-mail ao criar convite de amizade pendente sem expor o e-mail no DTO e tolera falha do provedor", async () => {
+  const repo = new InMemoryFriendshipRepository();
+  repo.users.set("u1", { id: "u1", name: "Ana", username: "ana" });
+  repo.users.set("u2", { id: "u2", name: "Bruno", username: "bruno" });
+  repo.emails.set("u2", "bruno@example.com");
+
+  const sent: FriendRequestEmail[] = [];
+  let shouldFail = false;
+  const service = new FriendshipsService(repo, {
+    emailProvider: {
+      sendFriendRequest: async (input) => {
+        if (shouldFail) throw new Error("Falha simulada");
+        sent.push(input);
+      },
+    },
+    frontendUrl: "https://carteira.example",
+    logger: noopLogger,
+  });
+
+  const created = await service.sendRequest({ requesterId: "u1", addresseeId: "u2" });
+  assert.equal(created.status, FriendshipStatus.PENDING);
+  assert.equal("email" in created.friend, false);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0]?.email, "bruno@example.com");
+  assert.equal(sent[0]?.requesterName, "Ana");
+  assert.equal(sent[0]?.requesterUsername, "ana");
+  assert.equal(sent[0]?.friendsUrl, "https://carteira.example/friends");
+
+  // No aceite automático por convite cruzado, não dispara novo e-mail de convite pendente.
+  const cross = await service.sendRequest({ requesterId: "u2", addresseeId: "u1" });
+  assert.equal(cross.status, FriendshipStatus.ACCEPTED);
+  assert.equal(sent.length, 1);
+
+  // Falha no envio de e-mail não impede a criação do convite (best-effort).
+  repo.users.set("u3", { id: "u3", name: "Carla", username: "carla" });
+  repo.emails.set("u3", "carla@example.com");
+  shouldFail = true;
+  const createdDespiteEmailError = await service.sendRequest({ requesterId: "u1", addresseeId: "u3" });
+  assert.equal(createdDespiteEmailError.status, FriendshipStatus.PENDING);
 });

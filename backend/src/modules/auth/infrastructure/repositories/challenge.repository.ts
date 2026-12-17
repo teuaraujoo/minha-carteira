@@ -145,11 +145,16 @@ export class PrismaChallengeRepository implements IChallengeRepository {
   }
 
   async findLatestByPurposeAndEmail(purpose: Challenge["purpose"], targetEmail: string): Promise<Challenge | null> {
+    // Ignora desafios FAILED (falha de envio) e COMPLETED (login anterior concluído)
+    // para que falhas transitórias ou novos logins não bloqueiem o cooldown do usuário.
     const record = await this.prisma.challenge.findFirst({
       where: {
         purpose: PrismaChallengePurpose[purpose],
         subjectType: PrismaChallengeSubjectType.EMAIL,
         targetEmail: targetEmail.trim().toLowerCase(),
+        status: {
+          notIn: [PrismaChallengeStatus.FAILED, PrismaChallengeStatus.COMPLETED],
+        },
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     });
@@ -157,11 +162,13 @@ export class PrismaChallengeRepository implements IChallengeRepository {
   }
 
   async countByPurposeAndEmailSince(purpose: Challenge["purpose"], targetEmail: string, since: Date): Promise<number> {
+    // Falhas de entrega (FAILED) não consomem a cota de solicitações do usuário.
     return this.prisma.challenge.count({
       where: {
         purpose: PrismaChallengePurpose[purpose],
         subjectType: PrismaChallengeSubjectType.EMAIL,
         targetEmail: targetEmail.trim().toLowerCase(),
+        status: { not: PrismaChallengeStatus.FAILED },
         createdAt: { gte: since },
       },
     });

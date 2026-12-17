@@ -70,6 +70,14 @@ export const friendshipsService = {
     return { items: data, meta };
   },
 
+  async listBlocked(page = 1, pageSize = 20): Promise<{ items: FriendshipDto[]; meta: PaginationMetaDto }> {
+    const { data, meta } = await apiRequest<FriendshipDto[], PaginationMetaDto>(
+      "/api/v1/friendships/blocked",
+      { query: { page, pageSize } },
+    );
+    return { items: data, meta };
+  },
+
   async sendRequest(addresseeId: string): Promise<FriendshipDto> {
     const { data } = await apiRequest<FriendshipDto>("/api/v1/friendships", {
       method: "POST",

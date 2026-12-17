@@ -79,27 +79,52 @@ function createMfaFixture(options: {
       return { ...found, metadata: structuredClone(found.metadata) };
     },
     findFirst: async ({ where, orderBy }: {
-      where: { purpose?: string; subjectType?: string; targetEmail?: string };
+      where: {
+        purpose?: string;
+        subjectType?: string;
+        targetEmail?: string;
+        status?: string | { not?: string; notIn?: string[] };
+      };
       orderBy?: Array<Record<string, "asc" | "desc">>;
     }) => {
-      const matches = rows.filter((item) =>
-        (where.purpose === undefined || item.purpose === where.purpose)
-        && (where.subjectType === undefined || item.subjectType === where.subjectType)
-        && (where.targetEmail === undefined || item.targetEmail === where.targetEmail),
-      );
+      const matches = rows.filter((item) => {
+        if (where.purpose !== undefined && item.purpose !== where.purpose) return false;
+        if (where.subjectType !== undefined && item.subjectType !== where.subjectType) return false;
+        if (where.targetEmail !== undefined && item.targetEmail !== where.targetEmail) return false;
+        if (typeof where.status === "string" && item.status !== where.status) return false;
+        if (where.status && typeof where.status === "object") {
+          if (where.status.not !== undefined && item.status === where.status.not) return false;
+          if (where.status.notIn !== undefined && where.status.notIn.includes(item.status)) return false;
+        }
+        return true;
+      });
       if (orderBy) {
         matches.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id));
       }
       const first = matches[0];
       return first ? { ...first, metadata: structuredClone(first.metadata) } : null;
     },
-    count: async ({ where }: { where: { purpose?: string; subjectType?: string; targetEmail?: string; createdAt?: { gte?: Date } } }) => {
-      return rows.filter((item) =>
-        (where.purpose === undefined || item.purpose === where.purpose)
-        && (where.subjectType === undefined || item.subjectType === where.subjectType)
-        && (where.targetEmail === undefined || item.targetEmail === where.targetEmail)
-        && (where.createdAt?.gte === undefined || item.createdAt.getTime() >= where.createdAt.gte.getTime()),
-      ).length;
+    count: async ({ where }: {
+      where: {
+        purpose?: string;
+        subjectType?: string;
+        targetEmail?: string;
+        status?: string | { not?: string; notIn?: string[] };
+        createdAt?: { gte?: Date };
+      };
+    }) => {
+      return rows.filter((item) => {
+        if (where.purpose !== undefined && item.purpose !== where.purpose) return false;
+        if (where.subjectType !== undefined && item.subjectType !== where.subjectType) return false;
+        if (where.targetEmail !== undefined && item.targetEmail !== where.targetEmail) return false;
+        if (typeof where.status === "string" && item.status !== where.status) return false;
+        if (where.status && typeof where.status === "object") {
+          if (where.status.not !== undefined && item.status === where.status.not) return false;
+          if (where.status.notIn !== undefined && where.status.notIn.includes(item.status)) return false;
+        }
+        if (where.createdAt?.gte !== undefined && item.createdAt.getTime() < where.createdAt.gte.getTime()) return false;
+        return true;
+      }).length;
     },
     updateMany: async ({ where, data }: {
       where: {
@@ -219,6 +244,7 @@ function createMfaFixture(options: {
           if (failEmail) throw new Error("Falha simulada no provedor.");
           sentEmails.push(input);
         },
+        sendFriendRequest: async () => undefined,
       },
       tokenGenerator: { generate: () => "unused" },
       rateLimiter: new InMemoryPasswordResetRateLimiter(),
@@ -281,7 +307,7 @@ test("requestMfa gera código de 6 dígitos vinculado ao challengeId, aplica coo
   );
 });
 
-test("requestMfa marca desafio como FAILED e propaga erro 502 quando o envio falha", async (t) => {
+test("requestMfa marca desafio como FAILED, propaga erro 502 e não bloqueia nova tentativa imediata", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-11-15T12:00:00.000Z") });
   const fixture = createMfaFixture({ failEmail: true });
 
@@ -290,6 +316,41 @@ test("requestMfa marca desafio como FAILED e propaga erro 502 quando o envio fal
     (error: unknown) => error instanceof AppError && error.status === 502,
   );
   assert.equal(fixture.rows[0]?.status, ChallengeStatus.FAILED);
+
+  // Após falha de entrega, nova tentativa imediata deve funcionar sem cooldown 429.
+  fixture.setFailEmail(false);
+  const retry = await fixture.service.requestMfa({ email: "novo@example.com", metadata: requestMetadata });
+  assert.equal(retry.sent, true);
+  assert.equal(fixture.sentEmails.length, 1);
+});
+
+test("novo login imediato após desafio COMPLETED não fica bloqueado pelo cooldown de 45s", async (t) => {
+  const start = new Date("2026-11-15T12:00:00.000Z");
+  t.mock.timers.enable({ apis: ["Date"], now: start });
+  const fixture = createMfaFixture({
+    existingUser: { id: "user-relogin-1", email: "relogin@example.com", status: UserStatus.ACTIVE },
+  });
+
+  const first = await fixture.service.login({
+    identifier: "relogin@example.com",
+    password: "SenhaForte@123",
+    metadata: requestMetadata,
+  });
+  await fixture.service.validateMfa({
+    challengeId: first.challengeId,
+    code: fixture.sentEmails[0]!.code,
+    metadata: requestMetadata,
+  });
+
+  // 5 segundos depois (menos que 45s), um novo login deve emitir MFA normalmente.
+  t.mock.timers.tick(5_000);
+  const second = await fixture.service.login({
+    identifier: "relogin@example.com",
+    password: "SenhaForte@123",
+    metadata: requestMetadata,
+  });
+  assert.equal(second.sent, true);
+  assert.equal(fixture.sentEmails.length, 2);
 });
 
 test("validateMfa emite token de onboarding e grava payload JWT completo em metadata para usuário novo", async (t) => {

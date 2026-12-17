@@ -14,12 +14,19 @@ interface FriendsListProps {
   onBlock: (friendshipId: string) => void;
 }
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export function FriendsList({ friends, busyId, onRemove, onBlock }: FriendsListProps) {
   if (friends.length === 0) {
     return (
       <Empty className="border bg-card">
         <EmptyHeader>
-          <EmptyMedia variant="icon">
+          <EmptyMedia variant="icon" className="bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
             <Users className="size-5" />
           </EmptyMedia>
           <EmptyTitle>Você ainda não tem amigos adicionados</EmptyTitle>
@@ -36,21 +43,33 @@ export function FriendsList({ friends, busyId, onRemove, onBlock }: FriendsListP
       {friends.map((item) => {
         const isBusy = busyId === item.id;
         return (
-          <Card key={item.id}>
+          <Card
+            key={item.id}
+            className="border-l-4 border-l-emerald-500 transition-colors hover:border-emerald-500/50"
+          >
             <CardContent className="flex items-center justify-between gap-4 p-4">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="truncate font-semibold text-foreground">{item.friend.name}</p>
-                  <Badge variant="secondary" className="text-xs">
-                    Amigo
-                  </Badge>
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/12 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                  {getInitials(item.friend.name)}
                 </div>
-                <p className="truncate text-sm text-muted-foreground">@{item.friend.username}</p>
-                {item.acceptedAt && (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Desde {new Date(item.acceptedAt).toLocaleDateString("pt-BR")}
-                  </p>
-                )}
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="truncate font-semibold text-foreground">{item.friend.name}</p>
+                    <Badge
+                      variant="outline"
+                      className="gap-1.5 border-emerald-500/30 bg-emerald-500/15 text-xs text-emerald-700 dark:text-emerald-400"
+                    >
+                      <span className="size-1.5 rounded-full bg-emerald-500" />
+                      Ativo
+                    </Badge>
+                  </div>
+                  <p className="truncate text-sm text-muted-foreground">@{item.friend.username}</p>
+                  {item.acceptedAt && (
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Amigos desde {new Date(item.acceptedAt).toLocaleDateString("pt-BR")}
+                    </p>
+                  )}
+                </div>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <Button
@@ -69,7 +88,8 @@ export function FriendsList({ friends, busyId, onRemove, onBlock }: FriendsListP
                   disabled={isBusy}
                   onClick={() => onBlock(item.id)}
                   title="Bloquear usuário"
-                  className="text-destructive hover:text-destructive"
+                  aria-label={`Bloquear ${item.friend.name}`}
+                  className="text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400"
                 >
                   <Ban className="size-4" />
                 </Button>

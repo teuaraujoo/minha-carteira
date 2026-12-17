@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -24,35 +24,30 @@ interface GroupFormDialogProps {
   onSubmitUpdate?: (payload: UpdateGroupPayload) => Promise<void>;
 }
 
-export function GroupFormDialog({
-  open,
-  onOpenChange,
+interface GroupFormFieldsProps {
+  editingGroup?: GroupSummaryDto | null;
+  submitting: boolean;
+  onCancel: () => void;
+  onSubmitCreate: (payload: CreateGroupPayload) => Promise<void>;
+  onSubmitUpdate?: (payload: UpdateGroupPayload) => Promise<void>;
+}
+
+function GroupFormFields({
   editingGroup,
   submitting,
+  onCancel,
   onSubmitCreate,
   onSubmitUpdate,
-}: GroupFormDialogProps) {
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [goal, setGoal] = useState("");
-  const [targetDate, setTargetDate] = useState("");
-  const [status, setStatus] = useState<GroupStatus>("ACTIVE");
-
-  useEffect(() => {
-    if (editingGroup) {
-      setName(editingGroup.name);
-      setDescription(editingGroup.description ?? "");
-      setGoal(editingGroup.goal !== null ? String(editingGroup.goal) : "");
-      setTargetDate(editingGroup.targetDate ? editingGroup.targetDate.slice(0, 10) : "");
-      setStatus(editingGroup.status);
-    } else {
-      setName("");
-      setDescription("");
-      setGoal("");
-      setTargetDate("");
-      setStatus("ACTIVE");
-    }
-  }, [editingGroup, open]);
+}: GroupFormFieldsProps) {
+  const [name, setName] = useState(editingGroup?.name ?? "");
+  const [description, setDescription] = useState(editingGroup?.description ?? "");
+  const [goal, setGoal] = useState(
+    editingGroup && editingGroup.goal !== null ? String(editingGroup.goal) : "",
+  );
+  const [targetDate, setTargetDate] = useState(
+    editingGroup?.targetDate ? editingGroup.targetDate.slice(0, 10) : "",
+  );
+  const [status, setStatus] = useState<GroupStatus>(editingGroup?.status ?? "ACTIVE");
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -79,6 +74,92 @@ export function GroupFormDialog({
   }
 
   return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="space-y-1.5">
+        <Label htmlFor="group-name">Nome do grupo</Label>
+        <Input
+          id="group-name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Ex: Viagem de Férias"
+          required
+          minLength={2}
+          maxLength={80}
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="group-description">Descrição (opcional)</Label>
+        <Input
+          id="group-description"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Objetivo ou regras do grupo"
+          maxLength={255}
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label htmlFor="group-goal">Meta em R$ (opcional)</Label>
+          <Input
+            id="group-goal"
+            type="number"
+            step="0.01"
+            min="0.01"
+            value={goal}
+            onChange={(e) => setGoal(e.target.value)}
+            placeholder="Ex: 5000.00"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="group-target-date">Data-alvo (opcional)</Label>
+          <Input
+            id="group-target-date"
+            type="date"
+            value={targetDate}
+            onChange={(e) => setTargetDate(e.target.value)}
+          />
+        </div>
+      </div>
+
+      {editingGroup && (
+        <div className="space-y-1.5">
+          <Label>Status do grupo</Label>
+          <Select value={status} onValueChange={(value) => setStatus(value as GroupStatus)}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ACTIVE">Ativo</SelectItem>
+              <SelectItem value="COMPLETED">Concluído</SelectItem>
+              <SelectItem value="CANCELLED">Encerrado</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Cancelar
+        </Button>
+        <Button type="submit" disabled={submitting || name.trim().length < 2}>
+          {submitting ? "Salvando..." : editingGroup ? "Salvar alterações" : "Criar grupo"}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+export function GroupFormDialog({
+  open,
+  onOpenChange,
+  editingGroup,
+  submitting,
+  onSubmitCreate,
+  onSubmitUpdate,
+}: GroupFormDialogProps) {
+  const formKey = `${editingGroup?.id ?? "new"}-${open ? "open" : "closed"}`;
+
+  return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
@@ -89,78 +170,14 @@ export function GroupFormDialog({
               : "Crie uma meta individual ou compartilhada com seus amigos."}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="group-name">Nome do grupo</Label>
-            <Input
-              id="group-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Ex: Viagem de Férias"
-              required
-              minLength={2}
-              maxLength={80}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="group-description">Descrição (opcional)</Label>
-            <Input
-              id="group-description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Objetivo ou regras do grupo"
-              maxLength={255}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="group-goal">Meta em R$ (opcional)</Label>
-              <Input
-                id="group-goal"
-                type="number"
-                step="0.01"
-                min="0.01"
-                value={goal}
-                onChange={(e) => setGoal(e.target.value)}
-                placeholder="Ex: 5000.00"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="group-target-date">Data-alvo (opcional)</Label>
-              <Input
-                id="group-target-date"
-                type="date"
-                value={targetDate}
-                onChange={(e) => setTargetDate(e.target.value)}
-              />
-            </div>
-          </div>
-
-          {editingGroup && (
-            <div className="space-y-1.5">
-              <Label>Status do grupo</Label>
-              <Select value={status} onValueChange={(value) => setStatus(value as GroupStatus)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ACTIVE">Ativo</SelectItem>
-                  <SelectItem value="COMPLETED">Concluído</SelectItem>
-                  <SelectItem value="CANCELLED">Encerrado</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={submitting || name.trim().length < 2}>
-              {submitting ? "Salvando..." : editingGroup ? "Salvar alterações" : "Criar grupo"}
-            </Button>
-          </DialogFooter>
-        </form>
+        <GroupFormFields
+          key={formKey}
+          editingGroup={editingGroup}
+          submitting={submitting}
+          onCancel={() => onOpenChange(false)}
+          onSubmitCreate={onSubmitCreate}
+          onSubmitUpdate={onSubmitUpdate}
+        />
       </DialogContent>
     </Dialog>
   );

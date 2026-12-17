@@ -13,11 +13,11 @@ As funcionalidades iniciais do produto serão:
 *   Cadastro de receitas e despesas recorrentes;
 *   Resumo mensal por meio do dashboard e dos filtros de lançamentos.
 
-### Fora do MVP
+### Escopo atual versus backlog futuro
 
-Ficam explicitamente fora desta primeira versão: cadastro público de usuários, recuperação ou redefinição de senha, equipes e permissões, planos e assinaturas, orçamentos independentes por categoria, metas financeiras completas, gestão de dívidas, investimentos detalhados, cartões e faturas, integrações bancárias, integração com canais de mensageria, movimentação automática de dinheiro, assistente com IA, múltiplas moedas, Redis, Cloudflare R2, cache distribuído, Lenis, Sentry e rate limiting avançado.
+> **Nota de reconciliação (estado da `staging`):** a seção abaixo preserva o recorte histórico do MVP inicial. Na branch `staging`, já foram implementadas também funcionalidades originalmente planejadas como pós-MVP: cadastro público com MFA por e-mail, recuperação de senha, reativação de conta, upload de avatar no Cloudflare R2, orçamentos por categoria (`budgets`), metas individuais (`goals`), amizades (`friendships`) e grupos de economia (`groups`).
 
-O acesso continua protegido por uma credencial única previamente configurada. Isso é diferente do cadastro de contas financeiras, que permanece no escopo.
+Permanecem no **backlog futuro**: integração com Telegram Bot API (`messaging_identities`), scheduler automático de recorrências, rotinas agendadas de limpeza/expiração, equipes e permissões avançadas, planos e assinaturas, gestão de dívidas, cartões e faturas, integrações bancárias, movimentação automática de dinheiro, assistente com IA, múltiplas moedas, Redis, cache distribuído, Sentry e rate limiting avançado.
 
 ## Funcionalidades pós-MVP
 
@@ -54,10 +54,13 @@ A entidade de acesso planejada para a etapa pós-MVP possui os campos:
 
 O `email` e o `username` são obrigatórios e únicos sem diferenciar letras
 maiúsculas e minúsculas. Ambos são normalizados para letras minúsculas antes da
-persistência e protegidos por constraints únicas. As migrations também devem
-impedir a persistência de valores não normalizados. `phone` é obrigatório, não
-aceita valor vazio e não é único. Seu formato final continua pendente. O campo
-`capabilities` controla
+persistência e protegidos por constraints únicas. As migrations também impedem
+a persistência de valores não normalizados. `phone` é obrigatório, normalizado
+no formato brasileiro `+55DD9XXXXXXXX` e **único por conta** para novos
+cadastros e alterações de perfil (garantido no `UserService` e no PostgreSQL
+pelo trigger `users_enforce_unique_phone_trigger`, preservando eventuais
+duplicatas legadas já presentes no banco até sua higienização), visando a
+futura integração com o Telegram. O campo `capabilities` controla
 funcionalidades restritas sem introduzir planos, assinaturas ou permissões de
 equipe.
 
@@ -198,6 +201,19 @@ O sistema também permitirá cadastrar movimentações recorrentes para reduzir 
 
 ## Telas/Sessões:
 
+- **Públicas / Entrada:** `/login` (identificação de e-mail e senha), `/login/mfa` (validação de código de 6 dígitos enviado por e-mail) e `/register` (cadastro pós-verificação de e-mail em 2 etapas).
+- **Área privada (`AppShell`):**
+  - `/` — Visão Geral (Dashboard financeiro mensal com 6 blocos em modo leitura + links);
+  - `/accounts` e `/accounts/[accountId]` — gestão de contas e detalhamento com métricas;
+  - `/categories` — gestão de categorias padrão e personalizadas com alerta de impacto de exclusão;
+  - `/transactions` — listagem paginada, filtros, criação, confirmação de pendências e exclusão lógica;
+  - `/recurring-transactions` — gestão de receitas e despesas recorrentes;
+  - `/budgets` — orçamentos mensais por categoria e cópia do mês anterior;
+  - `/goals` e `/goals/[goalId]` — metas individuais e aportes;
+  - `/friends` — amigos, convites recebidos/enviados, bloqueados e busca de usuários;
+  - `/groups` e `/groups/[groupId]` — grupos de economia, convites, integrantes e contribuições;
+  - `/profile` e `/settings` — reservados para perfil e configurações (em construção).
+
 ## Stacks:
 *   **Back:** Node, Express, TypeScript
 *   **Front:** Next + TypeScript + shadcn/ui + Tailwind CSS
@@ -326,7 +342,7 @@ Responsável pelo acesso privado com credenciais previamente configuradas, encer
 Responsável pelo cadastro e gerenciamento das contas financeiras do usuário, como conta corrente, carteira, conta digital, poupança e investimentos. Mantém o saldo inicial e fornece os dados necessários para o cálculo do saldo atual.
 
 ### 3\. Category Management
-Responsável pelas categorias de receitas e despesas. Disponibiliza categorias padrão e permite que o usuário crie, edite e desative categorias personalizadas.
+Responsável pelas categorias de movimentações. Disponibiliza categorias padrão e permite que o usuário crie, edite, desative, reative e exclua (quando sem transações vinculadas) categorias personalizadas. As categorias são **agnósticas de tipo** (não possuem coluna `type`), podendo ser associadas tanto a receitas quanto a despesas.
 
 ### 4\. Transaction Management
 Módulo central do domínio financeiro. Responsável pelo registro, alteração de status, consulta e exclusão lógica de receitas e despesas, incluindo data, valor, categoria, conta, situação e observações. Os dados financeiros não são editados após a criação.
@@ -546,7 +562,7 @@ não acessa diretamente repositories de usuários ou movimentações.
 ### 1\. Convenções HTTP
 *   **Base URL:** todas as rotas funcionais do MVP devem utilizar o prefixo `/api/v1`. Rotas de infraestrutura, como `/health`, ficam fora desse contrato.
 *   **Datas:** datas civis utilizam `YYYY-MM-DD`; competências utilizam `YYYY-MM`; timestamps utilizam ISO 8601 em UTC.
-*   **Valores monetários:** valores entram e saem como strings decimais, por exemplo `"1250.50"`, e são convertidos para `Decimal` no backend.
+*   **Valores monetários:** armazenados como `Decimal(14, 2)` no PostgreSQL e serializados na API HTTP como `number` com precisão de até duas casas decimais (ex.: `1250.5`), preservando o arredondamento monetário seguro nos mappers.
 *   **Moeda:** o MVP utiliza exclusivamente o código `BRL`.
 *   **Identificadores:** recursos utilizam UUID e nunca expõem IDs incrementais internos.
 *   **Autenticação:** access e refresh tokens são enviados por cookies seguros; tokens não são retornados no JSON.
@@ -624,12 +640,12 @@ se aplicam ao evento. O `requestId` é um UUID interno gerado pelo backend para
 cada requisição; o cliente não pode defini-lo e ele não é incluído em headers
 ou corpos HTTP.
 
-O catálogo inicial de módulos contém `http`, `server`, `auth`, `accounts`,
-`categories`, `transactions`, `recurring-transactions` e `dashboard`. O
-contexto aceita somente `operation`, `count`, `userId`, `accountId`,
-`categoryId`, `transactionId` e `recurringTransactionId`. Senhas, tokens,
-cookies, e-mails, valores financeiros, corpos HTTP e outros dados pessoais não
-fazem parte dessa allowlist.
+O catálogo de módulos de log contém `http`, `server`, `database`, `auth`, `accounts`,
+`categories`, `transactions`, `recurring-transactions`, `budgets`, `dashboard`,
+`friendships` e `users`. O contexto aceita somente `operation`, `count`, `userId`,
+`challengeId`, `accountId`, `categoryId`, `transactionId`, `recurringTransactionId`
+e `budgetId`. Senhas, tokens, cookies, e-mails, telefones, códigos OTP, valores
+financeiros, corpos HTTP e outros dados pessoais não fazem parte dessa allowlist.
 
 Eventos de infraestrutura implementados:
 
@@ -684,11 +700,10 @@ pode conter somente espaços. O valor original da senha não é normalizado.
 Tipos aceitos de conta: `CHECKING`, `CASH`, `DIGITAL`, `SAVINGS` e `INVESTMENT`.
 
 #### Categories
-*   **CreateCategoryInput:** `name`, `type`, `color?`, `icon?`.
+*   **CreateCategoryInput:** `name`, `color?`, `icon?`.
 *   **UpdateCategoryInput:** versão parcial dos campos editáveis.
-*   **ChangeCategoryStatusInput:** `isActive`.
 
-Tipos aceitos de categoria: `INCOME` e `EXPENSE`.
+Categorias são agnósticas de tipo (não recebem campo `type`) e utilizam rotas dedicadas `/deactivate` e `/reactivate` para mudança de status.
 
 #### Transactions
 *   **CreateTransactionInput:** `description`, `amount`, `type`, `transactionDate`, `accountId`, `categoryId`, `status`, `notes?`.
@@ -701,7 +716,7 @@ Tipos: `INCOME` e `EXPENSE`. Situações: `PENDING` e `CONFIRMED`.
 *   **UpdateRecurringRuleInput:** versão parcial dos campos editáveis.
 *   **ChangeRecurringRuleStatusInput:** `isActive`.
 
-Frequências iniciais: `WEEKLY`, `MONTHLY` e `YEARLY`. O campo **interval** deve ser um inteiro maior ou igual a 1.
+Frequências aceitas: `DAILY`, `WEEKLY`, `MONTHLY` e `YEARLY`. O campo **interval** deve ser um inteiro maior ou igual a 1.
 
 ### 7\. DTOs de saída
 #### UserView
@@ -853,8 +868,8 @@ Exemplos:
 O `Composition Root` conecta essas implementações sem transferir detalhes de
 infraestrutura para o domínio ou para os casos de uso.
 
-## Rotas da API:
-Todas as rotas abaixo utilizam o prefixo **/api/v1**. A coluna “Auth” indica se a sessão autenticada é obrigatória.
+## Rotas da API (estado atual na `staging`):
+Todas as rotas funcionais abaixo utilizam o prefixo **/api/v1** (exceto `/health`). Mutações (`POST`, `PATCH`, `DELETE`) exigem proteção CSRF (`x-csrf-token` + `Origin` permitido).
 
 ### System
 
@@ -864,62 +879,135 @@ Todas as rotas abaixo utilizam o prefixo **/api/v1**. A coluna “Auth” indica
 
 ### Auth Management
 
-| Método | Rota            | Auth           | Resultado                              |
-| ------ | --------------- | -------------- | -------------------------------------- |
-| POST   | `/auth/login`   | Não            | Autentica e inicia sessão — 200        |
-| POST   | `/auth/refresh` | Refresh cookie | Renova apenas o access token — 204     |
-| POST   | `/auth/logout`  | Sim            | Revoga a sessão e remove cookies — 204 |
-| GET    | `/auth/me`      | Sim            | Retorna o usuário autenticado — 200    |
+| Método | Rota                            | Auth           | Resultado                                                      |
+| ------ | ------------------------------- | -------------- | -------------------------------------------------------------- |
+| GET    | `/auth/csrf`                    | Não (Origin)   | Emite token e cookie CSRF — 200                                |
+| POST   | `/auth/identify`                | Não            | Identifica se e-mail já é cadastrado; dispara MFA se novo — 200 |
+| POST   | `/auth/login`                   | Não            | Valida credenciais e dispara desafio MFA por e-mail — 200      |
+| POST   | `/auth/request-mfa`             | Não            | Solicita/reenvia código MFA de 6 dígitos — 200                 |
+| POST   | `/auth/validate-mfa`            | Não            | Valida código MFA e emite sessão ou cookie de onboarding — 200 |
+| GET    | `/auth/onboarding`              | Onboarding     | Consulta status de pré-cadastro ativo — 200                    |
+| POST   | `/auth/register`                | Não / Onboard. | Cria conta (com `email`, `username` e `phone` únicos) — 201    |
+| POST   | `/auth/refresh`                 | Refresh cookie | Renova apenas o access token — 204                             |
+| POST   | `/auth/logout`                  | Opcional       | Revoga a sessão e remove cookies — 204                         |
+| GET    | `/auth/me`                      | Sim            | Retorna `userId` e `sessionId` da sessão atual — 200           |
+| POST   | `/auth/password-reset`          | Não            | Solicita link de redefinição de senha por e-mail — 202         |
+| POST   | `/auth/password-reset/confirm`  | Não            | Redefine senha e revoga sessões — 204                          |
+| POST   | `/auth/account-reactivation`    | Não            | Solicita link de reativação de conta inativa — 202             |
+| POST   | `/auth/account-reactivation/confirm` | Não       | Reativa conta inativa — 204                                    |
+
+### User Management
+
+| Método | Rota                         | Auth | Resultado                                               |
+| ------ | ---------------------------- | ---- | ------------------------------------------------------- |
+| GET    | `/users/me`                  | Sim  | Retorna perfil e URL pré-assinada da foto — 200         |
+| PATCH  | `/users/me`                  | Sim  | Atualiza nome e/ou telefone (validando unicidade) — 200 |
+| POST   | `/users/me/profile-image`    | Sim  | Faz upload da imagem de perfil no Cloudflare R2 — 200   |
+| POST   | `/users/me/deactivate`       | Sim  | Desativa a própria conta e revoga sessões — 204         |
+| POST   | `/users/:userId/reactivate`  | Sim (ADMIN) | Reativa conta inativa como administrador — 204   |
 
 ### Account Management
 
-| Método | Rota                          | Auth | Resultado                           |
-| ------ | ----------------------------- | ---- | ----------------------------------- |
-| GET    | `/accounts`                   | Sim  | Lista as contas e seus saldos — 200 |
-| POST   | `/accounts`                   | Sim  | Cria uma conta — 201                |
-| GET    | `/accounts/:accountId`        | Sim  | Consulta uma conta — 200            |
-| PATCH  | `/accounts/:accountId`        | Sim  | Atualiza dados da conta — 200       |
-| PATCH  | `/accounts/:accountId/status` | Sim  | Ativa ou desativa uma conta — 200   |
+| Método | Rota                               | Auth | Resultado                                    |
+| ------ | ---------------------------------- | ---- | -------------------------------------------- |
+| GET    | `/accounts`                        | Sim  | Lista contas paginadas e saldo total — 200   |
+| POST   | `/accounts`                        | Sim  | Cria uma conta — 201                         |
+| GET    | `/accounts/:accountId`             | Sim  | Consulta detalhes e métricas mensais — 200   |
+| PATCH  | `/accounts/:accountId`             | Sim  | Atualiza dados cadastrais da conta — 200     |
+| PATCH  | `/accounts/:accountId/deactivate`  | Sim  | Desativa uma conta — 200                     |
+| PATCH  | `/accounts/:accountId/reactivate`  | Sim  | Reativa uma conta — 200                      |
+| DELETE | `/accounts/:accountId`             | Sim  | Exclui conta sem transações vinculadas — 204 |
 
 ### Category Management
 
-| Método | Rota                             | Auth | Resultado                                                     |
-| ------ | -------------------------------- | ---- | ------------------------------------------------------------- |
-| GET    | `/categories`                    | Sim  | Lista categorias; aceita filtro por `type` e `isActive` — 200 |
-| POST   | `/categories`                    | Sim  | Cria uma categoria personalizada — 201                        |
-| GET    | `/categories/:categoryId`        | Sim  | Consulta uma categoria — 200                                  |
-| PATCH  | `/categories/:categoryId`        | Sim  | Atualiza uma categoria personalizada — 200                    |
-| PATCH  | `/categories/:categoryId/status` | Sim  | Ativa ou desativa uma categoria — 200                         |
+| Método | Rota                                      | Auth | Resultado                                                        |
+| ------ | ----------------------------------------- | ---- | ---------------------------------------------------------------- |
+| GET    | `/categories`                             | Sim  | Lista categorias acessíveis (agnósticas de tipo) — 200           |
+| POST   | `/categories`                             | Sim  | Cria uma categoria personalizada — 201                           |
+| GET    | `/categories/:categoryId`                 | Sim  | Consulta uma categoria — 200                                     |
+| GET    | `/categories/:categoryId/deletion-impact` | Sim  | Consulta contagens de transações, orçamentos e recorrências — 200 |
+| PATCH  | `/categories/:categoryId`                 | Sim  | Atualiza uma categoria personalizada — 200                       |
+| PATCH  | `/categories/:categoryId/deactivate`      | Sim  | Desativa uma categoria personalizada — 200                       |
+| PATCH  | `/categories/:categoryId/reactivate`      | Sim  | Reativa uma categoria personalizada — 200                        |
+| DELETE | `/categories/:categoryId`                 | Sim  | Exclui categoria personalizada sem transações vinculadas — 204   |
 
 ### Transaction Management
 
-| Método | Rota                                  | Auth | Resultado                                              |
-| ------ | ------------------------------------- | ---- | ------------------------------------------------------ |
-| GET    | `/transactions`                       | Sim  | Lista com paginação e filtros — 200                    |
-| GET    | `/transactions/:transactionId`        | Sim  | Consulta uma movimentação — 200                        |
-| POST   | `/transactions`                       | Sim  | Registra receita ou despesa — 201                      |
-| PATCH  | `/transactions/:transactionId/status` | Sim  | Confirma ou marca como pendente uma movimentação — 200 |
-| DELETE | `/transactions/:transactionId`        | Sim  | Realiza exclusão lógica — 204                          |
-
-Filtros previstos em **GET /transactions**: `competence`, `startDate`, `endDate`, `type`, `status`, `accountId`, `categoryId`, `search`, `page`, `pageSize`, `sortBy` e `sortOrder`.
+| Método | Rota                                   | Auth | Resultado                                    |
+| ------ | -------------------------------------- | ---- | -------------------------------------------- |
+| GET    | `/transactions`                        | Sim  | Lista com paginação, filtros e resumo — 200  |
+| GET    | `/transactions/:transactionId`         | Sim  | Consulta uma movimentação — 200              |
+| POST   | `/transactions`                        | Sim  | Registra receita ou despesa — 201            |
+| PATCH  | `/transactions/:transactionId/confirm` | Sim  | Confirma uma movimentação pendente — 200     |
+| DELETE | `/transactions/:transactionId`         | Sim  | Realiza exclusão lógica e estorna saldo — 204 |
 
 ### Recurring Transaction Management
 
-| Método | Rota                                          | Auth | Resultado                          |
-| ------ | --------------------------------------------- | ---- | ---------------------------------- |
-| GET    | `/recurring-transactions`                     | Sim  | Lista regras recorrentes — 200     |
-| POST   | `/recurring-transactions`                     | Sim  | Cria uma regra recorrente — 201    |
-| GET    | `/recurring-transactions/:recurringId`        | Sim  | Consulta uma regra — 200           |
-| PATCH  | `/recurring-transactions/:recurringId`        | Sim  | Atualiza lançamentos futuros — 200 |
-| PATCH  | `/recurring-transactions/:recurringId/status` | Sim  | Ativa ou desativa a regra — 200    |
+| Método | Rota                                                    | Auth | Resultado                                   |
+| ------ | ------------------------------------------------------- | ---- | ------------------------------------------- |
+| GET    | `/recurring-transactions`                               | Sim  | Lista regras recorrentes e resumo — 200     |
+| POST   | `/recurring-transactions`                               | Sim  | Cria uma regra recorrente — 201             |
+| GET    | `/recurring-transactions/:recurringTransactionId`       | Sim  | Consulta uma regra recorrente — 200         |
+| PATCH  | `/recurring-transactions/:recurringTransactionId`       | Sim  | Atualiza regra para lançamentos futuros — 200 |
+| PATCH  | `/recurring-transactions/:recurringTransactionId/deactivate` | Sim | Desativa a regra recorrente — 200     |
+| PATCH  | `/recurring-transactions/:recurringTransactionId/reactivate` | Sim | Reativa a regra recorrente — 200      |
+| DELETE | `/recurring-transactions/:recurringTransactionId`       | Sim  | Exclusão lógica da regra recorrente — 204   |
 
-O processamento das recorrências é executado por um scheduler interno que chama diretamente o caso de uso. Não deve existir uma rota pública sem proteção para disparar esse processamento.
+### Budget Management
+
+| Método | Rota                    | Auth | Resultado                                                  |
+| ------ | ----------------------- | ---- | ---------------------------------------------------------- |
+| GET    | `/budgets`              | Sim  | Lista orçamentos da competência com consumo e alertas — 200 |
+| POST   | `/budgets`              | Sim  | Cria orçamento mensal para categoria — 201                 |
+| POST   | `/budgets/copy-previous`| Sim  | Copia orçamentos ativos do mês anterior sem sobrescrever — 201 |
+| GET    | `/budgets/:budgetId`    | Sim  | Consulta detalhe de um orçamento — 200                     |
+| PATCH  | `/budgets/:budgetId`    | Sim  | Atualiza `limitAmount` e/ou `notes` — 200                  |
+| DELETE | `/budgets/:budgetId`    | Sim  | Exclui fisicamente um orçamento — 204                      |
 
 ### Dashboard & Financial Analytics
 
-| Método | Rota                            | Auth | Resultado                                     |
-| ------ | ------------------------------- | ---- | --------------------------------------------- |
-| GET    | `/dashboard?competence=YYYY-MM` | Sim  | Retorna indicadores e agregações do mês — 200 |
+| Método | Rota                                     | Auth | Resultado                                                                  |
+| ------ | ---------------------------------------- | ---- | -------------------------------------------------------------------------- |
+| GET    | `/dashboard?competence=YYYY-MM&months=6` | Sim  | BFF consolidado da Home (KPIs, fluxo mensal, contas, orçamentos, pendentes e recentes) — 200 |
+
+### Goals Management
+
+| Método | Rota                           | Auth | Resultado                                      |
+| ------ | ------------------------------ | ---- | ---------------------------------------------- |
+| GET    | `/goals`                       | Sim  | Lista metas individuais do usuário — 200       |
+| POST   | `/goals`                       | Sim  | Cria uma meta individual — 201                 |
+| GET    | `/goals/:goalId`               | Sim  | Consulta detalhe da meta — 200                 |
+| PATCH  | `/goals/:goalId`               | Sim  | Atualiza dados ou status da meta — 200         |
+| DELETE | `/goals/:goalId`               | Sim  | Remove uma meta — 204                          |
+| POST   | `/goals/:goalId/contributions` | Sim  | Registra contribuição debitando de conta — 201 |
+| GET    | `/goals/:goalId/contributions` | Sim  | Lista histórico de contribuições da meta — 200 |
+
+### Friendships & Groups Management
+
+| Método | Rota                                  | Auth | Resultado                                                     |
+| ------ | ------------------------------------- | ---- | ------------------------------------------------------------- |
+| GET    | `/friendships/users/search`           | Sim  | Busca usuários ativos por nome ou `@username` — 200           |
+| GET    | `/friendships`                        | Sim  | Lista amigos aceitos — 200                                    |
+| GET    | `/friendships/requests/received`      | Sim  | Lista convites de amizade recebidos — 200                     |
+| GET    | `/friendships/requests/sent`          | Sim  | Lista convites de amizade enviados — 200                      |
+| GET    | `/friendships/blocked`                | Sim  | Lista usuários bloqueados pelo usuário autenticado — 200      |
+| POST   | `/friendships`                        | Sim  | Envia convite (com e-mail) ou aceita convite cruzado — 201    |
+| PATCH  | `/friendships/:friendshipId/accept`   | Sim  | Aceita solicitação recebida — 200                             |
+| PATCH  | `/friendships/:friendshipId/decline`  | Sim  | Recusa solicitação recebida — 200                             |
+| PATCH  | `/friendships/:friendshipId/block`    | Sim  | Bloqueia usuário — 200                                        |
+| DELETE | `/friendships/:friendshipId`          | Sim  | Desfaz amizade, cancela convite ou desbloqueia — 204          |
+| GET    | `/groups`                             | Sim  | Lista grupos do usuário — 200                                 |
+| POST   | `/groups`                             | Sim  | Cria grupo de economia — 201                                  |
+| GET    | `/groups/invites`                     | Sim  | Lista convites pendentes de grupos — 200                      |
+| GET    | `/groups/:groupId`                    | Sim  | Consulta detalhe do grupo — 200                               |
+| PATCH  | `/groups/:groupId`                    | Sim  | Atualiza dados/status do grupo (criador) — 200                |
+| POST   | `/groups/:groupId/invites`            | Sim  | Convida amigo para o grupo — 201                              |
+| PATCH  | `/groups/:groupId/invites/accept`     | Sim  | Aceita convite de grupo — 200                                 |
+| PATCH  | `/groups/:groupId/invites/decline`    | Sim  | Recusa convite de grupo — 200                                 |
+| PATCH  | `/groups/:groupId/leave`              | Sim  | Sai do grupo (não-criador) — 200                              |
+| DELETE | `/groups/:groupId/members/:memberId`  | Sim  | Remove integrante (criador) — 204                             |
+| POST   | `/groups/:groupId/contributions`      | Sim  | Registra contribuição no grupo debitando de conta — 201       |
+| GET    | `/groups/:groupId/contributions`      | Sim  | Lista contribuições e série acumulada do grupo — 200          |
 
 ## Convencções:
 *   Todo o projeto em inglês

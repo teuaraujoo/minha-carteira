@@ -8,6 +8,7 @@ export function createUsersRepositoryDouble(
     findActiveById: async () => null,
     findByEmail: async () => null,
     findByUsername: async () => null,
+    findByPhone: async () => null,
     findByIdentifier: async () => null,
     save: async () => undefined,
     deleteById: async () => undefined,
