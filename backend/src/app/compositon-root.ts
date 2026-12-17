@@ -38,6 +38,13 @@ import {
   PrismaGroupContributionRepository,
   createGroupsRouter,
 } from "../modules/groups/index.js";
+
+import { 
+  RecurringTransactionsService,
+  PrismaRecurringTransactionRepository,
+  createRecurringTransactionsRouter,
+} from "../modules/recurring-transactions/index.js";
+
 import { createPinoAppLogger } from "../shared/infrastructure/logging/pino-app-logger.js";
 import { createApp } from "./app.js";
 import { ResendEmailProvider } from "../shared/infrastructure/providers/email/resend-email.provider.js";
@@ -144,6 +151,20 @@ export function createCompositionRoot() {
     userService,
     allowedOrigins,
   );
+  const recurringTransactionRepository = new PrismaRecurringTransactionRepository(prisma);
+  const recurringTransactionsService = new RecurringTransactionsService(
+    recurringTransactionRepository,
+    accountsService,
+    categoriesService,
+    logger,
+  );
+  const recurringTransactionsRouter = createRecurringTransactionsRouter(
+    recurringTransactionsService,
+    jwtProvider,
+    refreshTokenRepository,
+    userService,
+    allowedOrigins,
+  );
   const app = createApp({
     logger,
     authRouter,
@@ -153,6 +174,7 @@ export function createCompositionRoot() {
     transactionsRouter,
     friendshipsRouter,
     groupsRouter,
+    recurringTransactionsRouter,
     allowedOrigins,
   });
 
