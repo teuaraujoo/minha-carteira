@@ -14,6 +14,7 @@ export interface GoalSummaryDto {
   targetDate: string | null;
   status: GoalStatus;
   completedAt: string | null;
+  convertedGroupId: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -7,15 +7,19 @@ import toast from "react-hot-toast";
 import {
   ArrowLeft,
   CheckCircle2,
+  ExternalLink,
   Pause,
   Pencil,
   PiggyBank,
   Play,
   RotateCcw,
   Trash2,
+  Users,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { ConvertGoalToGroupDialog } from "@/components/goals/convert-goal-to-group-dialog";
 import {
+  GOAL_STATUS_BADGE_CLASS,
   GOAL_STATUS_BADGE_VARIANT,
   GOAL_STATUS_LABEL,
 } from "@/components/goals/goal-catalog";
@@ -25,7 +29,7 @@ import { GoalContributionsChart } from "@/components/goals/goal-contributions-ch
 import { GoalDeleteDialog } from "@/components/goals/goal-delete-dialog";
 import { GoalFormDialog } from "@/components/goals/goal-form-dialog";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrencyBRL } from "@/lib/formatters";
 import { accountsService, type AccountDto } from "@/services/accounts.service";
@@ -59,6 +63,7 @@ export default function GoalDetailPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [reopenMode, setReopenMode] = useState(false);
   const [contribOpen, setContribOpen] = useState(false);
+  const [convertOpen, setConvertOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -223,7 +228,10 @@ export default function GoalDetailPage() {
                   <GoalIcon name={goal.icon} className="size-5" />
                 </span>
                 <h1 className="text-2xl font-bold tracking-tight">{goal.name}</h1>
-                <Badge variant={GOAL_STATUS_BADGE_VARIANT[goal.status]}>
+                <Badge
+                  variant={GOAL_STATUS_BADGE_VARIANT[goal.status]}
+                  className={GOAL_STATUS_BADGE_CLASS[goal.status]}
+                >
                   {GOAL_STATUS_LABEL[goal.status]}
                 </Badge>
               </div>
@@ -238,71 +246,135 @@ export default function GoalDetailPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {goal.status === "ACTIVE" && (
-                <Button onClick={() => setContribOpen(true)} disabled={submitting}>
-                  <PiggyBank className="mr-1.5 size-4" />
-                  Contribuir
-                </Button>
-              )}
-              {goal.status === "ACTIVE" && (
-                <Button
-                  variant="outline"
-                  onClick={() => void handleStatusTransition("PAUSED")}
-                  disabled={submitting}
-                >
-                  <Pause className="mr-1.5 size-4" />
-                  Pausar
-                </Button>
-              )}
-              {goal.status === "PAUSED" && (
-                <Button
-                  onClick={() => void handleStatusTransition("ACTIVE")}
-                  disabled={submitting}
-                >
-                  <Play className="mr-1.5 size-4" />
-                  Retomar
-                </Button>
-              )}
-              {goal.status !== "COMPLETED" ? (
-                <Button
-                  variant="outline"
-                  onClick={() => void handleStatusTransition("COMPLETED")}
-                  disabled={submitting}
-                >
-                  <CheckCircle2 className="mr-1.5 size-4" />
-                  Concluir
-                </Button>
+              {goal.status === "CONVERTED" ? (
+                <>
+                  {goal.convertedGroupId && (
+                    <Link
+                      href={`/groups/${encodeURIComponent(goal.convertedGroupId)}`}
+                      className={buttonVariants()}
+                    >
+                      <Users className="mr-1.5 size-4" />
+                      Ver grupo
+                      <ExternalLink className="ml-1.5 size-3.5" />
+                    </Link>
+                  )}
+                  <Button
+                    variant="destructive"
+                    onClick={() => setDeleteOpen(true)}
+                    disabled={submitting}
+                  >
+                    <Trash2 className="mr-1.5 size-4" />
+                    Excluir
+                  </Button>
+                </>
               ) : (
-                <Button
-                  variant="outline"
-                  onClick={() => void handleStatusTransition("ACTIVE")}
-                  disabled={submitting}
-                >
-                  <RotateCcw className="mr-1.5 size-4" />
-                  Reabrir
-                </Button>
+                <>
+                  {goal.status === "ACTIVE" && (
+                    <Button onClick={() => setContribOpen(true)} disabled={submitting}>
+                      <PiggyBank className="mr-1.5 size-4" />
+                      Contribuir
+                    </Button>
+                  )}
+                  {goal.status === "ACTIVE" && (
+                    <Button
+                      variant="outline"
+                      onClick={() => void handleStatusTransition("PAUSED")}
+                      disabled={submitting}
+                    >
+                      <Pause className="mr-1.5 size-4" />
+                      Pausar
+                    </Button>
+                  )}
+                  {goal.status === "PAUSED" && (
+                    <Button
+                      onClick={() => void handleStatusTransition("ACTIVE")}
+                      disabled={submitting}
+                    >
+                      <Play className="mr-1.5 size-4" />
+                      Retomar
+                    </Button>
+                  )}
+                  {goal.status !== "COMPLETED" ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => void handleStatusTransition("COMPLETED")}
+                      disabled={submitting}
+                    >
+                      <CheckCircle2 className="mr-1.5 size-4" />
+                      Concluir
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      onClick={() => void handleStatusTransition("ACTIVE")}
+                      disabled={submitting}
+                    >
+                      <RotateCcw className="mr-1.5 size-4" />
+                      Reabrir
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    onClick={() => setConvertOpen(true)}
+                    disabled={submitting || goal.status === "PAUSED"}
+                    title={
+                      goal.status === "PAUSED"
+                        ? "Retome a meta antes de transformá-la em grupo."
+                        : "Transformar esta meta em um grupo compartilhado"
+                    }
+                  >
+                    <Users className="mr-1.5 size-4" />
+                    Transformar em grupo
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setReopenMode(false);
+                      setEditOpen(true);
+                    }}
+                    disabled={submitting}
+                  >
+                    <Pencil className="mr-1.5 size-4" />
+                    Editar
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    onClick={() => setDeleteOpen(true)}
+                    disabled={submitting}
+                  >
+                    <Trash2 className="mr-1.5 size-4" />
+                    Excluir
+                  </Button>
+                </>
               )}
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setReopenMode(false);
-                  setEditOpen(true);
-                }}
-                disabled={submitting}
-              >
-                <Pencil className="mr-1.5 size-4" />
-                Editar
-              </Button>
-              <Button
-                variant="destructive"
-                onClick={() => setDeleteOpen(true)}
-                disabled={submitting}
-              >
-                <Trash2 className="mr-1.5 size-4" />
-                Excluir
-              </Button>
             </div>
           </div>
+
+          {goal.status === "PAUSED" && (
+            <p className="text-xs text-muted-foreground">
+              Meta pausada: retome a meta para registrar novos aportes ou transformá-la em grupo.
+            </p>
+          )}
+
+          {goal.status === "CONVERTED" && (
+            <div className="rounded-lg border border-[#00C7C4]/35 bg-[#00C7C4]/10 p-3.5 text-sm text-foreground">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs leading-relaxed">
+                  Esta meta foi convertida em um grupo compartilhado e permanece disponível apenas
+                  para consulta histórica.
+                </p>
+                {goal.convertedGroupId && (
+                  <Link
+                    href={`/groups/${encodeURIComponent(goal.convertedGroupId)}`}
+                    className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-[#015363] hover:underline dark:text-[#00C7C4]"
+                  >
+                    <Users className="size-3.5" />
+                    Acessar grupo convertido
+                  </Link>
+                )}
+              </div>
+            </div>
+          )}
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card>
@@ -424,6 +496,14 @@ export default function GoalDetailPage() {
         submitting={submitting}
         onSubmit={handleContribute}
       />
+
+      {goal && (
+        <ConvertGoalToGroupDialog
+          open={convertOpen}
+          onOpenChange={setConvertOpen}
+          goal={goal}
+        />
+      )}
 
       {goal && (
         <GoalDeleteDialog

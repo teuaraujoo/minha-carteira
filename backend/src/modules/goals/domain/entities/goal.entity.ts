@@ -12,6 +12,7 @@ export interface GoalProps {
   targetDate: Date | null;
   status: GoalStatus;
   completedAt: Date | null;
+  convertedGroupId?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -28,6 +29,7 @@ export class Goal {
   readonly targetDate: Date | null;
   readonly status: GoalStatus;
   readonly completedAt: Date | null;
+  readonly convertedGroupId: string | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 
@@ -43,6 +45,7 @@ export class Goal {
     this.targetDate = props.targetDate;
     this.status = props.status;
     this.completedAt = props.completedAt;
+    this.convertedGroupId = props.convertedGroupId ?? null;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;
   }

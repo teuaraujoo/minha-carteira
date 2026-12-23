@@ -7,6 +7,7 @@ import { GroupMember } from "../../../src/modules/groups/domain/entities/group-m
 import { GroupContribution } from "../../../src/modules/groups/domain/entities/group-contribution.entity.js";
 import { GroupMemberRole, GroupMemberStatus, GroupStatus } from "../../../src/modules/groups/domain/enums/group.enums.js";
 import type {
+  CreateGroupFromGoalInput,
   CreateGroupInput,
   GroupListRecord,
   IGroupRepository,
@@ -70,6 +71,19 @@ class InMemoryGroupStore implements IGroupRepository {
       }),
     );
     return { group, totalIntegrants: 1, currentUserRole: GroupMemberRole.OWNER };
+  }
+
+  async createFromGoal(input: CreateGroupFromGoalInput): Promise<GroupListRecord> {
+    return this.create({
+      id: input.groupId,
+      ownerId: input.ownerId,
+      ownerMemberId: input.ownerMemberId,
+      name: input.name ?? "Grupo convertido",
+      description: input.description ?? null,
+      goal: input.goal ?? null,
+      targetDate: input.targetDate ?? null,
+      inviteeMembers: input.inviteeMembers,
+    });
   }
 
   async findById(id: string): Promise<Group | null> {

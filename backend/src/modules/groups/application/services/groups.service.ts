@@ -89,20 +89,14 @@ export class GroupsService {
     private readonly friendshipsService: FriendshipsService,
   ) {}
 
-  async createGroup(params: {
-    ownerId: string;
-    name: string;
-    description?: string | null;
-    goal?: number | null;
-    targetDate?: Date | null;
-    inviteeIds?: string[];
-  }): Promise<GroupSummaryDto> {
-    const uniqueInvitees = Array.from(
-      new Set((params.inviteeIds ?? []).filter((id) => id !== params.ownerId)),
-    );
+  private async validateAndDeduplicateInvitees(
+    ownerId: string,
+    inviteeIds?: string[],
+  ): Promise<string[]> {
+    const uniqueInvitees = Array.from(new Set((inviteeIds ?? []).filter((id) => id !== ownerId)));
 
     for (const inviteeId of uniqueInvitees) {
-      const friends = await this.friendshipsService.areFriends(params.ownerId, inviteeId);
+      const friends = await this.friendshipsService.areFriends(ownerId, inviteeId);
       if (!friends) {
         throw new AppError({
           status: 403,
@@ -112,6 +106,22 @@ export class GroupsService {
       }
     }
 
+    return uniqueInvitees;
+  }
+
+  async createGroup(params: {
+    ownerId: string;
+    name: string;
+    description?: string | null;
+    goal?: number | null;
+    targetDate?: Date | null;
+    inviteeIds?: string[];
+  }): Promise<GroupSummaryDto> {
+    const uniqueInvitees = await this.validateAndDeduplicateInvitees(
+      params.ownerId,
+      params.inviteeIds,
+    );
+
     const created = await this.groupRepository.create({
       id: randomUUID(),
       ownerId: params.ownerId,
@@ -120,6 +130,37 @@ export class GroupsService {
       description: params.description !== undefined ? (params.description?.trim() || null) : null,
       goal: params.goal ?? null,
       targetDate: params.targetDate ?? null,
+      inviteeMembers: uniqueInvitees.map((userId) => ({ id: randomUUID(), userId })),
+    });
+
+    return toGroupSummaryDto(created);
+  }
+
+  async createGroupFromGoal(params: {
+    ownerId: string;
+    goalId: string;
+    name?: string;
+    description?: string | null;
+    goal?: number | null;
+    targetDate?: Date | null;
+    inviteeIds?: string[];
+  }): Promise<GroupSummaryDto> {
+    const uniqueInvitees = await this.validateAndDeduplicateInvitees(
+      params.ownerId,
+      params.inviteeIds,
+    );
+
+    const created = await this.groupRepository.createFromGoal({
+      groupId: randomUUID(),
+      ownerId: params.ownerId,
+      ownerMemberId: randomUUID(),
+      goalId: params.goalId,
+      ...(params.name !== undefined ? { name: params.name.trim() } : {}),
+      ...(params.description !== undefined
+        ? { description: params.description?.trim() || null }
+        : {}),
+      ...(params.goal !== undefined ? { goal: params.goal } : {}),
+      ...(params.targetDate !== undefined ? { targetDate: params.targetDate } : {}),
       inviteeMembers: uniqueInvitees.map((userId) => ({ id: randomUUID(), userId })),
     });
 
