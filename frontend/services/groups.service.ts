@@ -13,6 +13,7 @@ export interface GroupSummaryDto {
   ownerId: string;
   name: string;
   description: string | null;
+  icon: string | null;
   goal: number | null;
   amount: number;
   progressPercentage: number | null;
@@ -48,6 +49,7 @@ export interface PendingGroupInviteDto {
   groupId: string;
   groupName: string;
   groupDescription: string | null;
+  groupIcon: string | null;
   goal: number | null;
   amount: number;
   targetDate: string | null;
@@ -89,6 +91,7 @@ export interface GroupContributionsResponseDto {
 export interface CreateGroupPayload {
   name: string;
   description?: string | null;
+  icon?: string | null;
   goal?: number | null;
   targetDate?: string | null;
   inviteeIds?: string[];
@@ -98,6 +101,7 @@ export interface CreateGroupFromGoalPayload {
   goalId: string;
   name?: string;
   description?: string | null;
+  icon?: string | null;
   goal?: number | null;
   targetDate?: string | null;
   inviteeIds?: string[];
@@ -106,6 +110,7 @@ export interface CreateGroupFromGoalPayload {
 export interface UpdateGroupPayload {
   name?: string;
   description?: string | null;
+  icon?: string | null;
   goal?: number | null;
   targetDate?: string | null;
   status?: GroupStatus;

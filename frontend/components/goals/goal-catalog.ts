@@ -1,16 +1,6 @@
-import {
-  Car,
-  GraduationCap,
-  Heart,
-  Home,
-  Laptop,
-  PiggyBank,
-  Plane,
-  ShieldCheck,
-  Sparkles,
-  Target,
-  type LucideIcon,
-} from "lucide-react";
+import { Target, type LucideIcon } from "lucide-react";
+import { CATEGORY_ICON_OPTIONS } from "@/components/categories/category-catalog";
+import type { IconPickerOption } from "@/components/ui/icon-picker";
 import type { GoalStatus } from "@/services/goals.service";
 
 export const GOAL_STATUS_LABEL: Record<GoalStatus, string> = {
@@ -42,19 +32,16 @@ export const GOAL_COLOR_OPTIONS = [
   { label: "Rosa", value: "#EC4899" },
 ] as const;
 
-export const GOAL_ICON_OPTIONS: Array<{ value: string; label: string; Icon: LucideIcon }> = [
-  { value: "target", label: "Objetivo", Icon: Target },
-  { value: "piggy-bank", label: "Cofrinho", Icon: PiggyBank },
-  { value: "shield-check", label: "Reserva", Icon: ShieldCheck },
-  { value: "plane", label: "Viagem", Icon: Plane },
-  { value: "home", label: "Casa", Icon: Home },
-  { value: "car", label: "Veículo", Icon: Car },
-  { value: "laptop", label: "Tecnologia", Icon: Laptop },
-  { value: "graduation-cap", label: "Educação", Icon: GraduationCap },
-  { value: "heart", label: "Saúde", Icon: Heart },
-  { value: "sparkles", label: "Projeto", Icon: Sparkles },
+export const GOAL_ICON_OPTIONS: readonly IconPickerOption[] = [
+  { key: "target", label: "Objetivo", icon: Target },
+  ...CATEGORY_ICON_OPTIONS,
 ];
 
-export function resolveGoalIcon(iconName: string | null): LucideIcon {
-  return GOAL_ICON_OPTIONS.find((item) => item.value === iconName)?.Icon ?? Target;
+const GOAL_ICON_BY_KEY = new Map<string, LucideIcon>(
+  GOAL_ICON_OPTIONS.map((item) => [item.key, item.icon]),
+);
+
+export function resolveGoalIcon(iconName: string | null | undefined): LucideIcon {
+  if (!iconName) return Target;
+  return GOAL_ICON_BY_KEY.get(iconName.trim().toLowerCase()) ?? Target;
 }

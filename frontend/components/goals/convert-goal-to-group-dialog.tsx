@@ -4,7 +4,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { Info, Loader2, Users } from "lucide-react";
+import { GROUP_ICON_OPTIONS } from "@/components/groups/group-catalog";
 import { Button } from "@/components/ui/button";
+import { IconPicker } from "@/components/ui/icon-picker";
 import {
   Dialog,
   DialogContent,
@@ -42,6 +44,7 @@ function ConvertGoalToGroupDialogInner({
   const router = useRouter();
   const [name, setName] = useState(goal.name);
   const [description, setDescription] = useState(goal.description ?? "");
+  const [icon, setIcon] = useState<string>(goal.icon ?? GROUP_ICON_OPTIONS[0].key);
   const [targetAmount, setTargetAmount] = useState(
     goal.targetAmount !== null ? String(goal.targetAmount) : "",
   );
@@ -150,6 +153,7 @@ function ConvertGoalToGroupDialogInner({
         goalId: goal.id,
         name: trimmedName,
         description: trimmedDesc.length > 0 ? trimmedDesc : null,
+        icon,
         goal: parsedGoal,
         targetDate: trimmedDate.length > 0 ? trimmedDate : null,
         inviteeIds: selectedFriendIds,
@@ -172,7 +176,7 @@ function ConvertGoalToGroupDialogInner({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="flex max-h-[90vh] flex-col gap-5 overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Users className="size-5 text-[#015363] dark:text-[#00C7C4]" />
@@ -279,6 +283,17 @@ function ConvertGoalToGroupDialogInner({
           </div>
 
           <div className="space-y-2">
+            <Label>Ícone do grupo</Label>
+            <IconPicker
+              options={GROUP_ICON_OPTIONS}
+              value={icon}
+              onChange={setIcon}
+              label="Selecionar ícone do grupo"
+              disabled={submitting}
+            />
+          </div>
+
+          <div className="space-y-2">
             <Label>Convidar amigos (opcional)</Label>
             {loadingFriends ? (
               <div className="flex items-center gap-2 rounded-md border p-3 text-xs text-muted-foreground">
@@ -329,12 +344,13 @@ function ConvertGoalToGroupDialogInner({
             <Button
               type="button"
               variant="outline"
+              className="cursor-pointer"
               onClick={() => onOpenChange(false)}
               disabled={submitting}
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={submitting}>
+            <Button type="submit" className="cursor-pointer" disabled={submitting}>
               {submitting ? (
                 <>
                   <Loader2 className="mr-1.5 size-4 animate-spin" />

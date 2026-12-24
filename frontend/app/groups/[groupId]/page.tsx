@@ -19,11 +19,14 @@ import { AppShell } from "@/components/app-shell";
 import { GroupContributionDialog } from "@/components/groups/group-contribution-dialog";
 import { GroupContributionsChart } from "@/components/groups/group-contributions-chart";
 import { GroupFormDialog } from "@/components/groups/group-form-dialog";
+import { GroupIcon } from "@/components/groups/group-icon";
 import { GroupInviteDialog } from "@/components/groups/group-invite-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DeadlineAlert } from "@/components/ui/deadline-alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { formatTargetDateBR, getDeadlineAlert } from "@/lib/deadline-alert";
 import { formatCurrencyBRL } from "@/lib/formatters";
 import { accountsService, type AccountDto } from "@/services/accounts.service";
 import { ApiClientError } from "@/services/api-client";
@@ -209,6 +212,10 @@ export default function GroupDetailPage() {
   }
 
   const statusInfo = group ? groupStatusBadge[group.status] : null;
+  const deadlineAlert = getDeadlineAlert(group?.targetDate, {
+    isActive: group?.status === "ACTIVE",
+    entityLabel: "grupo",
+  });
 
   return (
     <AppShell>
@@ -236,7 +243,10 @@ export default function GroupDetailPage() {
                 <ArrowLeft className="size-3.5" />
                 Voltar para Grupos
               </Link>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#015363] text-white dark:bg-[#00C7C4] dark:text-[#012048]">
+                  <GroupIcon name={group.icon} className="size-5" />
+                </span>
                 <h1 className="text-2xl font-bold tracking-tight">{group.name}</h1>
                 {statusInfo && (
                   <Badge variant="outline" className={`gap-1.5 ${statusInfo.badgeClass}`}>
@@ -248,6 +258,7 @@ export default function GroupDetailPage() {
               {group.description && <p className="text-sm text-muted-foreground">{group.description}</p>}
               <p className="text-xs text-muted-foreground">
                 Última atualização: {new Date(group.updatedAt).toLocaleString("pt-BR")}
+                {group.targetDate && ` • Prazo: ${formatTargetDateBR(group.targetDate)}`}
               </p>
             </div>
 
@@ -288,6 +299,8 @@ export default function GroupDetailPage() {
               )}
             </div>
           </div>
+
+          <DeadlineAlert alert={deadlineAlert} variant="banner" />
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card className="border-emerald-500/25 bg-emerald-500/[0.04]">

@@ -6,6 +6,7 @@ import { Check, CheckCircle2, Mail, PiggyBank, Plus, Users, X } from "lucide-rea
 import { AppShell } from "@/components/app-shell";
 import { GroupCard } from "@/components/groups/group-card";
 import { GroupFormDialog } from "@/components/groups/group-form-dialog";
+import { GroupIcon } from "@/components/groups/group-icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -196,6 +197,9 @@ export default function GroupsPage() {
                     <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
+                          <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-400">
+                            <GroupIcon name={invite.groupIcon} className="size-3.5" />
+                          </span>
                           <p className="truncate font-semibold">{invite.groupName}</p>
                           <Badge
                             variant="outline"

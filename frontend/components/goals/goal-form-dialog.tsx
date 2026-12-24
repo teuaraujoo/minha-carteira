@@ -7,6 +7,7 @@ import {
   GOAL_ICON_OPTIONS,
 } from "@/components/goals/goal-catalog";
 import { Button } from "@/components/ui/button";
+import { IconPicker } from "@/components/ui/icon-picker";
 import {
   Dialog,
   DialogContent,
@@ -60,7 +61,7 @@ function GoalFormDialogInner({
     editingGoal?.targetDate ? editingGoal.targetDate.slice(0, 10) : "",
   );
   const [color, setColor] = useState<string>(editingGoal?.color ?? GOAL_COLOR_OPTIONS[0].value);
-  const [icon, setIcon] = useState<string>(editingGoal?.icon ?? GOAL_ICON_OPTIONS[0].value);
+  const [icon, setIcon] = useState<string>(editingGoal?.icon ?? GOAL_ICON_OPTIONS[0].key);
 
   const wasTargetReached = Boolean(
     editingGoal &&
@@ -222,7 +223,7 @@ function GoalFormDialogInner({
                   aria-label={`Cor ${item.label}`}
                   onClick={() => setColor(item.value)}
                   className={cn(
-                    "size-7 rounded-full border-2 transition-transform",
+                    "size-7 cursor-pointer rounded-full border-2 transition-transform",
                     color === item.value
                       ? "scale-110 border-foreground ring-2 ring-ring"
                       : "border-transparent hover:scale-105",
@@ -235,36 +236,26 @@ function GoalFormDialogInner({
 
           <div className="space-y-2">
             <Label>Ícone</Label>
-            <div className="grid grid-cols-5 gap-2">
-              {GOAL_ICON_OPTIONS.map(({ value, label, Icon }) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setIcon(value)}
-                  className={cn(
-                    "flex flex-col items-center gap-1 rounded-lg border p-2 text-xs transition-colors",
-                    icon === value
-                      ? "border-[#00C7C4] bg-[#00C7C4]/10 text-foreground"
-                      : "border-border text-muted-foreground hover:bg-muted",
-                  )}
-                >
-                  <Icon className="size-4" />
-                  <span className="truncate text-[11px]">{label}</span>
-                </button>
-              ))}
-            </div>
+            <IconPicker
+              options={GOAL_ICON_OPTIONS}
+              value={icon}
+              onChange={setIcon}
+              label="Selecionar ícone da meta"
+              disabled={submitting}
+            />
           </div>
 
           <DialogFooter>
             <Button
               type="button"
               variant="outline"
+              className="cursor-pointer"
               onClick={() => onOpenChange(false)}
               disabled={submitting}
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={submitting}>
+            <Button type="submit" className="cursor-pointer" disabled={submitting}>
               {submitting
                 ? "Salvando..."
                 : reopening

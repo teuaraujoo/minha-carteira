@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { GROUP_ICON_OPTIONS } from "@/components/groups/group-catalog";
 import { Button } from "@/components/ui/button";
+import { IconPicker } from "@/components/ui/icon-picker";
 import {
   Dialog,
   DialogContent,
@@ -14,6 +16,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { CreateGroupPayload, GroupStatus, GroupSummaryDto, UpdateGroupPayload } from "@/services/groups.service";
+
+const GROUP_STATUS_ITEMS: Record<GroupStatus, string> = {
+  ACTIVE: "Ativo",
+  COMPLETED: "Concluído",
+  CANCELLED: "Encerrado",
+};
 
 interface GroupFormDialogProps {
   open: boolean;
@@ -41,6 +49,7 @@ function GroupFormFields({
 }: GroupFormFieldsProps) {
   const [name, setName] = useState(editingGroup?.name ?? "");
   const [description, setDescription] = useState(editingGroup?.description ?? "");
+  const [icon, setIcon] = useState<string>(editingGroup?.icon ?? GROUP_ICON_OPTIONS[0].key);
   const [goal, setGoal] = useState(
     editingGroup && editingGroup.goal !== null ? String(editingGroup.goal) : "",
   );
@@ -58,6 +67,7 @@ function GroupFormFields({
       await onSubmitUpdate({
         name: name.trim(),
         description: description.trim() || null,
+        icon,
         goal: parsedGoal,
         targetDate: parsedDate,
         status,
@@ -68,6 +78,7 @@ function GroupFormFields({
     await onSubmitCreate({
       name: name.trim(),
       description: description.trim() || null,
+      icon,
       goal: parsedGoal,
       targetDate: parsedDate,
     });
@@ -121,10 +132,21 @@ function GroupFormFields({
         </div>
       </div>
 
+      <div className="space-y-2">
+        <Label>Ícone</Label>
+        <IconPicker
+          options={GROUP_ICON_OPTIONS}
+          value={icon}
+          onChange={setIcon}
+          label="Selecionar ícone do grupo"
+          disabled={submitting}
+        />
+      </div>
+
       {editingGroup && (
         <div className="space-y-1.5">
           <Label>Status do grupo</Label>
-          <Select value={status} onValueChange={(value) => setStatus(value as GroupStatus)}>
+          <Select value={status} items={GROUP_STATUS_ITEMS} onValueChange={(value) => setStatus(value as GroupStatus)}>
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
@@ -161,7 +183,7 @@ export function GroupFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{editingGroup ? "Editar grupo" : "Novo grupo de economia"}</DialogTitle>
           <DialogDescription>
