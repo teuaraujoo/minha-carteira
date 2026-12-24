@@ -61,7 +61,8 @@ export const authPaths: Record<string, OpenApiPathItem> = {
       operationId: "identifyAuthEmail",
       tags: ["Autenticação"],
       summary: "Identifica conta pelo e-mail",
-      description: "Verifica se o e-mail possui conta associada e informa o fluxo de autenticação aplicável.",
+      description:
+        "Verifica se o e-mail possui conta associada e informa o fluxo de autenticação aplicável. Para contas inativas, retorna 403 com details `{ reason: \"ACCOUNT_INACTIVE\", inactivatedAt }`.",
       security: csrfSecurity,
       requestBody: jsonRequestBody(identifyEmailSchema, "E-mail para identificação."),
       responses: {

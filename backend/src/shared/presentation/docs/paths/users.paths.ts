@@ -72,9 +72,11 @@ export const usersPaths: Record<string, OpenApiPathItem> = {
       operationId: "deactivateCurrentUser",
       tags: ["Usuários"],
       summary: "Desativa a conta do usuário autenticado",
+      description:
+        "Marca a conta como inativa, revoga todas as sessões ativas e remove os cookies HttpOnly de autenticação.",
       security: authAndCsrfSecurity,
       responses: {
-        204: noContentResponse("Conta desativada com sucesso."),
+        204: noContentResponse("Conta desativada e cookies de sessão removidos com sucesso."),
         ...standardErrorResponses([401, 403, 404, 409]),
       },
     },

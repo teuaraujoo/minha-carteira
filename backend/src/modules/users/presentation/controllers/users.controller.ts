@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
 import { sendNoContent, sendSuccess } from "../../../../shared/presentation/http/success-response.js";
+import { clearAuthenticationCookies } from "../../../auth/presentation/security/auth-cookies.js";
 import type { UserService } from "../../application/services/users.service.js";
 import { updateUserProfileSchema, uploadProfileImageSchema } from "../schemas/users.schemas.js";
 
@@ -56,6 +57,7 @@ export class UserController {
   async deactivateMyAccount(request: Request, response: Response): Promise<void> {
     const userId = requireUserId(request);
     await this.userService.deactivateMyAccount(userId);
+    clearAuthenticationCookies(response);
     sendNoContent(response);
   }
 
