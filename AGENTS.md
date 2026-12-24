@@ -44,7 +44,9 @@
 - Do not present an example as functional without verifying the related contracts and code.
 - Describe flows by name and step: input, validation, use case, modules, persistence, and response.
 - Preserve content unrelated to the request and avoid duplicating rules across multiple documents.
-- Commit messages follow the Conventional Commits specification and use english language.
+- Commit messages must follow the Conventional Commits specification and be written in English.
+- Pull Request titles and descriptions must always be written in Brazilian Portuguese.
+- Every Pull Request must delete its source branch after being merged (for example, merging `feat/<task>` into `main` must delete `feat/<task>`, never deleting long-lived branches such as `main` or `staging`).
 
 ## Always do
 
