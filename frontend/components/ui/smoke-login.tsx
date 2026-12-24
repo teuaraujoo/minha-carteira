@@ -170,6 +170,29 @@ export function SmokeLogin({
       });
       router.push(`${mfaHref}?email=${encodeURIComponent(values.email)}`);
     } catch (error) {
+      if (error instanceof ApiClientError && error.status === 403 && step === "email") {
+        const details =
+          error.details && typeof error.details === "object"
+            ? (error.details as { reason?: unknown; inactivatedAt?: unknown })
+            : null;
+        const isInactiveAccount =
+          details?.reason === "ACCOUNT_INACTIVE" ||
+          error.message.toLowerCase().includes("inativa");
+
+        if (isInactiveAccount) {
+          const query = new URLSearchParams();
+          query.set("email", values.email.trim().toLowerCase());
+          if (
+            typeof details?.inactivatedAt === "string" &&
+            details.inactivatedAt.trim().length > 0
+          ) {
+            query.set("deactivatedAt", details.inactivatedAt);
+          }
+          router.push(`/reactivate-account?${query.toString()}`);
+          return;
+        }
+      }
+
       if (error instanceof ApiClientError && error.status === 429) {
         setErrorMessage(formatRateLimitErrorMessage(error));
       } else {

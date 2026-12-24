@@ -62,6 +62,18 @@ export interface ConfirmPasswordResetPayload {
   passwordConfirmation: string;
 }
 
+export interface RequestAccountReactivationPayload {
+  email: string;
+}
+
+export interface RequestAccountReactivationResponse {
+  message: string;
+}
+
+export interface ConfirmAccountReactivationPayload {
+  token: string;
+}
+
 export interface AuthenticatedUserSummary {
   id: string;
   username: string;
@@ -167,6 +179,30 @@ export const authService = {
     payload: ConfirmPasswordResetPayload,
   ): Promise<void> {
     await apiRequest<void>("/api/v1/auth/password-reset/confirm", {
+      method: "POST",
+      body: payload,
+      skipAuthRefresh: true,
+    });
+  },
+
+  async requestAccountReactivation(
+    payload: RequestAccountReactivationPayload,
+  ): Promise<RequestAccountReactivationResponse> {
+    const { data } = await apiRequest<RequestAccountReactivationResponse>(
+      "/api/v1/auth/account-reactivation",
+      {
+        method: "POST",
+        body: payload,
+        skipAuthRefresh: true,
+      },
+    );
+    return data;
+  },
+
+  async confirmAccountReactivation(
+    payload: ConfirmAccountReactivationPayload,
+  ): Promise<void> {
+    await apiRequest<void>("/api/v1/auth/account-reactivation/confirm", {
       method: "POST",
       body: payload,
       skipAuthRefresh: true,

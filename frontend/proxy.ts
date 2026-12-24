@@ -6,6 +6,7 @@ import { NextResponse, type NextRequest } from "next/server";
 export const PUBLIC_ROUTES: readonly string[] = [
   "/forgot-password",
   "/reset-password",
+  "/reactivate-account",
 ];
 
 const AUTH_ENTRY_ROUTES = new Set(["/login", "/login/mfa", "/register"]);

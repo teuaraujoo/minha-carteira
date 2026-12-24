@@ -20,6 +20,8 @@ const AUTH_PUBLIC_PATHS = new Set([
   "/api/v1/auth/register",
   "/api/v1/auth/password-reset",
   "/api/v1/auth/password-reset/confirm",
+  "/api/v1/auth/account-reactivation",
+  "/api/v1/auth/account-reactivation/confirm",
 ]);
 
 let cachedCsrfToken: string | null = null;
@@ -157,14 +159,17 @@ async function parseApiError(response: Response): Promise<ApiClientError> {
   try {
     const json = (await response.json()) as {
       error?: { code?: string; message?: string; details?: unknown };
+      code?: string;
       message?: string;
+      details?: unknown;
     };
-    const code = json.error?.code ?? "HTTP_ERROR";
+    const code = json.error?.code ?? json.code ?? "HTTP_ERROR";
     const message =
       json.error?.message ??
       json.message ??
       "Não foi possível concluir a requisição.";
-    return new ApiClientError(response.status, code, message, json.error?.details);
+    const details = json.error?.details ?? json.details;
+    return new ApiClientError(response.status, code, message, details);
   } catch {
     return new ApiClientError(
       response.status,
@@ -182,7 +187,8 @@ function redirectToLoginIfProtectedRoute(): void {
     currentPath.startsWith("/login/") ||
     currentPath === "/register" ||
     currentPath === "/forgot-password" ||
-    currentPath === "/reset-password"
+    currentPath === "/reset-password" ||
+    currentPath === "/reactivate-account"
   ) {
     return;
   }
@@ -200,10 +206,11 @@ export async function apiRequest<TData, TMeta = undefined>(
   const method = options.method ?? "GET";
   const url = buildRequestUrl(path, options.query);
   const isMutating = MUTATING_METHODS.has(method);
+  const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
 
   const execute = async (forceCsrfRefresh = false): Promise<Response> => {
     const headers: Record<string, string> = {};
-    if (options.body !== undefined) {
+    if (options.body !== undefined && !isFormData) {
       headers["Content-Type"] = "application/json";
     }
     if (isMutating) {
@@ -214,7 +221,9 @@ export async function apiRequest<TData, TMeta = undefined>(
       method,
       credentials: "include",
       headers,
-      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+      ...(options.body !== undefined
+        ? { body: isFormData ? (options.body as FormData) : JSON.stringify(options.body) }
+        : {}),
     });
   };
 
