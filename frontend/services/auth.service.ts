@@ -48,6 +48,20 @@ export interface LoginPayload {
   password: string;
 }
 
+export interface RequestPasswordResetPayload {
+  email: string;
+}
+
+export interface RequestPasswordResetResponse {
+  message: string;
+}
+
+export interface ConfirmPasswordResetPayload {
+  token: string;
+  password: string;
+  passwordConfirmation: string;
+}
+
 export interface AuthenticatedUserSummary {
   id: string;
   username: string;
@@ -133,6 +147,30 @@ export const authService = {
       },
     );
     return data;
+  },
+
+  async requestPasswordReset(
+    payload: RequestPasswordResetPayload,
+  ): Promise<RequestPasswordResetResponse> {
+    const { data } = await apiRequest<RequestPasswordResetResponse>(
+      "/api/v1/auth/password-reset",
+      {
+        method: "POST",
+        body: payload,
+        skipAuthRefresh: true,
+      },
+    );
+    return data;
+  },
+
+  async confirmPasswordReset(
+    payload: ConfirmPasswordResetPayload,
+  ): Promise<void> {
+    await apiRequest<void>("/api/v1/auth/password-reset/confirm", {
+      method: "POST",
+      body: payload,
+      skipAuthRefresh: true,
+    });
   },
 
   async logout(): Promise<void> {

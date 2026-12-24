@@ -18,6 +18,8 @@ const AUTH_PUBLIC_PATHS = new Set([
   "/api/v1/auth/request-mfa",
   "/api/v1/auth/validate-mfa",
   "/api/v1/auth/register",
+  "/api/v1/auth/password-reset",
+  "/api/v1/auth/password-reset/confirm",
 ]);
 
 let cachedCsrfToken: string | null = null;
@@ -178,7 +180,9 @@ function redirectToLoginIfProtectedRoute(): void {
   if (
     currentPath === "/login" ||
     currentPath.startsWith("/login/") ||
-    currentPath === "/register"
+    currentPath === "/register" ||
+    currentPath === "/forgot-password" ||
+    currentPath === "/reset-password"
   ) {
     return;
   }

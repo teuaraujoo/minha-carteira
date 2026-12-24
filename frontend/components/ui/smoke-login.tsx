@@ -350,8 +350,24 @@ export function SmokeLogin({
         </motion.div>
       </form>
 
-      <motion.p
+      <motion.div
         {...createRiseMotion(reduce, 8)}
+        className="mt-3 flex justify-center"
+      >
+        <Link
+          href={
+            currentEmail.trim()
+              ? `/forgot-password?email=${encodeURIComponent(currentEmail.trim())}`
+              : "/forgot-password"
+          }
+          className="text-[12.5px] font-medium text-[var(--ink)] underline underline-offset-2 transition-opacity hover:opacity-75"
+        >
+          Esqueceu sua senha?
+        </Link>
+      </motion.div>
+
+      <motion.p
+        {...createRiseMotion(reduce, 9)}
         className="mt-4 text-center text-[12px] text-[var(--muted)]"
       >
         Ao criar uma conta, você concorda com nossos{" "}

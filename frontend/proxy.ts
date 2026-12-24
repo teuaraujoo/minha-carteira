@@ -1,10 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 /**
- * Rotas públicas acessíveis mesmo quando o usuário já está autenticado.
- * Inicialmente vazia porque ainda não existem páginas públicas na aplicação.
+ * Rotas públicas acessíveis sem autenticação (inclusive ao abrir links de recuperação de senha).
  */
-export const PUBLIC_ROUTES: readonly string[] = [];
+export const PUBLIC_ROUTES: readonly string[] = [
+  "/forgot-password",
+  "/reset-password",
+];
 
 const AUTH_ENTRY_ROUTES = new Set(["/login", "/login/mfa", "/register"]);
 
