@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -35,6 +35,10 @@ export function GroupContributionDialog({
   const [accountId, setAccountId] = useState("");
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
+  const accountItems = useMemo(
+    () => Object.fromEntries(accounts.map((acc) => [acc.id, acc.name])),
+    [accounts],
+  );
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -64,7 +68,7 @@ export function GroupContributionDialog({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
             <Label>Conta de origem</Label>
-            <Select value={accountId} onValueChange={(val) => setAccountId(val ?? "")}>
+            <Select value={accountId} items={accountItems} onValueChange={(val) => setAccountId(val ?? "")}>
               <SelectTrigger>
                 <SelectValue placeholder="Selecione uma conta ativa" />
               </SelectTrigger>

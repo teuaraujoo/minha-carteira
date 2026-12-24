@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import {
@@ -43,6 +43,10 @@ export function GoalContributionDialog({
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [contributedAt, setContributedAt] = useState(() => new Date().toISOString().slice(0, 10));
+  const accountItems = useMemo(
+    () => Object.fromEntries(accounts.map((acc) => [acc.id, acc.name])),
+    [accounts],
+  );
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -82,7 +86,7 @@ export function GoalContributionDialog({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
             <Label>Conta de origem</Label>
-            <Select value={accountId} onValueChange={(value) => setAccountId(value ?? "")}>
+            <Select value={accountId} items={accountItems} onValueChange={(value) => setAccountId(value ?? "")}>
               <SelectTrigger>
                 <SelectValue placeholder="Selecione uma conta ativa" />
               </SelectTrigger>
@@ -136,12 +140,13 @@ export function GoalContributionDialog({
             <Button
               type="button"
               variant="outline"
+              className="cursor-pointer"
               onClick={() => onOpenChange(false)}
               disabled={submitting}
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={submitting || accounts.length === 0}>
+            <Button type="submit" className="cursor-pointer" disabled={submitting || accounts.length === 0}>
               {submitting ? "Registrando..." : "Confirmar contribuição"}
             </Button>
           </DialogFooter>
