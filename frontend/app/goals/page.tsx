@@ -90,7 +90,7 @@ export default function GoalsPage() {
               Acompanhe seus objetivos financeiros individuais, contribuições e prazos.
             </p>
           </div>
-          <Button onClick={() => setCreateOpen(true)}>
+          <Button className="cursor-pointer" onClick={() => setCreateOpen(true)}>
             <Plus className="mr-1.5 size-4" />
             Nova meta
           </Button>
@@ -123,7 +123,7 @@ export default function GoalsPage() {
                 Crie uma meta financeira individual para começar a acompanhar seu progresso.
               </EmptyDescription>
             </EmptyHeader>
-            <Button onClick={() => setCreateOpen(true)}>
+            <Button className="cursor-pointer" onClick={() => setCreateOpen(true)}>
               <Plus className="mr-1.5 size-4" />
               Criar primeira meta
             </Button>

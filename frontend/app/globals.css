@@ -138,6 +138,10 @@
   html {
     @apply font-sans;
   }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
 }
 
 /* Animação de entrada suave (opacidade, leve deslocamento e desfoque) ao acessar páginas */

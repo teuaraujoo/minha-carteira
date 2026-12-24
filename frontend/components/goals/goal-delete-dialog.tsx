@@ -48,6 +48,7 @@ export function GoalDeleteDialog({
           <Button
             type="button"
             variant="outline"
+            className="cursor-pointer"
             onClick={() => onOpenChange(false)}
             disabled={submitting}
           >
@@ -56,6 +57,7 @@ export function GoalDeleteDialog({
           <Button
             type="button"
             variant="destructive"
+            className="cursor-pointer"
             onClick={() => void onConfirm()}
             disabled={submitting}
           >
