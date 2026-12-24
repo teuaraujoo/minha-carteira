@@ -10,14 +10,27 @@ import type { Prisma, PrismaClient } from "../../generated/prisma/client.js";
 import { ChallengePurpose, ChallengeStatus, ChallengeSubjectType, RefreshTokenRevokeReason } from "../../src/modules/auth/domain/enums/auth.enums.js";
 import { InMemoryPasswordResetRateLimiter } from "../../src/modules/auth/infrastructure/security/in-memory-password-reset-rate-limiter.js";
 import { noopLogger } from "../../src/shared/application/logging/app-logger.js";
+import type { PasswordHasher } from "../../src/shared/application/security/password-hasher.js";
+import { BcryptPasswordHasher } from "../../src/shared/infrastructure/security/bcrypt-password-hasher.js";
+import { AppError, ErrorCode } from "../../src/shared/presentation/http/app-error.js";
 
 const now = new Date();
 const metadata: RequestMetadata = { location: null, userAgent: "Teste", ipAddress: "127.0.0.1", deviceId: null };
 
+interface MemoryPasswordResetRecipient {
+  id: string;
+  email: string;
+  passwordHash: string;
+}
+
 interface MemoryPasswordResetTransaction {
   challenges: IChallengeRepository;
   refreshTokens: IRefreshTokenRepository;
-  users: Pick<UserService, "findActivePasswordResetRecipient" | "findActivePasswordResetRecipientById" | "changePasswordHash">;
+  users: {
+    findActivePasswordResetRecipient: (email: string) => Promise<{ id: string; email: string } | null>;
+    findActivePasswordResetRecipientById: (id: string) => Promise<MemoryPasswordResetRecipient | null>;
+    changePasswordHash: (userId: string, passwordHash: string) => Promise<void>;
+  };
 }
 
 function createPrisma(transaction: MemoryPasswordResetTransaction): PrismaClient {
@@ -74,16 +87,34 @@ function createPrisma(transaction: MemoryPasswordResetTransaction): PrismaClient
   } as unknown as PrismaClient;
 }
 
-function setup(options: { activeRecipient?: { id: string; email: string } | null; failEmail?: boolean } = {}) {
+function setup(options: {
+  activeRecipient?: MemoryPasswordResetRecipient | null;
+  failEmail?: boolean;
+  passwordHasher?: PasswordHasher;
+} = {}) {
   let challenge: Challenge | null = null;
   let challengeAttempts = 0;
   let challengeFailed = false;
   let challengeCompleted = false;
   let changedPasswordHash: string | null = null;
+  let passwordCompareCalls = 0;
   const revoked: Array<{ userId: string; reason: RefreshTokenRevokeReason }> = [];
   const emails: string[] = [];
   const sentResetUrls: string[] = [];
-  const recipient = options.activeRecipient === undefined ? { id: "user-1", email: "teco@example.com" } : options.activeRecipient;
+  const recipient = options.activeRecipient === undefined
+    ? { id: "user-1", email: "teco@example.com", passwordHash: "password-hash:senha-atual-segura" }
+    : options.activeRecipient;
+  const basePasswordHasher: PasswordHasher = options.passwordHasher ?? {
+    hash: async (password) => `password-hash:${password}`,
+    compare: async (password, passwordHash) => passwordHash === `password-hash:${password}`,
+  };
+  const passwordHasher: PasswordHasher = {
+    hash: (password) => basePasswordHasher.hash(password),
+    compare: async (password, passwordHash) => {
+      passwordCompareCalls += 1;
+      return basePasswordHasher.compare(password, passwordHash);
+    },
+  };
   const transaction: MemoryPasswordResetTransaction = {
     challenges: {
       save: async (value) => { challenge = value; },
@@ -111,6 +142,9 @@ function setup(options: { activeRecipient?: { id: string; email: string } | null
         return true;
       },
       markFailed: async (id) => { if (challenge?.id === id) challengeFailed = true; },
+      findLatestByPurposeAndEmail: async () => null,
+      countByPurposeAndEmailSince: async () => 0,
+      invalidateOpenByPurposeAndEmail: async () => 0,
     },
     refreshTokens: {
       save: async () => undefined,
@@ -120,7 +154,7 @@ function setup(options: { activeRecipient?: { id: string; email: string } | null
       revokeAllFromUser: async (userId, _at, reason) => { revoked.push({ userId, reason }); },
     },
     users: {
-      findActivePasswordResetRecipient: async () => recipient,
+      findActivePasswordResetRecipient: async () => recipient ? { id: recipient.id, email: recipient.email } : null,
       findActivePasswordResetRecipientById: async (id) => id === recipient?.id ? recipient : null,
       changePasswordHash: async (_id, hash) => { changedPasswordHash = hash; },
     },
@@ -129,16 +163,25 @@ function setup(options: { activeRecipient?: { id: string; email: string } | null
   const service = new AuthService(
     transaction.refreshTokens,
     { hash: async (token) => `hash:${token}`, matches: async (token, expected) => expected === `hash:${token}` },
-    { hash: async (password) => `password-hash:${password}`, compare: async () => false },
+    passwordHasher,
     transaction.users as unknown as UserService,
-    { signAccessToken: async () => "", signRefreshToken: async () => "", verifyAccessToken: async () => { throw new Error("Não esperado."); }, verifyRefreshToken: async () => { throw new Error("Não esperado."); } },
-    prisma,
     {
-      challengeRepository: transaction.challenges,
+      signAccessToken: async () => "",
+      signRefreshToken: async () => "",
+      signOnboardingToken: async () => "",
+      verifyAccessToken: async () => { throw new Error("Não esperado."); },
+      verifyRefreshToken: async () => { throw new Error("Não esperado."); },
+      verifyOnboardingToken: async () => { throw new Error("Não esperado."); },
+    },
+    prisma,
+    transaction.challenges,
+    {
       emailProvider: {
         sendPasswordReset: async (input) => { if (options.failEmail) throw new Error("Falha do provedor."); emails.push(input.email); sentResetUrls.push(input.resetUrl); },
         sendPasswordChanged: async (input) => { emails.push(input.email); },
         sendAccountReactivation: async (input) => { emails.push(input.email); sentResetUrls.push(input.reactivationUrl); },
+        sendMfaCode: async () => undefined,
+        sendFriendRequest: async () => undefined,
       },
       tokenGenerator: { generate: () => "secret-token" },
       rateLimiter: new InMemoryPasswordResetRateLimiter(),
@@ -153,6 +196,7 @@ function setup(options: { activeRecipient?: { id: string; email: string } | null
     get challengeAttempts() { return challengeAttempts; },
     get challengeCompleted() { return challengeCompleted; },
     get changedPasswordHash() { return changedPasswordHash; },
+    get passwordCompareCalls() { return passwordCompareCalls; },
     revoked,
     emails,
     sentResetUrls,
@@ -222,6 +266,101 @@ test("confirmação concorrente consome o desafio uma única vez", async () => {
   assert.equal(results.filter((result) => result.status === "rejected").length, 1);
   assert.equal(fixture.revoked.length, 1);
   assert.equal(fixture.changedPasswordHash, "password-hash:nova-senha-segura");
+});
+
+test("confirmação bloqueia nova senha igual à senha atual sem consumir o desafio", async () => {
+  const fixture = setup();
+  await fixture.service.requestPasswordReset({ email: "teco@example.com", metadata });
+  const challengeId = fixture.challenge!.id;
+
+  await assert.rejects(
+    fixture.service.confirmPasswordReset({
+      token: `${challengeId}.secret-token`,
+      password: "senha-atual-segura",
+      passwordConfirmation: "senha-atual-segura",
+      metadata,
+    }),
+    (error: unknown) => {
+      assert.ok(error instanceof AppError);
+      assert.equal(error.status, 400);
+      assert.equal(error.code, ErrorCode.VALIDATION_ERROR);
+      assert.equal(error.message, "A nova senha não pode ser igual à senha atual.");
+      return true;
+    },
+  );
+
+  assert.equal(fixture.passwordCompareCalls, 1);
+  assert.equal(fixture.challengeCompleted, false);
+  assert.equal(fixture.challengeFailed, false);
+  assert.equal(fixture.changedPasswordHash, null);
+  assert.deepEqual(fixture.revoked, []);
+  assert.deepEqual(fixture.emails, ["teco@example.com"]);
+
+  await fixture.service.confirmPasswordReset({
+    token: `${challengeId}.secret-token`,
+    password: "outra-senha-segura",
+    passwordConfirmation: "outra-senha-segura",
+    metadata,
+  });
+
+  assert.equal(fixture.challengeCompleted, true);
+  assert.equal(fixture.changedPasswordHash, "password-hash:outra-senha-segura");
+  assert.deepEqual(fixture.revoked, [{ userId: "user-1", reason: RefreshTokenRevokeReason.PASSWORD_RESET }]);
+  assert.deepEqual(fixture.emails, ["teco@example.com", "teco@example.com"]);
+});
+
+test("confirmação com segredo inválido não compara hash de senha", async () => {
+  const fixture = setup();
+  await fixture.service.requestPasswordReset({ email: "teco@example.com", metadata });
+  const challengeId = fixture.challenge!.id;
+
+  await assert.rejects(
+    fixture.service.confirmPasswordReset({
+      token: `${challengeId}.segredo-invalido`,
+      password: "senha-atual-segura",
+      passwordConfirmation: "senha-atual-segura",
+      metadata,
+    }),
+    (error: unknown) => {
+      assert.ok(error instanceof AppError);
+      assert.equal(error.status, 400);
+      assert.equal(error.message, "Token de recuperação inválido ou expirado.");
+      return true;
+    },
+  );
+
+  assert.equal(fixture.passwordCompareCalls, 0);
+  assert.equal(fixture.challengeAttempts, 1);
+});
+
+test("comparação com hash bcrypt real bloqueia reutilização da última senha", async () => {
+  const bcryptHasher = new BcryptPasswordHasher(4);
+  const currentHash = await bcryptHasher.hash("MinhaSenha#2026");
+  const fixture = setup({
+    activeRecipient: { id: "user-1", email: "teco@example.com", passwordHash: currentHash },
+    passwordHasher: bcryptHasher,
+  });
+
+  await fixture.service.requestPasswordReset({ email: "teco@example.com", metadata });
+  const challengeId = fixture.challenge!.id;
+
+  await assert.rejects(
+    fixture.service.confirmPasswordReset({
+      token: `${challengeId}.secret-token`,
+      password: "MinhaSenha#2026",
+      passwordConfirmation: "MinhaSenha#2026",
+      metadata,
+    }),
+    (error: unknown) => {
+      assert.ok(error instanceof AppError);
+      assert.equal(error.status, 400);
+      assert.equal(error.code, ErrorCode.VALIDATION_ERROR);
+      return true;
+    },
+  );
+
+  assert.equal(fixture.challengeCompleted, false);
+  assert.equal(fixture.changedPasswordHash, null);
 });
 
 test("limitador bloqueia novos endereços no teto de 10.000 chaves e libera janela expirada", () => {

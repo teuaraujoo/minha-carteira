@@ -147,7 +147,7 @@ export const authPaths: Record<string, OpenApiPathItem> = {
       operationId: "confirmPasswordReset",
       tags: ["Autenticação"],
       summary: "Confirma redefinição de senha com token",
-      description: "Atualiza a senha do usuário usando o token de redefinição recebido.",
+      description: "Atualiza a senha do usuário usando o token de redefinição recebido. Bloqueia a redefinição quando a nova senha coincide com a senha atual.",
       security: csrfSecurity,
       requestBody: jsonRequestBody(confirmPasswordResetSchema, "Token e nova senha."),
       responses: {

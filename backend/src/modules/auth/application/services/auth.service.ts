@@ -161,9 +161,13 @@ export class AuthService {
 
       const recipient = await transaction.user.findFirst({
         where: { id: subjectId, status: PrismaUserStatus.ACTIVE },
-        select: { email: true },
+        select: { email: true, passwordHash: true },
       });
       if (!recipient) return null;
+
+      if (await this.passwordHasher.compare(input.password, recipient.passwordHash)) {
+        throw samePasswordAsCurrent();
+      }
 
       if (!await challenges.completeIfUsable(challengeId, {
         issued: challenge.metadata.issued,
@@ -824,6 +828,14 @@ function invalidResetToken(): AppError {
     status: 400,
     code: ErrorCode.VALIDATION_ERROR,
     message: "Token de recuperação inválido ou expirado.",
+  });
+}
+
+function samePasswordAsCurrent(): AppError {
+  return new AppError({
+    status: 400,
+    code: ErrorCode.VALIDATION_ERROR,
+    message: "A nova senha não pode ser igual à senha atual.",
   });
 }
 
