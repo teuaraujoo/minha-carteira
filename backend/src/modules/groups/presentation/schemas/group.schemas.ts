@@ -32,6 +32,7 @@ export const listGroupsQuerySchema = z.object({
 export const createGroupSchema = z.object({
   name: z.string().trim().min(2, "O nome do grupo deve ter pelo menos 2 caracteres.").max(80),
   description: z.string().trim().max(255).nullable().optional(),
+  icon: z.string().trim().min(1).max(40).nullable().optional(),
   goal: moneyAmountSchema.nullable().optional(),
   targetDate: z.coerce.date().nullable().optional(),
   inviteeIds: z.array(z.string().uuid("Identificador de amigo inválido.")).max(50).optional(),
@@ -42,6 +43,7 @@ export const createGroupFromGoalSchema = z
     goalId: z.string().uuid("O identificador da meta deve ser um UUID válido."),
     name: z.string().trim().min(2, "O nome do grupo deve ter pelo menos 2 caracteres.").max(80).optional(),
     description: z.string().trim().max(255).nullable().optional(),
+    icon: z.string().trim().min(1).max(40).nullable().optional(),
     goal: moneyAmountSchema.nullable().optional(),
     targetDate: strictDateSchema.nullable().optional(),
     inviteeIds: z.array(z.string().uuid("Identificador de amigo inválido.")).max(50).optional(),
@@ -51,6 +53,7 @@ export const createGroupFromGoalSchema = z
 export const updateGroupSchema = z.object({
   name: z.string().trim().min(2, "O nome do grupo deve ter pelo menos 2 caracteres.").max(80).optional(),
   description: z.string().trim().max(255).nullable().optional(),
+  icon: z.string().trim().min(1).max(40).nullable().optional(),
   goal: moneyAmountSchema.nullable().optional(),
   targetDate: z.coerce.date().nullable().optional(),
   status: z.nativeEnum(GroupStatus).optional(),

@@ -26,6 +26,7 @@ interface StoredGoalRow {
   userId: string;
   name: string;
   description: string | null;
+  icon?: string | null;
   targetAmount: number | null;
   currentAmount: number;
   targetDate: Date | null;
@@ -52,6 +53,7 @@ interface StoredGroupRow {
   ownerId: string;
   name: string;
   description: string | null;
+  icon: string | null;
   goal: number | null;
   amount: number;
   targetDate: Date | null;
@@ -139,6 +141,7 @@ function createTransactionalPrismaMock(options: {
           ownerId: string;
           name: string;
           description: string | null;
+          icon?: string | null;
           goal: number | null;
           amount: number;
           targetDate: Date | null;
@@ -161,6 +164,7 @@ function createTransactionalPrismaMock(options: {
           ownerId: data.ownerId,
           name: data.name,
           description: data.description,
+          icon: data.icon ?? null,
           goal: data.goal,
           amount: data.amount,
           targetDate: data.targetDate,

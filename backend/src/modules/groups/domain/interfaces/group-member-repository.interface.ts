@@ -17,6 +17,7 @@ export interface PendingGroupInviteRecord {
     id: string;
     name: string;
     description: string | null;
+    icon: string | null;
     goal: number | null;
     amount: number;
     targetDate: Date | null;

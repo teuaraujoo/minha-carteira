@@ -5,6 +5,7 @@ export interface GroupProps {
   ownerId: string;
   name: string;
   description: string | null;
+  icon: string | null;
   goal: number | null;
   amount: number;
   targetDate: Date | null;
@@ -18,6 +19,7 @@ export class Group {
   readonly ownerId: string;
   readonly name: string;
   readonly description: string | null;
+  readonly icon: string | null;
   readonly goal: number | null;
   readonly amount: number;
   readonly targetDate: Date | null;
@@ -30,6 +32,7 @@ export class Group {
     this.ownerId = props.ownerId;
     this.name = props.name;
     this.description = props.description;
+    this.icon = props.icon;
     this.goal = props.goal;
     this.amount = props.amount;
     this.targetDate = props.targetDate;

@@ -217,6 +217,7 @@ export class PrismaGroupMemberRepository implements IGroupMemberRepository {
           id: row.group.id,
           name: row.group.name,
           description: row.group.description,
+          icon: row.group.icon ?? null,
           goal: row.group.goal !== null ? Number(row.group.goal) : null,
           amount: Number(row.group.amount),
           targetDate: row.group.targetDate,

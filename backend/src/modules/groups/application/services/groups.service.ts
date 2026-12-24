@@ -32,6 +32,7 @@ function toGroupSummaryDto(record: GroupListRecord): GroupSummaryDto {
     ownerId: group.ownerId,
     name: group.name,
     description: group.description,
+    icon: group.icon,
     goal: group.goal,
     amount: group.amount,
     progressPercentage: group.getProgressPercentage(),
@@ -113,6 +114,7 @@ export class GroupsService {
     ownerId: string;
     name: string;
     description?: string | null;
+    icon?: string | null;
     goal?: number | null;
     targetDate?: Date | null;
     inviteeIds?: string[];
@@ -128,6 +130,7 @@ export class GroupsService {
       ownerMemberId: randomUUID(),
       name: params.name.trim(),
       description: params.description !== undefined ? (params.description?.trim() || null) : null,
+      icon: params.icon !== undefined ? (params.icon?.trim() || null) : null,
       goal: params.goal ?? null,
       targetDate: params.targetDate ?? null,
       inviteeMembers: uniqueInvitees.map((userId) => ({ id: randomUUID(), userId })),
@@ -141,6 +144,7 @@ export class GroupsService {
     goalId: string;
     name?: string;
     description?: string | null;
+    icon?: string | null;
     goal?: number | null;
     targetDate?: Date | null;
     inviteeIds?: string[];
@@ -159,6 +163,7 @@ export class GroupsService {
       ...(params.description !== undefined
         ? { description: params.description?.trim() || null }
         : {}),
+      ...(params.icon !== undefined ? { icon: params.icon?.trim() || null } : {}),
       ...(params.goal !== undefined ? { goal: params.goal } : {}),
       ...(params.targetDate !== undefined ? { targetDate: params.targetDate } : {}),
       inviteeMembers: uniqueInvitees.map((userId) => ({ id: randomUUID(), userId })),
@@ -208,6 +213,7 @@ export class GroupsService {
         groupId: item.group.id,
         groupName: item.group.name,
         groupDescription: item.group.description,
+        groupIcon: item.group.icon,
         goal: item.group.goal,
         amount: item.group.amount,
         targetDate: item.group.targetDate ? item.group.targetDate.toISOString() : null,
@@ -245,6 +251,7 @@ export class GroupsService {
     userId: string;
     name?: string;
     description?: string | null;
+    icon?: string | null;
     goal?: number | null;
     targetDate?: Date | null;
     status?: GroupStatus;
@@ -278,6 +285,7 @@ export class GroupsService {
       id: params.groupId,
       ...(params.name !== undefined ? { name: params.name.trim() } : {}),
       ...(params.description !== undefined ? { description: params.description?.trim() || null } : {}),
+      ...(params.icon !== undefined ? { icon: params.icon?.trim() || null } : {}),
       ...(params.goal !== undefined ? { goal: params.goal } : {}),
       ...(params.targetDate !== undefined ? { targetDate: params.targetDate } : {}),
       ...(params.status !== undefined ? { status: params.status } : {}),

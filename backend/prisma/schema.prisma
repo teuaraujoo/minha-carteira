@@ -411,6 +411,7 @@ model Group {
   ownerId     String      @map("owner_id") @db.Uuid
   name        String      @db.VarChar(80)
   description String?     @db.VarChar(255)
+  icon        String?     @db.VarChar(40)
   goal        Decimal?    @db.Decimal(14, 2)
   amount      Decimal     @default(0) @db.Decimal(14, 2)
   targetDate  DateTime?   @map("target_date")

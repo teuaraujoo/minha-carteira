@@ -13,6 +13,7 @@ export interface CreateGroupInput {
   ownerMemberId: string;
   name: string;
   description: string | null;
+  icon: string | null;
   goal: number | null;
   targetDate: Date | null;
   inviteeMembers: Array<{ id: string; userId: string }>;
@@ -25,6 +26,7 @@ export interface CreateGroupFromGoalInput {
   goalId: string;
   name?: string;
   description?: string | null;
+  icon?: string | null;
   goal?: number | null;
   targetDate?: Date | null;
   inviteeMembers: Array<{ id: string; userId: string }>;
@@ -34,6 +36,7 @@ export interface UpdateGroupInput {
   id: string;
   name?: string;
   description?: string | null;
+  icon?: string | null;
   goal?: number | null;
   targetDate?: Date | null;
   status?: GroupStatus;

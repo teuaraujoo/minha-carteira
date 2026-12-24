@@ -10,6 +10,7 @@ export interface GroupSummaryDto {
   ownerId: string;
   name: string;
   description: string | null;
+  icon: string | null;
   goal: number | null;
   amount: number;
   progressPercentage: number | null;
@@ -45,6 +46,7 @@ export interface PendingGroupInviteDto {
   groupId: string;
   groupName: string;
   groupDescription: string | null;
+  groupIcon: string | null;
   goal: number | null;
   amount: number;
   targetDate: string | null;

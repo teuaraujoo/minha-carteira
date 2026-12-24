@@ -16,6 +16,7 @@ function mapGroup(row: {
   ownerId: string;
   name: string;
   description: string | null;
+  icon?: string | null;
   goal: { toNumber?: () => number } | number | string | null;
   amount: { toNumber?: () => number } | number | string;
   targetDate: Date | null;
@@ -28,6 +29,7 @@ function mapGroup(row: {
     ownerId: row.ownerId,
     name: row.name,
     description: row.description,
+    icon: row.icon ?? null,
     goal: row.goal !== null ? Number(row.goal) : null,
     amount: Number(row.amount),
     targetDate: row.targetDate,
@@ -48,6 +50,7 @@ export class PrismaGroupRepository implements IGroupRepository {
         ownerId: input.ownerId,
         name: input.name,
         description: input.description,
+        icon: input.icon,
         goal: input.goal,
         amount: 0,
         targetDate: input.targetDate,
@@ -147,6 +150,8 @@ export class PrismaGroupRepository implements IGroupRepository {
       const effectiveName = input.name !== undefined ? input.name : goalRow.name;
       const effectiveDescription =
         input.description !== undefined ? input.description : goalRow.description;
+      const effectiveIcon =
+        input.icon !== undefined ? input.icon : (goalRow.icon ?? null);
       const effectiveGoal = input.goal !== undefined ? input.goal : originalTargetAmount;
       const effectiveTargetDate =
         input.targetDate !== undefined ? input.targetDate : goalRow.targetDate;
@@ -158,6 +163,7 @@ export class PrismaGroupRepository implements IGroupRepository {
           ownerId: input.ownerId,
           name: effectiveName,
           description: effectiveDescription,
+          icon: effectiveIcon,
           goal: effectiveGoal,
           amount: currentAmount,
           targetDate: effectiveTargetDate,
@@ -356,6 +362,7 @@ export class PrismaGroupRepository implements IGroupRepository {
       data: {
         ...(input.name !== undefined ? { name: input.name } : {}),
         ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.icon !== undefined ? { icon: input.icon } : {}),
         ...(input.goal !== undefined ? { goal: input.goal } : {}),
         ...(input.targetDate !== undefined ? { targetDate: input.targetDate } : {}),
         ...(input.status !== undefined ? { status: input.status } : {}),

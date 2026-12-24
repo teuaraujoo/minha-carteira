@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "groups" ADD COLUMN IF NOT EXISTS "icon" VARCHAR(40);
