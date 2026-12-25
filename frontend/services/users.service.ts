@@ -11,6 +11,8 @@ export interface UserProfileDto {
   role: string;
   status: string;
   capabilities: string[];
+  allowFriendRequests: boolean;
+  allowGroupInvites: boolean;
   createdAt: string;
   updatedAt: string;
   inactivatedAt: string | null;
@@ -23,6 +25,8 @@ export interface UserProfileDto {
 export interface UpdateUserProfilePayload {
   name?: string;
   phone?: string;
+  allowFriendRequests?: boolean;
+  allowGroupInvites?: boolean;
 }
 
 export interface UploadProfileImageResponse {
