@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {
   Eye,
@@ -15,11 +16,15 @@ import {
 import { AccountFormDialog } from "@/components/accounts/account-form-dialog";
 import { AccountPreviewPanel } from "@/components/accounts/account-preview-panel";
 import { AccountWalletStack } from "@/components/accounts/account-wallet-stack";
-import { AppShell } from "@/components/app-shell";
 import { AnimatedMetricNumber } from "@/components/ui/animated-metric-number";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  invalidateAccountsAndDashboard,
+  useAccountsQuery,
+  useCategoriesQuery,
+} from "@/hooks/use-app-queries";
 import {
   toggleHideValuesPreference,
   useHideValuesPreference,
@@ -32,10 +37,6 @@ import {
 } from "@/services/accounts.service";
 import { ApiClientError } from "@/services/api-client";
 import {
-  categoriesService,
-  type CategoryDto,
-} from "@/services/categories.service";
-import {
   transactionsService,
   type TransactionDto,
 } from "@/services/transactions.service";
@@ -45,12 +46,15 @@ type ViewMode = "stack" | "grid";
 
 export default function AccountsPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const hideValues = useHideValuesPreference();
 
-  const [accounts, setAccounts] = useState<AccountDto[]>([]);
-  const [categories, setCategories] = useState<CategoryDto[]>([]);
-  const [loadingAccounts, setLoadingAccounts] = useState(true);
-  const [refreshTick, setRefreshTick] = useState(0);
+  const {
+    accounts,
+    isLoading: loadingAccounts,
+    error: accountsError,
+  } = useAccountsQuery();
+  const { categories } = useCategoriesQuery();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ACTIVE");
   const [viewMode, setViewMode] = useState<ViewMode>("stack");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -63,37 +67,14 @@ export default function AccountsPage() {
   const [accountToEdit, setAccountToEdit] = useState<AccountDto | null>(null);
 
   const reloadAccounts = useCallback(() => {
-    setRefreshTick((prev) => prev + 1);
-  }, []);
+    void invalidateAccountsAndDashboard(queryClient);
+  }, [queryClient]);
 
   useEffect(() => {
-    let active = true;
-    Promise.all([
-      accountsService.listAccounts({ pageSize: 100 }),
-      categoriesService.listCategories({ pageSize: 100 }),
-    ])
-      .then(([accountsRes, categoriesRes]) => {
-        if (!active) return;
-        setAccounts(accountsRes.items);
-        setCategories(categoriesRes.items);
-        setSelectedId((prev) => prev ?? accountsRes.items[0]?.id ?? null);
-      })
-      .catch((error) => {
-        if (!active) return;
-        if (error instanceof ApiClientError && error.status !== 401) {
-          toast.error(error.message);
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setLoadingAccounts(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [refreshTick]);
+    if (accountsError instanceof ApiClientError && accountsError.status !== 401) {
+      toast.error(accountsError.message);
+    }
+  }, [accountsError]);
 
   const categoriesById = useMemo(
     () => new Map(categories.map((category) => [category.id, category])),
@@ -165,7 +146,7 @@ export default function AccountsPage() {
   };
 
   return (
-    <AppShell>
+    <>
       <section aria-label="Contas financeiras" className="mx-auto w-full max-w-[1440px] space-y-6">
         {/* Cabeçalho consolidado com saldo total, filtros e ações */}
         <Card size="sm">
@@ -409,6 +390,6 @@ export default function AccountsPage() {
           reloadAccounts();
         }}
       />
-    </AppShell>
+    </>
   );
 }

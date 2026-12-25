@@ -5,7 +5,6 @@ import { Eye, EyeOff, Plus, RotateCcw, Search } from "lucide-react";
 import toast from "react-hot-toast";
 
 import { AccountMetricCard } from "@/components/accounts/account-metric-card";
-import { AppShell } from "@/components/app-shell";
 import { RecurringTransactionFormDialog } from "@/components/recurring-transactions/recurring-transaction-form-dialog";
 import { RecurringTransactionsGrid } from "@/components/recurring-transactions/recurring-transactions-grid";
 import { Badge } from "@/components/ui/badge";
@@ -27,17 +26,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAccountsQuery, useCategoriesQuery } from "@/hooks/use-app-queries";
 import {
   toggleHideValuesPreference,
   useHideValuesPreference,
 } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
-import { accountsService, type AccountDto } from "@/services/accounts.service";
 import { ApiClientError } from "@/services/api-client";
-import {
-  categoriesService,
-  type CategoryDto,
-} from "@/services/categories.service";
 import {
   recurringTransactionsService,
   type ListRecurringTransactionsMetaDto,
@@ -73,8 +68,8 @@ const PAGE_SIZE = 50;
 export default function RecurringTransactionsPage() {
   const hideValues = useHideValuesPreference();
 
-  const [accounts, setAccounts] = useState<AccountDto[]>([]);
-  const [categories, setCategories] = useState<CategoryDto[]>([]);
+  const { accounts } = useAccountsQuery();
+  const { categories } = useCategoriesQuery();
   const [recurringTransactions, setRecurringTransactions] = useState<
     RecurringTransactionDto[]
   >([]);
@@ -127,26 +122,6 @@ export default function RecurringTransactionsPage() {
     ];
     return [field, order];
   }, [sortOption]);
-
-  useEffect(() => {
-    let active = true;
-    Promise.all([
-      accountsService.listAccounts({ pageSize: 100 }),
-      categoriesService.listCategories({ pageSize: 100 }),
-    ])
-      .then(([accountsRes, categoriesRes]) => {
-        if (!active) return;
-        setAccounts(accountsRes.items);
-        setCategories(categoriesRes.items);
-      })
-      .catch(() => {
-        // Erros de autenticação são tratados no apiClient.
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const reloadRecurringTransactions = useCallback(() => {
     setRefreshTick((prev) => prev + 1);
@@ -311,11 +286,10 @@ export default function RecurringTransactionsPage() {
   };
 
   return (
-    <AppShell>
-      <section
-        aria-label="Transações recorrentes"
-        className="mx-auto w-full max-w-[1440px] space-y-6"
-      >
+    <section
+      aria-label="Transações recorrentes"
+      className="mx-auto w-full max-w-[1440px] space-y-6"
+    >
         {/* Cabeçalho consolidado com filtro de status, ocultar valores, ação e métricas */}
         <Card size="sm">
           <CardContent className="space-y-4">
@@ -679,7 +653,6 @@ export default function RecurringTransactionsPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-      </section>
-    </AppShell>
+    </section>
   );
 }

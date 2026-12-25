@@ -26,10 +26,13 @@ import { NotificationsBell } from "@/components/notifications/notifications-bell
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "react-hot-toast";
 import { WhatsappSupportCard } from "@/components/whatsapp-support-card";
+import { useCurrentUserQuery } from "@/hooks/use-app-queries";
+import { queryKeys } from "@/lib/query-keys";
 import { authService } from "@/services/auth.service";
-import { usersService, type UserProfileDto } from "@/services/users.service";
+import type { UserProfileDto } from "@/services/users.service";
 import { cn } from "@/lib/utils";
 
 const navigationItems = [
@@ -96,8 +99,9 @@ function subscribeSidebarCollapsed(listener: () => void): () => void {
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const { data: currentUser = null } = useCurrentUserQuery();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [currentUser, setCurrentUser] = useState<UserProfileDto | null>(null);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const collapsed = useSyncExternalStore(
@@ -107,38 +111,20 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    let active = true;
-    usersService
-      .getMe()
-      .then((user) => {
-        if (active) setCurrentUser(user);
-      })
-      .catch(() => {
-        // Erros 401 já redirecionam automaticamente via apiClient.
-      });
-
     const handleProfileUpdated = (event: Event) => {
       const customEvent = event as CustomEvent<UserProfileDto | undefined>;
       if (customEvent.detail) {
-        setCurrentUser(customEvent.detail);
+        queryClient.setQueryData(queryKeys.me, customEvent.detail);
         return;
       }
-      usersService
-        .getMe()
-        .then((user) => {
-          if (active) setCurrentUser(user);
-        })
-        .catch(() => {
-          // Ignora falha silenciosa durante atualização de cabeçalho.
-        });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.me });
     };
 
     window.addEventListener("mc:user-profile-updated", handleProfileUpdated);
     return () => {
-      active = false;
       window.removeEventListener("mc:user-profile-updated", handleProfileUpdated);
     };
-  }, []);
+  }, [queryClient]);
 
   useEffect(() => {
     if (!mobileOpen) return;

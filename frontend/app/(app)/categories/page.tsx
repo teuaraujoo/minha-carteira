@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Plus, RotateCcw, Search } from "lucide-react";
 import toast from "react-hot-toast";
 
 import { AccountMetricCard } from "@/components/accounts/account-metric-card";
-import { AppShell } from "@/components/app-shell";
 import type { CategoryStatus } from "@/components/categories/category-catalog";
 import { CategoriesTable } from "@/components/categories/categories-table";
 import { CategoryDeleteDialog } from "@/components/categories/category-delete-dialog";
@@ -14,6 +14,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  invalidateCategoriesAndDashboard,
+  useCategoriesQuery,
+} from "@/hooks/use-app-queries";
 import { cn } from "@/lib/utils";
 import { ApiClientError } from "@/services/api-client";
 import {
@@ -25,18 +29,17 @@ import {
 type StatusFilter = CategoryStatus | "ALL";
 
 export default function CategoriesPage() {
-  const [categories, setCategories] = useState<CategoryDto[]>([]);
-  const [meta, setMeta] = useState<ListCategoriesMetaDto>({
-    page: 1,
-    pageSize: 100,
-    total: 0,
-    totalPages: 1,
-    activeCount: 0,
-    inactiveCount: 0,
-    customCount: 0,
-  });
+  const queryClient = useQueryClient();
+  const {
+    data: allCategoriesResponse,
+    error: categoriesError,
+  } = useCategoriesQuery();
+
+  const [remoteCategories, setRemoteCategories] = useState<CategoryDto[]>([]);
+  const [remoteMeta, setRemoteMeta] = useState<ListCategoriesMetaDto | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ACTIVE");
   const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
   const [refreshTick, setRefreshTick] = useState(0);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [categoryToEdit, setCategoryToEdit] = useState<CategoryDto | null>(
@@ -46,23 +49,45 @@ export default function CategoriesPage() {
     null,
   );
 
-  const reloadCategories = useCallback(() => {
-    setRefreshTick((prev) => prev + 1);
-  }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearchTerm(searchTerm.trim());
+    }, 300);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [searchTerm]);
 
   useEffect(() => {
+    if (categoriesError instanceof ApiClientError && categoriesError.status !== 401) {
+      toast.error(categoriesError.message);
+    }
+  }, [categoriesError]);
+
+  const canFilterLocally =
+    Boolean(allCategoriesResponse) &&
+    (allCategoriesResponse?.meta?.total ?? 0) <=
+      (allCategoriesResponse?.meta?.pageSize ?? 100);
+
+  const reloadCategories = useCallback(() => {
+    setRefreshTick((prev) => prev + 1);
+    void invalidateCategoriesAndDashboard(queryClient);
+  }, [queryClient]);
+
+  useEffect(() => {
+    if (canFilterLocally) return;
     let active = true;
     categoriesService
       .listCategories({
         pageSize: 100,
         status: statusFilter === "ALL" ? undefined : statusFilter,
-        search: searchTerm.trim() || undefined,
+        search: debouncedSearchTerm || undefined,
       })
       .then((response) => {
         if (!active) return;
-        setCategories(response.items);
+        setRemoteCategories(response.items);
         if (response.meta) {
-          setMeta(response.meta);
+          setRemoteMeta(response.meta);
         }
       })
       .catch((error) => {
@@ -75,13 +100,51 @@ export default function CategoriesPage() {
     return () => {
       active = false;
     };
-  }, [statusFilter, searchTerm, refreshTick]);
+  }, [canFilterLocally, statusFilter, debouncedSearchTerm, refreshTick]);
+
+  const filteredCategories = useMemo(() => {
+    if (!canFilterLocally) return remoteCategories;
+    const allItems = allCategoriesResponse?.items ?? [];
+    const normalizedSearch = debouncedSearchTerm.toLowerCase();
+    return allItems.filter((item) => {
+      if (statusFilter !== "ALL" && item.status !== statusFilter) return false;
+      if (normalizedSearch && !item.name.toLowerCase().includes(normalizedSearch)) {
+        return false;
+      }
+      return true;
+    });
+  }, [
+    allCategoriesResponse?.items,
+    canFilterLocally,
+    debouncedSearchTerm,
+    remoteCategories,
+    statusFilter,
+  ]);
+
+  const meta: ListCategoriesMetaDto = canFilterLocally
+    ? {
+        page: 1,
+        pageSize: 100,
+        total: filteredCategories.length,
+        totalPages: 1,
+        activeCount: allCategoriesResponse?.meta?.activeCount ?? 0,
+        inactiveCount: allCategoriesResponse?.meta?.inactiveCount ?? 0,
+        customCount: allCategoriesResponse?.meta?.customCount ?? 0,
+      }
+    : (remoteMeta ?? {
+        page: 1,
+        pageSize: 100,
+        total: 0,
+        totalPages: 1,
+        activeCount: 0,
+        inactiveCount: 0,
+        customCount: 0,
+      });
 
   const activeCount = meta.activeCount;
   const inactiveCount = meta.inactiveCount;
   const customCount = meta.customCount;
   const totalCount = activeCount + inactiveCount;
-  const filteredCategories = categories;
 
   const hasActiveFilters = Boolean(
     searchTerm.trim() || statusFilter !== "ACTIVE",
@@ -89,6 +152,7 @@ export default function CategoriesPage() {
 
   const clearFilters = () => {
     setSearchTerm("");
+    setDebouncedSearchTerm("");
     setStatusFilter("ACTIVE");
   };
 
@@ -129,11 +193,10 @@ export default function CategoriesPage() {
   };
 
   return (
-    <AppShell>
-      <section
-        aria-label="Categorias financeiras"
-        className="mx-auto w-full max-w-[1440px] space-y-6"
-      >
+    <section
+      aria-label="Categorias financeiras"
+      className="mx-auto w-full max-w-[1440px] space-y-6"
+    >
         {/* Cabeçalho consolidado com filtro de status, ação e métricas */}
         <Card size="sm">
           <CardContent className="space-y-4">
@@ -306,7 +369,6 @@ export default function CategoriesPage() {
           }}
           onDeleted={reloadCategories}
         />
-      </section>
-    </AppShell>
+    </section>
   );
 }

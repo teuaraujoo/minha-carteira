@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {
   AlertTriangle,
@@ -36,6 +37,10 @@ import { TransactionFormDialog } from "@/components/transactions/transaction-for
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import { Badge } from "@/components/ui/badge";
 import {
+  invalidateAccountsAndDashboard,
+  useCategoriesQuery,
+} from "@/hooks/use-app-queries";
+import {
   toggleHideValuesPreference,
   useHideValuesPreference,
 } from "@/lib/formatters";
@@ -44,10 +49,6 @@ import {
   type AccountDetailDto,
 } from "@/services/accounts.service";
 import { ApiClientError } from "@/services/api-client";
-import {
-  categoriesService,
-  type CategoryDto,
-} from "@/services/categories.service";
 import {
   transactionsService,
   type TransactionDto,
@@ -148,6 +149,7 @@ function buildRecentCompetenceMonths(count = 6): Array<{ value: string; label: s
 
 export function AccountDetailView({ accountId }: { accountId: string }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const hideValues = useHideValuesPreference();
   const competenceOptions = useMemo(() => buildRecentCompetenceMonths(6), []);
 
@@ -156,7 +158,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
   );
   const [account, setAccount] = useState<AccountDetailDto | null>(null);
   const [accountTransactions, setAccountTransactions] = useState<TransactionDto[]>([]);
-  const [categories, setCategories] = useState<CategoryDto[]>([]);
+  const { categories } = useCategoriesQuery();
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -166,26 +168,18 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
 
   const reloadAccountDetails = useCallback(() => {
     setRefreshTick((prev) => prev + 1);
-  }, []);
+    void invalidateAccountsAndDashboard(queryClient);
+  }, [queryClient]);
 
+  // Busca métricas mensais da conta; troca de competência refaz apenas este endpoint.
   useEffect(() => {
     let active = true;
-    Promise.all([
-      accountsService.getAccountById(accountId, selectedMonth),
-      transactionsService.listTransactions({
-        accountId,
-        pageSize: 10,
-        sortBy: "transactionDate",
-        sortOrder: "desc",
-      }),
-      categoriesService.listCategories({ pageSize: 100 }),
-    ])
-      .then(([detail, txResult, categoriesResult]) => {
+    accountsService
+      .getAccountById(accountId, selectedMonth)
+      .then((detail) => {
         if (!active) return;
         setNotFound(false);
         setAccount(detail);
-        setAccountTransactions(txResult.items);
-        setCategories(categoriesResult.items);
       })
       .catch((error) => {
         if (!active) return;
@@ -206,6 +200,27 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
       active = false;
     };
   }, [accountId, selectedMonth, refreshTick]);
+
+  // Últimas movimentações da conta não dependem do mês selecionado no seletor de competência.
+  useEffect(() => {
+    let active = true;
+    transactionsService
+      .listTransactions({
+        accountId,
+        pageSize: 10,
+        sortBy: "transactionDate",
+        sortOrder: "desc",
+      })
+      .then((txResult) => {
+        if (!active) return;
+        setAccountTransactions(txResult.items);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+  }, [accountId, refreshTick]);
 
   const categoriesById = useMemo(
     () => new Map(categories.map((category) => [category.id, category])),
@@ -297,6 +312,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
   const handleDeleteAccount = async () => {
     try {
       await accountsService.deleteAccount(account.id);
+      await invalidateAccountsAndDashboard(queryClient);
       toast.success(`Conta "${account.name}" excluída permanentemente.`);
       setDeleteConfirmOpen(false);
       router.push("/accounts");

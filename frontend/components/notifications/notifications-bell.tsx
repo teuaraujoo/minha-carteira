@@ -121,7 +121,7 @@ export function NotificationsBell() {
 
     const intervalId = window.setInterval(() => {
       if (typeof document !== "undefined" && !document.hidden) {
-        void fetchNotifications(true);
+        void fetchNotifications(true, true);
       }
     }, POLL_INTERVAL_MS);
 

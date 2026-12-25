@@ -1,68 +1,61 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Plus, Target } from "lucide-react";
-import { AppShell } from "@/components/app-shell";
 import { GoalCard } from "@/components/goals/goal-card";
 import { GoalFormDialog } from "@/components/goals/goal-form-dialog";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  invalidateAfterGoalMutation,
+  useGoalsListQuery,
+} from "@/hooks/use-app-queries";
 import { ApiClientError } from "@/services/api-client";
 import {
   goalsService,
   type CreateGoalPayload,
   type GoalStatus,
-  type GoalSummaryDto,
 } from "@/services/goals.service";
 
 type StatusFilter = "ALL" | GoalStatus;
 
 export default function GoalsPage() {
-  const [goals, setGoals] = useState<GoalSummaryDto[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [createOpen, setCreateOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const refetch = useCallback(async (filter: StatusFilter = statusFilter) => {
-    try {
-      const res = await goalsService.listGoals(
-        filter === "ALL" ? undefined : filter,
-        1,
-        50,
-      );
-      setGoals(res.items);
-    } catch (error) {
-      toast.error(error instanceof ApiClientError ? error.message : "Erro ao carregar metas.");
-    } finally {
-      setLoading(false);
-    }
-  }, [statusFilter]);
+  const allGoalsQuery = useGoalsListQuery("ALL", true);
+  const canFilterLocally =
+    Boolean(allGoalsQuery.data) &&
+    (allGoalsQuery.data?.meta?.total ?? 0) <= (allGoalsQuery.data?.meta?.pageSize ?? 50);
 
-  useEffect(() => {
-    let active = true;
-    goalsService
-      .listGoals(statusFilter === "ALL" ? undefined : statusFilter, 1, 50)
-      .then((res) => {
-        if (active) setGoals(res.items);
-      })
-      .catch((error) => {
-        if (active) {
-          toast.error(error instanceof ApiClientError ? error.message : "Erro ao carregar metas.");
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [statusFilter]);
+  const filteredStatusQuery = useGoalsListQuery(
+    statusFilter,
+    statusFilter !== "ALL" && !canFilterLocally,
+  );
+
+  const goals = useMemo(() => {
+    if (statusFilter === "ALL") {
+      return allGoalsQuery.data?.items ?? [];
+    }
+    if (canFilterLocally) {
+      return (allGoalsQuery.data?.items ?? []).filter(
+        (goal) => goal.status === statusFilter,
+      );
+    }
+    return filteredStatusQuery.data?.items ?? [];
+  }, [allGoalsQuery.data?.items, canFilterLocally, filteredStatusQuery.data?.items, statusFilter]);
+
+  const loading =
+    statusFilter === "ALL" || canFilterLocally
+      ? allGoalsQuery.isLoading
+      : filteredStatusQuery.isLoading;
 
   function handleStatusFilterChange(value: string) {
-    setLoading(true);
     setStatusFilter(value as StatusFilter);
   }
 
@@ -72,7 +65,7 @@ export default function GoalsPage() {
       await goalsService.createGoal(payload);
       toast.success("Meta criada com sucesso!");
       setCreateOpen(false);
-      await refetch(statusFilter);
+      await invalidateAfterGoalMutation(queryClient);
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao criar meta.");
     } finally {
@@ -81,7 +74,7 @@ export default function GoalsPage() {
   }
 
   return (
-    <AppShell>
+    <>
       <div className="space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -143,6 +136,6 @@ export default function GoalsPage() {
         submitting={submitting}
         onSubmitCreate={handleCreateGoal}
       />
-    </AppShell>
+    </>
   );
 }

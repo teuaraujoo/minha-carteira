@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type FormEvent } from "react";
+import { useRef, useState, useSyncExternalStore, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {
   Camera,
@@ -23,6 +24,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useCurrentUserQuery } from "@/hooks/use-app-queries";
+import { queryKeys } from "@/lib/query-keys";
 import { ApiClientError, clearCsrfTokenCache } from "@/services/api-client";
 import { authService } from "@/services/auth.service";
 import { usersService, type UserProfileDto } from "@/services/users.service";
@@ -114,14 +117,24 @@ function formatMemberSince(isoDate: string | undefined): string {
 
 export function SettingsView() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [profile, setProfile] = useState<UserProfileDto | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const {
+    data: profile = null,
+    isLoading: loading,
+    error: profileQueryError,
+    refetch: refetchProfile,
+  } = useCurrentUserQuery();
 
-  const [nameInput, setNameInput] = useState("");
-  const [phoneInput, setPhoneInput] = useState("");
+  const loadError = profileQueryError
+    ? profileQueryError instanceof ApiClientError
+      ? profileQueryError.message
+      : "Não foi possível carregar suas configurações."
+    : null;
+
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const [phoneDraft, setPhoneDraft] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
 
@@ -135,56 +148,17 @@ export function SettingsView() {
 
   const activeTheme = useSyncExternalStore(subscribeTheme, readStoredTheme, () => "light");
 
-  const applyLoadedProfile = useCallback((loaded: UserProfileDto) => {
-    setProfile(loaded);
-    setNameInput(loaded.name);
-    setPhoneInput(formatBrazilianPhoneMask(loaded.phone));
+  const nameInput = nameDraft ?? profile?.name ?? "";
+  const phoneInput = phoneDraft ?? (profile ? formatBrazilianPhoneMask(profile.phone) : "");
+
+  function applyUpdatedProfile(updated: UserProfileDto) {
+    queryClient.setQueryData<UserProfileDto>(queryKeys.me, updated);
+    setNameDraft(null);
+    setPhoneDraft(null);
     setFailedAvatarUrl(null);
-  }, []);
-
-  const fetchProfile = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const data = await usersService.getMe();
-      applyLoadedProfile(data);
-    } catch (error) {
-      setLoadError(
-        error instanceof ApiClientError
-          ? error.message
-          : "Não foi possível carregar suas configurações.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [applyLoadedProfile]);
-
-  useEffect(() => {
-    let active = true;
-    usersService
-      .getMe()
-      .then((data) => {
-        if (!active) return;
-        applyLoadedProfile(data);
-      })
-      .catch((error) => {
-        if (!active) return;
-        setLoadError(
-          error instanceof ApiClientError
-            ? error.message
-            : "Não foi possível carregar suas configurações.",
-        );
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [applyLoadedProfile]);
-
-  function notifyProfileUpdated(updated: UserProfileDto) {
-    window.dispatchEvent(new CustomEvent<UserProfileDto>("mc:user-profile-updated", { detail: updated }));
+    window.dispatchEvent(
+      new CustomEvent<UserProfileDto>("mc:user-profile-updated", { detail: updated }),
+    );
   }
 
   async function handleImageSelected(event: ChangeEvent<HTMLInputElement>) {
@@ -209,8 +183,7 @@ export function SettingsView() {
         : await usersService.getMe();
 
       if (updatedProfile) {
-        applyLoadedProfile(updatedProfile);
-        notifyProfileUpdated(updatedProfile);
+        applyUpdatedProfile(updatedProfile);
       }
       toast.success("Foto de perfil atualizada com sucesso!");
     } catch (error) {
@@ -254,8 +227,7 @@ export function SettingsView() {
     try {
       setSavingProfile(true);
       const updated = await usersService.updateMe(payload);
-      applyLoadedProfile(updated);
-      notifyProfileUpdated(updated);
+      applyUpdatedProfile(updated);
       toast.success("Dados pessoais atualizados!");
     } catch (error) {
       const message =
@@ -330,7 +302,7 @@ export function SettingsView() {
           <CardDescription>{loadError ?? "Erro inesperado ao buscar perfil."}</CardDescription>
         </CardHeader>
         <CardContent>
-          <Button onClick={() => void fetchProfile()}>
+          <Button onClick={() => void refetchProfile()}>
             <RefreshCw className="mr-1.5 size-4" />
             Tentar novamente
           </Button>
@@ -431,7 +403,7 @@ export function SettingsView() {
                     <Input
                       id="settings-name"
                       value={nameInput}
-                      onChange={(event) => setNameInput(event.target.value)}
+                      onChange={(event) => setNameDraft(event.target.value)}
                       minLength={5}
                       maxLength={120}
                       required
@@ -446,7 +418,7 @@ export function SettingsView() {
                       type="tel"
                       value={phoneInput}
                       onChange={(event) =>
-                        setPhoneInput(formatBrazilianPhoneMask(event.target.value))
+                        setPhoneDraft(formatBrazilianPhoneMask(event.target.value))
                       }
                       placeholder="+55 (11) 99999-9999"
                       required
@@ -623,7 +595,7 @@ export function SettingsView() {
           <InvitePreferencesCard
             allowFriendRequests={profile.allowFriendRequests}
             allowGroupInvites={profile.allowGroupInvites}
-            onProfileUpdated={setProfile}
+            onProfileUpdated={applyUpdatedProfile}
           />
 
           {/* 7. Zona de Perigo */}

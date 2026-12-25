@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Figtree } from "next/font/google";
 import "./globals.css";
 import { NotificationsProvider } from "@/components/notifications/notifications-provider";
+import { QueryProvider } from "@/components/providers/query-provider";
 import { cn } from "@/lib/utils";
 
 const figtree = Figtree({ subsets: ["latin"], variable: "--font-figtree" });
@@ -28,7 +29,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-full">
-        <NotificationsProvider>{children}</NotificationsProvider>
+        <QueryProvider>
+          <NotificationsProvider>{children}</NotificationsProvider>
+        </QueryProvider>
       </body>
     </html>
   );

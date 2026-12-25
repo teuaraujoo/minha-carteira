@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Info, Loader2, Users } from "lucide-react";
 import { GROUP_ICON_OPTIONS } from "@/components/groups/group-catalog";
@@ -17,9 +18,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { invalidateAfterGoalMutation, useFriendsQuery } from "@/hooks/use-app-queries";
 import { formatCurrencyBRL } from "@/lib/formatters";
 import { ApiClientError } from "@/services/api-client";
-import { friendshipsService, type FriendshipDto } from "@/services/friendships.service";
 import type { GoalDetailDto } from "@/services/goals.service";
 import { groupsService } from "@/services/groups.service";
 
@@ -42,6 +43,7 @@ function ConvertGoalToGroupDialogInner({
   goal,
 }: ConvertGoalToGroupDialogProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [name, setName] = useState(goal.name);
   const [description, setDescription] = useState(goal.description ?? "");
   const [icon, setIcon] = useState<string>(goal.icon ?? GROUP_ICON_OPTIONS[0].key);
@@ -51,38 +53,10 @@ function ConvertGoalToGroupDialogInner({
   const [targetDate, setTargetDate] = useState(
     goal.targetDate ? goal.targetDate.slice(0, 10) : "",
   );
-  const [friends, setFriends] = useState<FriendshipDto[]>([]);
-  const [loadingFriends, setLoadingFriends] = useState(open);
+  const { friends, isLoading: loadingFriends } = useFriendsQuery(open);
   const [selectedFriendIds, setSelectedFriendIds] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    let active = true;
-
-    friendshipsService
-      .listFriends(1, 50)
-      .then((res) => {
-        if (active) {
-          setFriends(res.items);
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setFriends([]);
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setLoadingFriends(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [open]);
 
   function toggleFriend(friendId: string) {
     setSelectedFriendIds((prev) =>
@@ -159,6 +133,7 @@ function ConvertGoalToGroupDialogInner({
         inviteeIds: selectedFriendIds,
       });
 
+      await invalidateAfterGoalMutation(queryClient);
       toast.success("Grupo criado a partir da meta com sucesso!");
       onOpenChange(false);
       router.push(`/groups/${encodeURIComponent(created.id)}`);
