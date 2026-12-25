@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  useCallback,
   useEffect,
   useRef,
   useState,
@@ -9,7 +8,6 @@ import {
   type MouseEvent,
 } from "react";
 import { useRouter } from "next/navigation";
-import toast from "react-hot-toast";
 import {
   AlertTriangle,
   Bell,
@@ -24,19 +22,10 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { useNotifications } from "@/components/notifications/notifications-provider";
 import { Button } from "@/components/ui/button";
-import {
-  playNotificationSound,
-  registerNotificationSoundUnlock,
-} from "@/lib/notification-sound";
 import { cn } from "@/lib/utils";
-import { ApiClientError } from "@/services/api-client";
-import { friendshipsService } from "@/services/friendships.service";
-import { groupsService } from "@/services/groups.service";
-import {
-  notificationsService,
-  type NotificationDto,
-} from "@/services/notifications.service";
+import type { NotificationDto } from "@/services/notifications.service";
 
 const POLL_INTERVAL_MS = 60_000;
 
@@ -106,119 +95,33 @@ function resolveNotificationVisual(notification: NotificationDto): {
 export function NotificationsBell() {
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const inFlightRef = useRef(false);
-  const hasInitializedRef = useRef(false);
-  const seenIdsRef = useRef<Set<string>>(new Set());
-  const soundEnabledRef = useRef(true);
-
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [items, setItems] = useState<NotificationDto[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [busyActionId, setBusyActionId] = useState<string | null>(null);
-  const [markingAll, setMarkingAll] = useState(false);
 
-  const applyFetchedNotifications = useCallback(
-    (nextItems: NotificationDto[], nextUnreadCount: number) => {
-      if (!hasInitializedRef.current) {
-        seenIdsRef.current = new Set(nextItems.map((item) => item.id));
-        hasInitializedRef.current = true;
-      } else {
-        const hasNewUnread = nextItems.some(
-          (item) => !seenIdsRef.current.has(item.id) && item.readAt === null,
-        );
-        for (const item of nextItems) {
-          seenIdsRef.current.add(item.id);
-        }
-        if (hasNewUnread && soundEnabledRef.current) {
-          void playNotificationSound();
-        }
-      }
-
-      setItems(nextItems);
-      setUnreadCount(nextUnreadCount);
-    },
-    [],
-  );
-
-  const fetchNotifications = useCallback(async (silent = true) => {
-    if (inFlightRef.current) return;
-    inFlightRef.current = true;
-    try {
-      const res = await notificationsService.listNotifications(1, 20);
-      applyFetchedNotifications(res.data.items, res.data.unreadCount);
-    } catch (error) {
-      if (!silent) {
-        toast.error(
-          error instanceof ApiClientError
-            ? error.message
-            : "Não foi possível carregar as notificações.",
-        );
-      }
-    } finally {
-      inFlightRef.current = false;
-      setLoading(false);
-    }
-  }, [applyFetchedNotifications]);
+  const {
+    items,
+    unreadCount,
+    loading,
+    busyActionId,
+    markingAll,
+    fetchNotifications,
+    markNotificationAsRead,
+    markAllAsRead,
+    deleteNotification,
+    resolveInlineAction,
+  } = useNotifications();
 
   useEffect(() => {
-    const cleanupUnlock = registerNotificationSoundUnlock();
-
-    notificationsService
-      .getPreferences()
-      .then((prefs) => {
-        soundEnabledRef.current = prefs.soundEnabled;
-      })
-      .catch(() => {
-        // Mantém o padrão local caso não seja possível carregar as preferências.
-      });
-
-    const handlePreferenceUpdate = (event: Event) => {
-      const customEvent = event as CustomEvent<{ soundEnabled?: boolean }>;
-      if (typeof customEvent.detail?.soundEnabled === "boolean") {
-        soundEnabledRef.current = customEvent.detail.soundEnabled;
-      }
-    };
-
-    window.addEventListener("mc-notification-preferences-updated", handlePreferenceUpdate);
-    return () => {
-      cleanupUnlock();
-      window.removeEventListener("mc-notification-preferences-updated", handlePreferenceUpdate);
-    };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-
-    const runSilentFetch = () => {
-      if (inFlightRef.current) return;
-      inFlightRef.current = true;
-      notificationsService
-        .listNotifications(1, 20)
-        .then((res) => {
-          if (!active) return;
-          applyFetchedNotifications(res.data.items, res.data.unreadCount);
-        })
-        .catch(() => {
-          // Ignora erros silenciosamente no polling em segundo plano.
-        })
-        .finally(() => {
-          inFlightRef.current = false;
-          if (active) setLoading(false);
-        });
-    };
-
-    runSilentFetch();
+    void fetchNotifications(true);
 
     const handleVisibilityOrFocus = () => {
       if (typeof document !== "undefined" && document.visibilityState === "visible") {
-        runSilentFetch();
+        void fetchNotifications(true);
       }
     };
 
     const intervalId = window.setInterval(() => {
       if (typeof document !== "undefined" && !document.hidden) {
-        runSilentFetch();
+        void fetchNotifications(true);
       }
     }, POLL_INTERVAL_MS);
 
@@ -226,12 +129,11 @@ export function NotificationsBell() {
     document.addEventListener("visibilitychange", handleVisibilityOrFocus);
 
     return () => {
-      active = false;
       window.clearInterval(intervalId);
       window.removeEventListener("focus", handleVisibilityOrFocus);
       document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
     };
-  }, [applyFetchedNotifications]);
+  }, [fetchNotifications]);
 
   useEffect(() => {
     if (!open) return;
@@ -266,18 +168,7 @@ export function NotificationsBell() {
   }
 
   async function handleNotificationClick(notification: NotificationDto) {
-    if (notification.readAt === null) {
-      const nowIso = new Date().toISOString();
-      setItems((prev) =>
-        prev.map((item) => (item.id === notification.id ? { ...item, readAt: nowIso } : item)),
-      );
-      setUnreadCount((prev) => Math.max(0, prev - 1));
-      try {
-        await notificationsService.markAsRead(notification.id);
-      } catch {
-        void fetchNotifications(true);
-      }
-    }
+    await markNotificationAsRead(notification);
 
     if (isSafeInternalPath(notification.actionUrl)) {
       setOpen(false);
@@ -286,22 +177,7 @@ export function NotificationsBell() {
   }
 
   async function handleMarkAllAsRead() {
-    if (markingAll || unreadCount === 0) return;
-    try {
-      setMarkingAll(true);
-      await notificationsService.markAllAsRead();
-      const nowIso = new Date().toISOString();
-      setItems((prev) => prev.map((item) => ({ ...item, readAt: item.readAt ?? nowIso })));
-      setUnreadCount(0);
-    } catch (error) {
-      toast.error(
-        error instanceof ApiClientError
-          ? error.message
-          : "Não foi possível marcar as notificações como lidas.",
-      );
-    } finally {
-      setMarkingAll(false);
-    }
+    await markAllAsRead();
   }
 
   async function handleDeleteNotification(
@@ -309,24 +185,7 @@ export function NotificationsBell() {
     notification: NotificationDto,
   ) {
     event.stopPropagation();
-    if (busyActionId === notification.id) return;
-
-    try {
-      setBusyActionId(notification.id);
-      await notificationsService.deleteNotification(notification.id);
-      setItems((prev) => prev.filter((item) => item.id !== notification.id));
-      if (notification.readAt === null) {
-        setUnreadCount((prev) => Math.max(0, prev - 1));
-      }
-    } catch (error) {
-      toast.error(
-        error instanceof ApiClientError
-          ? error.message
-          : "Não foi possível excluir a notificação.",
-      );
-    } finally {
-      setBusyActionId(null);
-    }
+    await deleteNotification(notification);
   }
 
   async function handleInlineAction(
@@ -335,57 +194,7 @@ export function NotificationsBell() {
     decision: "accept" | "decline",
   ) {
     event.stopPropagation();
-    if (!notification.actionEntityId || busyActionId === notification.id) return;
-
-    try {
-      setBusyActionId(notification.id);
-      if (notification.actionType === "FRIEND_REQUEST") {
-        if (decision === "accept") {
-          await friendshipsService.acceptRequest(notification.actionEntityId);
-          toast.success("Solicitação de amizade aceita!");
-        } else {
-          await friendshipsService.declineRequest(notification.actionEntityId);
-          toast.success("Solicitação de amizade recusada.");
-        }
-      } else if (notification.actionType === "GROUP_INVITE") {
-        if (decision === "accept") {
-          await groupsService.acceptInvite(notification.actionEntityId);
-          toast.success("Convite de grupo aceito!");
-        } else {
-          await groupsService.declineInvite(notification.actionEntityId);
-          toast.success("Convite de grupo recusado.");
-        }
-      }
-
-      const nowIso = new Date().toISOString();
-      setItems((prev) =>
-        prev.map((item) =>
-          item.id === notification.id
-            ? { ...item, actionResolved: true, readAt: item.readAt ?? nowIso }
-            : item,
-        ),
-      );
-      if (notification.readAt === null) {
-        setUnreadCount((prev) => Math.max(0, prev - 1));
-      }
-      void fetchNotifications(true);
-    } catch (error) {
-      if (
-        error instanceof ApiClientError &&
-        (error.status === 404 || error.status === 409)
-      ) {
-        toast(error.message);
-        void fetchNotifications(true);
-      } else {
-        toast.error(
-          error instanceof ApiClientError
-            ? error.message
-            : "Não foi possível processar a ação.",
-        );
-      }
-    } finally {
-      setBusyActionId(null);
-    }
+    await resolveInlineAction(notification, decision);
   }
 
   function handleCardKeyDown(
