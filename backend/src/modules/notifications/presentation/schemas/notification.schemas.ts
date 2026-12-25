@@ -20,6 +20,7 @@ export const updateNotificationPreferencesSchema = z
     goalsGroupsEnabled: z.boolean().optional(),
     financeEnabled: z.boolean().optional(),
     securityEnabled: z.boolean().optional(),
+    soundEnabled: z.boolean().optional(),
   })
   .strict()
   .refine(

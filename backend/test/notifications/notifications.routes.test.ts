@@ -147,6 +147,7 @@ class HttpMemoryNotificationRepo implements INotificationRepository {
       goalsGroupsEnabled: patch.goalsGroupsEnabled ?? current.goalsGroupsEnabled,
       financeEnabled: patch.financeEnabled ?? current.financeEnabled,
       securityEnabled: patch.securityEnabled ?? current.securityEnabled,
+      soundEnabled: patch.soundEnabled ?? current.soundEnabled,
       updatedAt: new Date(),
     });
     this.preferences.set(userId, updated);
@@ -295,10 +296,12 @@ test("endpoints /api/v1/notifications exigem auth, CSRF, validam Zod .strict() e
         Origin: ORIGIN,
         "x-csrf-token": csrfToken,
       },
-      body: JSON.stringify({ socialEnabled: false }),
+      body: JSON.stringify({ socialEnabled: false, soundEnabled: false }),
     });
     assert.equal(okPrefs.status, 200);
-    assert.equal(((await okPrefs.json()) as { data: { socialEnabled: boolean } }).data.socialEnabled, false);
+    const updatedPrefsBody = (await okPrefs.json()) as { data: { socialEnabled: boolean; soundEnabled: boolean } };
+    assert.equal(updatedPrefsBody.data.socialEnabled, false);
+    assert.equal(updatedPrefsBody.data.soundEnabled, false);
 
     // 5. Anti-IDOR 404 ao ler ou excluir notificação de outro usuário
     const idorRead = await fetch(`${baseUrl}/api/v1/notifications/${NOTIF_1}/read`, {

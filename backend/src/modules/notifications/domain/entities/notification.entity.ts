@@ -61,6 +61,7 @@ export interface NotificationPreferenceProps {
   goalsGroupsEnabled: boolean;
   financeEnabled: boolean;
   securityEnabled: boolean;
+  soundEnabled: boolean;
   updatedAt: Date;
 }
 
@@ -70,6 +71,7 @@ export class NotificationPreference {
   readonly goalsGroupsEnabled: boolean;
   readonly financeEnabled: boolean;
   readonly securityEnabled: boolean;
+  readonly soundEnabled: boolean;
   readonly updatedAt: Date;
 
   constructor(props: NotificationPreferenceProps) {
@@ -78,6 +80,7 @@ export class NotificationPreference {
     this.goalsGroupsEnabled = props.goalsGroupsEnabled;
     this.financeEnabled = props.financeEnabled;
     this.securityEnabled = props.securityEnabled;
+    this.soundEnabled = props.soundEnabled;
     this.updatedAt = props.updatedAt;
   }
 
@@ -88,6 +91,7 @@ export class NotificationPreference {
       goalsGroupsEnabled: true,
       financeEnabled: true,
       securityEnabled: true,
+      soundEnabled: true,
       updatedAt: now,
     });
   }

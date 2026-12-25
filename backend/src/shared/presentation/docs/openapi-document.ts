@@ -322,12 +322,13 @@ function buildComponentSchemas(): Record<string, OpenApiSchemaObject> {
     },
     NotificationPreferences: {
       type: "object",
-      required: ["socialEnabled", "goalsGroupsEnabled", "financeEnabled", "securityEnabled", "updatedAt"],
+      required: ["socialEnabled", "goalsGroupsEnabled", "financeEnabled", "securityEnabled", "soundEnabled", "updatedAt"],
       properties: {
         socialEnabled: { type: "boolean" },
         goalsGroupsEnabled: { type: "boolean" },
         financeEnabled: { type: "boolean" },
         securityEnabled: { type: "boolean" },
+        soundEnabled: { type: "boolean" },
         updatedAt: { type: "string", format: "date-time" },
       },
     },

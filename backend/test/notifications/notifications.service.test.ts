@@ -151,6 +151,7 @@ class InMemoryNotificationRepository implements INotificationRepository {
       goalsGroupsEnabled: patch.goalsGroupsEnabled ?? current.goalsGroupsEnabled,
       financeEnabled: patch.financeEnabled ?? current.financeEnabled,
       securityEnabled: patch.securityEnabled ?? current.securityEnabled,
+      soundEnabled: patch.soundEnabled ?? current.soundEnabled,
       updatedAt: new Date(),
     });
     this.preferences.set(userId, updated);
