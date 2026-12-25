@@ -11,3 +11,6 @@ export const MFA_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 export const MFA_RATE_LIMIT_MAX_REQUESTS = 3;
 export const MFA_MAX_ATTEMPTS = 3;
 export const MFA_CODE_LENGTH = 6;
+export const INVITE_ONLY_SETTING_KEY = "invite_only_enabled";
+export const ACCESS_INVITE_TTL_HOURS = 24;
+export const ACCESS_INVITE_TTL_MS = ACCESS_INVITE_TTL_HOURS * 60 * 60 * 1000;

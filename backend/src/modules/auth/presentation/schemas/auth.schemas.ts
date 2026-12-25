@@ -56,4 +56,13 @@ export const validateMfaSchema = z.object({
   metadata: requestMetadataSchema,
 }).strict();
 
+export const createAccessInviteSchema = z.object({
+  email: z
+    .string({ error: "E-mail deve ser um texto." })
+    .trim()
+    .email("Informe um e-mail válido.")
+    .max(255, "O e-mail deve possuir no máximo 255 caracteres.")
+    .toLowerCase(),
+}).strict();
+
 export type LoginRequestDto = z.infer<typeof loginSchema>;

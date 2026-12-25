@@ -1,6 +1,8 @@
 import type { JwtProvider, PasswordResetRateLimiter, TokenGenerator, TokenHasher, LogoutSessionInput, RefreshSessionInput, RefreshSessionOutput } from "../contracts/auth.contracts.js";
 import type { IRefreshTokenRepository } from "../../domain/interfaces/refresh-tokens-repository.interface.js";
 import {
+  ACCESS_INVITE_TTL_HOURS,
+  ACCESS_INVITE_TTL_MS,
   ACCOUNT_REACTIVATION_MAX_ATTEMPTS,
   ACCOUNT_REACTIVATION_TOKEN_TTL_MS,
   MFA_CODE_LENGTH,
@@ -11,6 +13,7 @@ import {
 import { CHALLENGE_FLOW_POLICIES } from "../../domain/constants/challenge-policies.js";
 import { Challenge } from "../../domain/entities/challenge.entity.js";
 import { RefreshToken } from "../../domain/entities/refresh-token.entity.js";
+import type { IAccessInviteRepository } from "../../domain/interfaces/access-invite-repository.interface.js";
 import type { ChallengeMetadata, ChallengeTokenPayloadMetadata, RequestMetadata } from "../../domain/interfaces/auth.interfaces.js";
 import type { LoginInput } from "../dto/login.dto.js";
 import type {
@@ -23,7 +26,7 @@ import type {
   ValidateMfaOutput,
 } from "../dto/mfa.dto.js";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
-import { RefreshTokenRevokeReason } from "../../domain/enums/auth.enums.js";
+import { AccessInviteStatus, RefreshTokenRevokeReason } from "../../domain/enums/auth.enums.js";
 import type { PasswordHasher } from "../../../../shared/application/security/password-hasher.js";
 import type { AppLogger } from "../../../../shared/application/logging/app-logger.js";
 import type { EmailProvider } from "../../../../shared/application/contracts/email-provider.contract.js";
@@ -34,8 +37,9 @@ import { UserStatus as PrismaUserStatus } from "../../../../../generated/prisma/
 import { PrismaRefreshTokenRepository } from "../../infrastructure/repositories/refresh-token.repository.js";
 import { PrismaChallengeRepository } from "../../infrastructure/repositories/challenge.repository.js";
 import { randomInt, randomUUID } from "node:crypto";
+import type { RegisterUserInput, RegisterUserOutput } from "../../../users/index.js";
 import type { UserService } from "../../../users/application/services/users.service.js";
-import { UserStatus } from "../../../users/domain/enums/users.enums.js";
+import { UserRoles, UserStatus } from "../../../users/domain/enums/users.enums.js";
 import type { NotificationsService } from "../../../notifications/application/services/notifications.service.js";
 import {
   NotificationCategory,
@@ -62,6 +66,19 @@ export interface AuthEmailDependencies {
   logger: AppLogger;
 }
 
+export interface SendAccessInviteInput {
+  actorUserId: string;
+  email: string;
+}
+
+export interface SendAccessInviteOutput {
+  id: string;
+  email: string;
+  status: AccessInviteStatus;
+  expiresAt: string;
+  createdAt: string;
+}
+
 export class AuthService {
   constructor(
     private readonly refreshTokenRepository: IRefreshTokenRepository,
@@ -73,6 +90,7 @@ export class AuthService {
     private readonly challengeRepository: IChallengeRepository,
     private readonly emailFlows?: AuthEmailDependencies,
     private readonly notificationsService?: NotificationsService,
+    private readonly accessInviteRepository?: IAccessInviteRepository,
   ) { }
 
   async requestPasswordReset(input: RequestPasswordResetInput): Promise<void> {
@@ -389,10 +407,148 @@ export class AuthService {
       return { isRegistered: true };
     }
 
+    await this.assertEmailAllowedForRegistration(normalizedEmail);
+
     const mfa = await this.issueEmailMfaChallenge(normalizedEmail, input.metadata, false);
     return {
       isRegistered: false,
       ...mfa,
+    };
+  }
+
+  /** Valida elegibilidade de convite quando invite_only_enabled estiver ativo para novo e-mail. */
+  async assertEmailAllowedForRegistration(
+    normalizedEmail: string,
+    now: Date = new Date(),
+  ): Promise<void> {
+    if (!this.accessInviteRepository) return;
+    const inviteOnly = await this.accessInviteRepository.isInviteOnlyEnabled();
+    if (!inviteOnly) return;
+
+    const pending = await this.accessInviteRepository.findLatestPendingByEmail(normalizedEmail);
+    if (!pending) {
+      throw new AppError({
+        status: 403,
+        code: ErrorCode.FORBIDDEN,
+        message: "Acesso restrito apenas a convidados neste momento.",
+        details: { reason: "INVITE_ONLY" },
+      });
+    }
+    if (pending.expiresAt.getTime() <= now.getTime()) {
+      throw new AppError({
+        status: 403,
+        code: ErrorCode.FORBIDDEN,
+        message:
+          "Seu convite expirou após 24 horas. Solicite um novo convite para acessar o Minha Carteira.",
+        details: { reason: "INVITE_EXPIRED" },
+      });
+    }
+  }
+
+  /** Cadastra novo usuário validando convite (quando ativo) e consumindo eventual convite pendente. */
+  async registerWithInviteGuard(input: RegisterUserInput): Promise<RegisterUserOutput> {
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const existingUser = await this.userService.findAuthStatusByEmail(normalizedEmail);
+    if (!existingUser) {
+      await this.assertEmailAllowedForRegistration(normalizedEmail);
+    }
+
+    const created = await this.userService.registerUser(input);
+    if (this.accessInviteRepository) {
+      await this.accessInviteRepository.markUsedByEmail(created.email, created.id, new Date());
+    }
+    return created;
+  }
+
+  /** Emite convite de acesso exclusivo (somente ADMIN) e envia e-mail com link pré-preenchido. */
+  async sendAccessInvite(input: SendAccessInviteInput): Promise<SendAccessInviteOutput> {
+    const actor = await this.userService.findActiveUserById(input.actorUserId);
+    if (!actor || actor.status !== UserStatus.ACTIVE || actor.role !== UserRoles.ADMIN) {
+      throw new AppError({
+        status: 403,
+        code: ErrorCode.FORBIDDEN,
+        message: "Apenas administradores podem enviar convites de acesso.",
+      });
+    }
+
+    const dependencies = this.requireEmailFlows();
+    if (!this.accessInviteRepository) {
+      throw new AppError({
+        status: 500,
+        code: ErrorCode.INTERNAL_ERROR,
+        message: "Repositório de convites de acesso não configurado.",
+      });
+    }
+
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const existingUser = await this.userService.findAuthStatusByEmail(normalizedEmail);
+    if (existingUser) {
+      throw new AppError({
+        status: 409,
+        code: ErrorCode.CONFLICT,
+        message: "Este e-mail já possui uma conta cadastrada.",
+      });
+    }
+
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + ACCESS_INVITE_TTL_MS);
+    const invite = await this.accessInviteRepository.replacePendingInvite({
+      id: randomUUID(),
+      email: normalizedEmail,
+      invitedByUserId: actor.id,
+      expiresAt,
+      now,
+    });
+
+    const loginUrl = new URL("/login", dependencies.frontendUrl);
+    loginUrl.searchParams.set("email", normalizedEmail);
+
+    try {
+      await dependencies.emailProvider.sendAccessInvite({
+        email: normalizedEmail,
+        loginUrl: loginUrl.toString(),
+        expiresInHours: ACCESS_INVITE_TTL_HOURS,
+      });
+      dependencies.logger.info({
+        event: "auth.access-invite.sent",
+        module: "auth",
+        message: "Convite de acesso enviado por e-mail",
+        context: { operation: "sendAccessInvite", userId: actor.id },
+      });
+    } catch (error) {
+      try {
+        await this.accessInviteRepository.markRevoked(invite.id, new Date());
+      } catch (revokeError) {
+        dependencies.logger.error({
+          event: "auth.access-invite.email-failed",
+          module: "auth",
+          message: "Falha ao revogar convite após erro de envio de e-mail",
+          context: { operation: "sendAccessInvite", userId: actor.id },
+          error: revokeError,
+        });
+      }
+      dependencies.logger.warn({
+        event: "auth.access-invite.email-failed",
+        module: "auth",
+        message: "O serviço de e-mail não entregou o convite de acesso",
+        context: { operation: "sendAccessInvite", userId: actor.id },
+        error,
+      });
+      if (error instanceof AppError) throw error;
+      throw new AppError({
+        status: 502,
+        code: ErrorCode.INTERNAL_ERROR,
+        message: "Não foi possível enviar o e-mail de convite.",
+        cause: error,
+      });
+    }
+
+    return {
+      id: invite.id,
+      email: invite.email,
+      status: invite.status,
+      expiresAt: invite.expiresAt.toISOString(),
+      createdAt: invite.createdAt.toISOString(),
     };
   }
 
@@ -535,6 +691,8 @@ export class AuthService {
       }
       return this.issueEmailMfaChallenge(normalizedEmail, input.metadata, true);
     }
+
+    await this.assertEmailAllowedForRegistration(normalizedEmail);
 
     return this.issueEmailMfaChallenge(normalizedEmail, input.metadata, false);
   }
@@ -772,6 +930,8 @@ export class AuthService {
         isRegistered: true,
       };
     }
+
+    await this.assertEmailAllowedForRegistration(challenge.targetEmail, now);
 
     const onboardingToken = await this.jwtProvider.signOnboardingToken({
       email: challenge.targetEmail,

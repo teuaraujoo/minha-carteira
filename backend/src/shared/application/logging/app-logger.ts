@@ -47,6 +47,8 @@ export type LogEvent =
   | "auth.mfa.requested"
   | "auth.mfa.email-failed"
   | "auth.mfa.validated"
+  | "auth.access-invite.sent"
+  | "auth.access-invite.email-failed"
   | "accounts.created"
   | "accounts.updated"
   | "accounts.deactivated"

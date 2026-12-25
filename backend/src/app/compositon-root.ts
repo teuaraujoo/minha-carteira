@@ -75,6 +75,7 @@ import { createApp } from "./app.js";
 import { ResendEmailProvider } from "../shared/infrastructure/providers/email/resend-email.provider.js";
 import { CryptoTokenGenerator } from "../modules/auth/infrastructure/security/crypto-token.generator.js";
 import { InMemoryPasswordResetRateLimiter } from "../modules/auth/infrastructure/security/in-memory-password-reset-rate-limiter.js";
+import { PrismaAccessInviteRepository } from "../modules/auth/infrastructure/repositories/access-invite.repository.js";
 import { PrismaChallengeRepository } from "../modules/auth/infrastructure/repositories/challenge.repository.js";
 
 export function createCompositionRoot() {
@@ -82,6 +83,7 @@ export function createCompositionRoot() {
   const passwordHasher = new BcryptPasswordHasher(Number(process.env.BCRYPT_SALT_ROUNDS ?? 12));
   const usersRepository = new PrismaUsersRepository(prisma);
   const challengRepository = new PrismaChallengeRepository(prisma);
+  const accessInviteRepository = new PrismaAccessInviteRepository(prisma);
   const refreshTokenRepository = new PrismaRefreshTokenRepository(prisma);
   const r2 = createR2Client({
     accessKeyId: process.env.CLOUDFLARE_R2_ACCESS_KEY_ID ?? "",
@@ -113,7 +115,7 @@ export function createCompositionRoot() {
     rateLimiter: new InMemoryPasswordResetRateLimiter(),
     frontendUrl: requiredFrontendUrl(),
     logger,
-  }, notificationsService);
+  }, notificationsService, accessInviteRepository);
   const authRouter = createAuthRouter(
     authService,
     tokenHasher,
