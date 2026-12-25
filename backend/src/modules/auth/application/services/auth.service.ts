@@ -36,6 +36,11 @@ import { PrismaChallengeRepository } from "../../infrastructure/repositories/cha
 import { randomInt, randomUUID } from "node:crypto";
 import type { UserService } from "../../../users/application/services/users.service.js";
 import { UserStatus } from "../../../users/domain/enums/users.enums.js";
+import type { NotificationsService } from "../../../notifications/application/services/notifications.service.js";
+import {
+  NotificationCategory,
+  NotificationType,
+} from "../../../notifications/domain/enums/notification.enums.js";
 
 export interface RequestPasswordResetInput {
   email: string;
@@ -67,6 +72,7 @@ export class AuthService {
     private readonly prisma: PrismaClient,
     private readonly challengeRepository: IChallengeRepository,
     private readonly emailFlows?: AuthEmailDependencies,
+    private readonly notificationsService?: NotificationsService,
   ) { }
 
   async requestPasswordReset(input: RequestPasswordResetInput): Promise<void> {
@@ -145,7 +151,7 @@ export class AuthService {
       consumed: snapshotMetadata(input.metadata),
     };
 
-    const changedEmail = await this.prisma.$transaction(async (transaction) => {
+    const resetResult = await this.prisma.$transaction(async (transaction) => {
       const challenges = new PrismaChallengeRepository(transaction);
       const refreshTokens = new PrismaRefreshTokenRepository(transaction);
       const challenge = await challenges.findById(challengeId);
@@ -185,10 +191,10 @@ export class AuthService {
         now,
         RefreshTokenRevokeReason.PASSWORD_RESET,
       );
-      return recipient.email;
+      return { email: recipient.email, userId: subjectId };
     });
 
-    if (!changedEmail) throw invalidResetToken();
+    if (!resetResult) throw invalidResetToken();
     dependencies.logger.info({
       event: "auth.password-reset.completed",
       module: "auth",
@@ -196,7 +202,7 @@ export class AuthService {
       context: { operation: "confirmPasswordReset" },
     });
     try {
-      await dependencies.emailProvider.sendPasswordChanged({ email: changedEmail });
+      await dependencies.emailProvider.sendPasswordChanged({ email: resetResult.email });
     } catch {
       dependencies.logger.warn({
         event: "auth.password-reset.notification-failed",
@@ -205,6 +211,16 @@ export class AuthService {
         context: { operation: "confirmPasswordReset" },
       });
     }
+
+    await this.notificationsService?.emit({
+      userId: resetResult.userId,
+      category: NotificationCategory.SECURITY,
+      type: NotificationType.PASSWORD_CHANGED,
+      title: "Senha alterada com sucesso",
+      message:
+        "Sua senha de acesso foi redefinida. Se não foi você, altere suas credenciais imediatamente.",
+      actionUrl: "/settings",
+    });
   }
 
   async requestAccountReactivation(input: RequestPasswordResetInput): Promise<void> {

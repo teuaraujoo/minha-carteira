@@ -8,6 +8,7 @@ import { dashboardPaths } from "./paths/dashboard.paths.js";
 import { friendshipsPaths } from "./paths/friendships.paths.js";
 import { goalsPaths } from "./paths/goals.paths.js";
 import { groupsPaths } from "./paths/groups.paths.js";
+import { notificationsPaths } from "./paths/notifications.paths.js";
 import { recurringTransactionsPaths } from "./paths/recurring-transactions.paths.js";
 import { systemPaths } from "./paths/system.paths.js";
 import { transactionsPaths } from "./paths/transactions.paths.js";
@@ -299,6 +300,37 @@ function buildComponentSchemas(): Record<string, OpenApiSchemaObject> {
         createdAt: { type: "string", format: "date-time" },
       },
     },
+    Notification: {
+      type: "object",
+      required: ["id", "userId", "category", "type", "title", "message", "actionResolved", "createdAt"],
+      properties: {
+        id: { type: "string", format: "uuid" },
+        userId: { type: "string", format: "uuid" },
+        category: { type: "string", enum: ["SOCIAL", "GOALS_GROUPS", "FINANCE", "SECURITY"] },
+        type: { type: "string" },
+        title: { type: "string" },
+        message: { type: "string" },
+        actionUrl: nullableString(),
+        actionType: nullableString(),
+        actionEntityId: nullableString(),
+        actionResolved: { type: "boolean" },
+        metadata: { type: ["object", "null"] },
+        dedupeKey: nullableString(),
+        readAt: nullableString(),
+        createdAt: { type: "string", format: "date-time" },
+      },
+    },
+    NotificationPreferences: {
+      type: "object",
+      required: ["socialEnabled", "goalsGroupsEnabled", "financeEnabled", "securityEnabled", "updatedAt"],
+      properties: {
+        socialEnabled: { type: "boolean" },
+        goalsGroupsEnabled: { type: "boolean" },
+        financeEnabled: { type: "boolean" },
+        securityEnabled: { type: "boolean" },
+        updatedAt: { type: "string", format: "date-time" },
+      },
+    },
   };
 }
 
@@ -331,6 +363,7 @@ export function buildOpenApiDocument(): OpenApiDocument {
       { name: "Metas", description: "Metas financeiras individuais, contribuições e estornos." },
       { name: "Amizades", description: "Rede de amizades e solicitações entre usuários." },
       { name: "Grupos", description: "Grupos financeiros compartilhados, convites, membros e contribuições." },
+      { name: "Notificações", description: "Central de notificações in-app e preferências por categoria." },
     ],
     paths: {
       ...systemPaths,
@@ -345,6 +378,7 @@ export function buildOpenApiDocument(): OpenApiDocument {
       ...goalsPaths,
       ...friendshipsPaths,
       ...groupsPaths,
+      ...notificationsPaths,
     },
     components: {
       securitySchemes: {

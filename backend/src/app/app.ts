@@ -32,6 +32,7 @@ export interface CreateAppOptions {
   friendshipsRouter?: Router;
   groupsRouter?: Router;
   recurringTransactionsRouter?: Router;
+  notificationsRouter?: Router;
   allowedOrigins: string[];
   enableSwagger?: boolean;
 }
@@ -81,6 +82,9 @@ export function createApp(options: CreateAppOptions) {
   }
   if (options.recurringTransactionsRouter) {
     app.use("/api/v1/recurring-transactions", options.recurringTransactionsRouter);
+  }
+  if (options.notificationsRouter) {
+    app.use("/api/v1/notifications", options.notificationsRouter);
   }
 
   app.get("/", (_request, response) => {

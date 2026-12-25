@@ -5,8 +5,18 @@ import { AccountStatus } from "../../../accounts/domain/enums/account.enums.js";
 import type { AccountsService } from "../../../accounts/application/services/accounts.service.js";
 import { CategoryStatus } from "../../../categories/domain/enums/category.enums.js";
 import type { CategoriesService } from "../../../categories/application/services/categories.service.js";
+import type { NotificationsService } from "../../../notifications/application/services/notifications.service.js";
+import {
+  NotificationCategory,
+  NotificationType,
+} from "../../../notifications/domain/enums/notification.enums.js";
 import { Transaction, validateTransactionDate } from "../../domain/entities/transaction.entity.js";
-import { SortOrder, TransactionSortBy } from "../../domain/enums/transaction.enums.js";
+import {
+  SortOrder,
+  TransactionSortBy,
+  TransactionStatus,
+  TransactionType,
+} from "../../domain/enums/transaction.enums.js";
 import type { ITransactionRepository } from "../../domain/interfaces/transaction-repository.interface.js";
 import type { TransactionPaginationQuery } from "../../domain/interfaces/transaction.interfaces.js";
 import type {
@@ -28,6 +38,7 @@ export class TransactionsService {
     private readonly accountsService: AccountsService,
     private readonly categoriesService: CategoriesService,
     private readonly logger: AppLogger,
+    private readonly notificationsService?: NotificationsService,
   ) {}
 
   /** Cria uma receita ou despesa validando conta ativa do usuário e categoria opcional via CategoriesService. */
@@ -73,6 +84,19 @@ export class TransactionsService {
         operation: "createTransaction",
       },
     });
+
+    if (
+      this.notificationsService &&
+      created.type === TransactionType.EXPENSE &&
+      created.status === TransactionStatus.CONFIRMED &&
+      created.categoryId !== null
+    ) {
+      await this.notificationsService.checkBudgetThresholdsForExpense({
+        userId: input.userId,
+        categoryId: created.categoryId,
+        transactionDate: new Date(`${created.transactionDate}T12:00:00.000Z`),
+      });
+    }
 
     return TransactionMapper.toDto(created);
   }
@@ -173,6 +197,18 @@ export class TransactionsService {
       },
     });
 
+    if (
+      this.notificationsService &&
+      confirmed.type === TransactionType.EXPENSE &&
+      confirmed.categoryId !== null
+    ) {
+      await this.notificationsService.checkBudgetThresholdsForExpense({
+        userId: input.userId,
+        categoryId: confirmed.categoryId,
+        transactionDate: new Date(`${confirmed.transactionDate}T12:00:00.000Z`),
+      });
+    }
+
     return TransactionMapper.toDto(confirmed);
   }
 
@@ -186,9 +222,54 @@ export class TransactionsService {
       throw mapConfirmationConflictError(error);
     }
 
+    let deletionImpact: TransactionDeletionImpactDto | null = null;
+    if (this.notificationsService) {
+      try {
+        deletionImpact = await this.transactionRepository.findDeletionImpact(
+          input.transactionId,
+          input.userId,
+        );
+      } catch {
+        deletionImpact = null;
+      }
+    }
+
     const deleted = await this.transactionRepository.softDelete(transaction);
     if (!deleted) {
       throw transactionNotFoundError();
+    }
+
+    if (
+      this.notificationsService &&
+      deletionImpact?.hasLinkedContribution &&
+      deletionImpact.linkedContribution &&
+      !deletionImpact.linkedContribution.alreadyReversed
+    ) {
+      const linked = deletionImpact.linkedContribution;
+      const formattedAmount = new Intl.NumberFormat("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+      }).format(linked.amount);
+      const targetLabel = linked.targetType === "GOAL" ? "da meta" : "do grupo";
+      const targetUrl =
+        linked.targetType === "GOAL"
+          ? `/goals/${linked.targetId}`
+          : `/groups/${linked.targetId}`;
+
+      await this.notificationsService.emit({
+        userId: input.userId,
+        category: NotificationCategory.GOALS_GROUPS,
+        type: NotificationType.CONTRIBUTION_REVERSED,
+        title: "Contribuição estornada",
+        message: `A exclusão da transação estornou ${formattedAmount} ${targetLabel} "${linked.targetName}".`,
+        actionUrl: targetUrl,
+        metadata: {
+          transactionId: transaction.id,
+          targetType: linked.targetType,
+          targetId: linked.targetId,
+          amount: linked.amount,
+        },
+      });
     }
 
     this.logger.info({

@@ -6,7 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   ArrowLeftRight,
-  Bell,
   ChartPie,
   LayoutDashboard,
   LogOut,
@@ -23,6 +22,7 @@ import {
   Group,
   Handshake 
 } from "lucide-react";
+import { NotificationsBell } from "@/components/notifications/notifications-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -53,21 +53,6 @@ const pageTitles: Record<string, string> = {
   "/friends": "Amigos",
   "/groups": "Grupos",
 };
-
-const recentNotifications = [
-  {
-    title: "Bem-vindo ao Minha Carteira",
-    detail: "Seu espaço financeiro está pronto para começar.",
-  },
-  {
-    title: "Organize suas finanças",
-    detail: "Adicione contas e acompanhe suas movimentações.",
-  },
-  {
-    title: "Dica",
-    detail: "Categorias ajudam a entender seus hábitos de consumo.",
-  },
-];
 
 const SIDEBAR_COLLAPSED_KEY = "mc-sidebar-collapsed";
 const sidebarListeners = new Set<() => void>();
@@ -374,50 +359,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="flex shrink-0 items-center gap-1.5">
               <ThemeToggle />
 
-              <details className="group relative">
-                <summary
-                  className={cn(
-                    "flex size-11 cursor-pointer list-none items-center justify-center rounded-lg text-muted-foreground md:size-9",
-                    "outline-none transition-colors hover:bg-muted hover:text-foreground",
-                    "motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden",
-                  )}
-                  aria-label="Notificações recentes, 3 não lidas"
-                >
-                  <Bell className="size-5" aria-hidden="true" />
-                  <span
-                    className={cn(
-                      "absolute right-1.5 top-1.5 flex size-4 items-center justify-center rounded-full md:right-1 md:top-1",
-                      "bg-primary text-[10px] font-semibold text-primary-foreground",
-                    )}
-                    aria-hidden="true"
-                  >
-                    {recentNotifications.length}
-                  </span>
-                  <span className="sr-only">
-                    {recentNotifications.length} notificações não lidas
-                  </span>
-                </summary>
-                <div
-                  className={cn(
-                    "absolute right-0 z-40 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-xl border border-border",
-                    "bg-popover p-3 text-popover-foreground shadow-lg",
-                  )}
-                >
-                  <h2 className="px-2 pb-2 text-sm font-semibold">
-                    Notificações recentes
-                  </h2>
-                  <ul className="space-y-1">
-                    {recentNotifications.map(({ title, detail }) => (
-                      <li key={title} className="rounded-lg px-2 py-2.5">
-                        <p className="text-sm font-medium">{title}</p>
-                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                          {detail}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </details>
+              <NotificationsBell />
 
               <details className="group relative">
                 <summary

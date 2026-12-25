@@ -10,6 +10,7 @@ export const LOG_MODULES = [
   "budgets",
   "dashboard",
   "friendships",
+  "notifications",
   "users",
 ] as const;
 
@@ -62,7 +63,10 @@ export type LogEvent =
   | "recurring_transactions.updated"
   | "recurring_transactions.deactivated"
   | "recurring_transactions.reactivated"
-  | "recurring_transactions.deleted";
+  | "recurring_transactions.deleted"
+  | "notifications.emit-failed"
+  | "notifications.time-eval-failed"
+  | "notifications.preferences.updated";
 
 export interface ApprovedLogContext {
   operation?: string;

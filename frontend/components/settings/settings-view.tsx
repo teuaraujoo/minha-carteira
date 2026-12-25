@@ -16,6 +16,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { DeactivateAccountDialog } from "@/components/settings/deactivate-account-dialog";
+import { NotificationPreferencesCard } from "@/components/settings/notification-preferences-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -541,7 +542,10 @@ export function SettingsView() {
         </CardContent>
       </Card>
 
-      {/* 4. Segurança e Acesso */}
+      {/* 4. Preferências de notificações */}
+      <NotificationPreferencesCard />
+
+      {/* 5. Segurança e Acesso */}
       <Card>
         <CardHeader>
           <CardTitle>Segurança e Acesso</CardTitle>
