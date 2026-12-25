@@ -27,6 +27,7 @@ export function AccountWalletStack({
   viewMode,
   onSelectAccount,
   onOpenAccountDetails,
+  onAddAccount,
 }: AccountWalletStackProps) {
   const prefersReducedMotion = useReducedMotion();
 
@@ -144,6 +145,8 @@ export function AccountWalletStack({
                 hideValues={hideValues}
                 isFront={isFront}
                 isSelected={isFront}
+                showAddNotch={isFront && Boolean(onAddAccount)}
+                onAddAccount={onAddAccount}
                 onSelect={() => {
                   if (!isFront) {
                     onSelectAccount(account.id);
