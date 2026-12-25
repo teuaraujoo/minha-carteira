@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeftRight, ArrowRight } from "lucide-react";
-
 import {
-  TRANSACTION_STATUS_META,
-  formatTransactionDate,
-} from "@/components/transactions/transaction-catalog";
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowRight,
+  ArrowUpRight,
+  Clock3,
+} from "lucide-react";
+
+import { resolveCategoryIcon } from "@/components/accounts/account-catalog";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -24,6 +27,18 @@ import type { DashboardRecentTransactionItemDto } from "@/services/dashboard.ser
 interface DashboardRecentTransactionsCardProps {
   transactions: DashboardRecentTransactionItemDto[];
   hideValues: boolean;
+}
+
+const shortDateFormatter = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit",
+  month: "short",
+});
+
+function formatShortTransactionDate(isoDate: string): string {
+  const datePart = isoDate.slice(0, 10);
+  const parsed = new Date(`${datePart}T12:00:00`);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  return shortDateFormatter.format(parsed);
 }
 
 export function DashboardRecentTransactionsCard({
@@ -78,47 +93,72 @@ export function DashboardRecentTransactionsCard({
             </Link>
           </div>
         ) : (
-          <ul className="divide-y divide-border/70">
+          <ul className="divide-y divide-border/70 rounded-xl border border-border/80 bg-background/50">
             {transactions.map((item) => {
-              const statusMeta = TRANSACTION_STATUS_META[item.status];
               const isIncome = item.type === "INCOME";
+              const categoryName = item.categoryName ?? "Sem categoria";
+              const categoryColor = item.categoryColor ?? "#64748B";
+              const CategoryIcon = resolveCategoryIcon(categoryName);
 
               return (
                 <li
                   key={item.id}
-                  className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 @[560px]:flex-row @[560px]:items-center @[560px]:justify-between"
+                  className="flex items-center justify-between gap-3 px-3.5 py-2.5"
                 >
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className="size-2 shrink-0 rounded-full"
-                        style={{
-                          backgroundColor: item.categoryColor ?? "#94A3B8",
-                        }}
-                        aria-hidden="true"
-                      />
-                      <p className="truncate text-sm font-medium text-foreground">
-                        {item.description}
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span
+                      className={cn(
+                        "flex size-8 shrink-0 items-center justify-center rounded-lg",
+                        isIncome
+                          ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                          : "bg-rose-500/12 text-rose-600 dark:text-rose-400",
+                      )}
+                    >
+                      {isIncome ? (
+                        <ArrowUpRight className="size-4" aria-hidden="true" />
+                      ) : (
+                        <ArrowDownLeft className="size-4" aria-hidden="true" />
+                      )}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <p className="truncate text-sm font-medium text-foreground">
+                          {item.description}
+                        </p>
+                        {item.status === "PENDING" ? (
+                          <Badge
+                            variant="warning"
+                            className="shrink-0 px-1.5 py-0 text-[10px]"
+                          >
+                            <Clock3 className="size-2.5" aria-hidden="true" />
+                            Pendente
+                          </Badge>
+                        ) : null}
+                      </div>
+                      <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <span
+                          className="inline-flex size-4 shrink-0 items-center justify-center rounded-md text-white"
+                          style={{ backgroundColor: categoryColor }}
+                        >
+                          <CategoryIcon className="size-2.5" aria-hidden="true" />
+                        </span>
+                        <span className="truncate">
+                          {categoryName} • {item.accountName} •{" "}
+                          {formatShortTransactionDate(item.transactionDate)}
+                        </span>
                       </p>
-                      <Badge variant={statusMeta.badgeVariant}>
-                        {statusMeta.label}
-                      </Badge>
                     </div>
-                    <p className="truncate pl-4 text-xs text-muted-foreground">
-                      {formatTransactionDate(item.transactionDate)} ·{" "}
-                      {item.accountName} ·{" "}
-                      {item.categoryName ?? "Sem categoria"}
-                    </p>
                   </div>
+
                   <span
                     className={cn(
-                      "shrink-0 pl-4 text-sm font-semibold tabular-nums @[560px]:pl-0",
+                      "shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums",
                       isIncome
                         ? "text-emerald-600 dark:text-emerald-400"
-                        : "text-rose-600 dark:text-rose-400",
+                        : "text-foreground",
                     )}
                   >
-                    {isIncome ? "+" : "-"}{" "}
+                    {isIncome ? "+ " : "- "}
                     {formatDisplayCurrency(item.amount, hideValues)}
                   </span>
                 </li>
