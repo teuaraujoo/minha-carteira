@@ -80,6 +80,8 @@ export interface TransactionResponseDto {
   id: string;
   accountId: string;
   categoryId: string | null;
+  recurringTransactionId: string | null;
+  recurrenceOccurrenceDate: string | null;
   description: string;
   amount: number;
   type: TransactionType;

@@ -19,6 +19,7 @@ import {
 } from "@/components/accounts/account-catalog";
 import { AccountMetricCard } from "@/components/accounts/account-metric-card";
 import { Badge } from "@/components/ui/badge";
+import { RecurringOriginBadge } from "@/components/transactions/recurring-origin-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -204,7 +205,7 @@ export function AccountPreviewPanel({
                           )}
                         </span>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <p className="truncate text-sm font-medium text-foreground">
                               {tx.description}
                             </p>
@@ -214,6 +215,11 @@ export function AccountPreviewPanel({
                                 Pendente
                               </Badge>
                             ) : null}
+                            <RecurringOriginBadge
+                              compact
+                              recurringTransactionId={tx.recurringTransactionId}
+                              recurrenceOccurrenceDate={tx.recurrenceOccurrenceDate}
+                            />
                           </div>
                           <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                             <span

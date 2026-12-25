@@ -39,6 +39,8 @@ interface SelectedTransactionRow {
   transactionDate: Date | string;
   accountId: string;
   categoryId: string | null;
+  recurringTransactionId: string | null;
+  recurrenceOccurrenceDate: Date | string | null;
   account: { name: string };
   category: { name: string; color: string | null } | null;
 }
@@ -146,6 +148,8 @@ export class PrismaDashboardRepository implements IDashboardRepository {
           transactionDate: true,
           accountId: true,
           categoryId: true,
+          recurringTransactionId: true,
+          recurrenceOccurrenceDate: true,
           account: { select: { name: true } },
           category: { select: { name: true, color: true } },
         },
@@ -196,6 +200,8 @@ export class PrismaDashboardRepository implements IDashboardRepository {
         transactionDate: true,
         accountId: true,
         categoryId: true,
+        recurringTransactionId: true,
+        recurrenceOccurrenceDate: true,
         account: { select: { name: true } },
         category: { select: { name: true, color: true } },
       },
@@ -218,6 +224,9 @@ function mapTransactionRow(row: SelectedTransactionRow): DashboardTransactionIte
     categoryId: row.categoryId,
     categoryName: row.category?.name ?? null,
     categoryColor: row.category?.color ?? null,
+    recurringTransactionId: row.recurringTransactionId,
+    recurrenceOccurrenceDate:
+      row.recurrenceOccurrenceDate === null ? null : toCivilDateString(row.recurrenceOccurrenceDate),
   };
 }
 

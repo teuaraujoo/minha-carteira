@@ -20,7 +20,7 @@ export const notificationsPaths: Record<string, OpenApiPathItem> = {
       tags: ["Notificações"],
       summary: "Lista notificações in-app e contagem de não lidas",
       description:
-        "Avalia sob demanda gatilhos baseados em data (com cooldown de 5 minutos) e retorna as notificações paginadas do usuário autenticado.",
+        "Avalia sob demanda gatilhos baseados em data (com cooldown de 5 minutos) e retorna as notificações paginadas do usuário autenticado (incluindo RECURRING_TRANSACTION_GENERATED).",
       security: authSecurity,
       parameters: [
         ...paginationQueryParams(),

@@ -2,7 +2,12 @@ import { createLogErrorDiagnostic } from "./shared/infrastructure/logging/log-sa
 import { createCompositionRoot } from "./app/compositon-root.js";
 
 try {
-  const { app, logger, inactiveAccountsPurgeScheduler } = createCompositionRoot();
+  const {
+    app,
+    logger,
+    inactiveAccountsPurgeScheduler,
+    recurringTransactionsScheduler,
+  } = createCompositionRoot();
   const PORT = process.env.PORT ?? 8080;
 
   const server = app.listen(PORT, () => {
@@ -12,10 +17,12 @@ try {
       message: `Servidor rodando na porta ${PORT}`,
     });
     inactiveAccountsPurgeScheduler.start();
+    recurringTransactionsScheduler.start();
   });
 
   server.on("error", (error) => {
     inactiveAccountsPurgeScheduler.stop();
+    recurringTransactionsScheduler.stop();
     logger.fatal({
       event: "server.failed",
       module: "server",
@@ -31,6 +38,7 @@ try {
     if (shuttingDown) return;
     shuttingDown = true;
     inactiveAccountsPurgeScheduler.stop();
+    recurringTransactionsScheduler.stop();
     server.close(() => void logger.close());
   };
 

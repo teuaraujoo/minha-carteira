@@ -126,6 +126,16 @@ export class RecurringTransactionsController {
     sendSuccess(response, updated);
   };
 
+  processNow = async (request: Request, response: Response): Promise<void> => {
+    const userId = requireUserId(request);
+    const recurringId = parseRecurringIdParam(request);
+    const result = await this.recurringTransactionsService.processNow({
+      userId,
+      recurringId,
+    });
+    sendCreated(response, result);
+  };
+
   delete = async (request: Request, response: Response): Promise<void> => {
     const userId = requireUserId(request);
     const recurringId = parseRecurringIdParam(request);

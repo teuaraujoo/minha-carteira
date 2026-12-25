@@ -91,6 +91,8 @@ export class DashboardMapper {
           categoryId: item.categoryId,
           categoryName: item.categoryName,
           categoryColor: item.categoryColor,
+          recurringTransactionId: item.recurringTransactionId,
+          recurrenceOccurrenceDate: item.recurrenceOccurrenceDate,
         })),
       },
       recentTransactions: input.recentTransactions.map((item) => ({
@@ -105,6 +107,8 @@ export class DashboardMapper {
         categoryId: item.categoryId,
         categoryName: item.categoryName,
         categoryColor: item.categoryColor,
+        recurringTransactionId: item.recurringTransactionId,
+        recurrenceOccurrenceDate: item.recurrenceOccurrenceDate,
       })),
     };
   }

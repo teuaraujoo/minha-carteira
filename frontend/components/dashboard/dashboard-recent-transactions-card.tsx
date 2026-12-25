@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import { resolveCategoryIcon } from "@/components/accounts/account-catalog";
+import { RecurringOriginBadge } from "@/components/transactions/recurring-origin-badge";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -121,7 +122,7 @@ export function DashboardRecentTransactionsCard({
                       )}
                     </span>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <p className="truncate text-sm font-medium text-foreground">
                           {item.description}
                         </p>
@@ -134,6 +135,11 @@ export function DashboardRecentTransactionsCard({
                             Pendente
                           </Badge>
                         ) : null}
+                        <RecurringOriginBadge
+                          compact
+                          recurringTransactionId={item.recurringTransactionId}
+                          recurrenceOccurrenceDate={item.recurrenceOccurrenceDate}
+                        />
                       </div>
                       <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                         <span

@@ -204,6 +204,7 @@ export const listRecurringTransactionsQuerySchema = z
         [
           RecurringTransactionStatusFilter.ACTIVE,
           RecurringTransactionStatusFilter.INACTIVE,
+          RecurringTransactionStatusFilter.CLOSED,
           RecurringTransactionStatusFilter.ALL,
         ] as const,
         { error: "Status da recorrência inválido." },

@@ -1,10 +1,11 @@
 "use client";
 
 import { apiRequest } from "@/services/api-client";
+import type { TransactionDto } from "@/services/transactions.service";
 
 export type RecurringTransactionType = "INCOME" | "EXPENSE";
 export type RecurringFrequency = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
-export type RecurringTransactionStatus = "ACTIVE" | "INACTIVE";
+export type RecurringTransactionStatus = "ACTIVE" | "INACTIVE" | "CLOSED";
 export type RecurringTransactionStatusFilter =
   | RecurringTransactionStatus
   | "ALL";
@@ -41,8 +42,14 @@ export interface ListRecurringTransactionsMetaDto {
   totalPages: number;
   activeCount: number;
   inactiveCount: number;
+  closedCount: number;
   totalActiveIncome: number;
   totalActiveExpense: number;
+}
+
+export interface ProcessRecurringTransactionNowResult {
+  recurringTransaction: RecurringTransactionDto;
+  transaction: TransactionDto;
 }
 
 export interface ListRecurringTransactionsParams {
@@ -109,7 +116,7 @@ export const recurringTransactionsService = {
 
   async getById(recurringId: string): Promise<RecurringTransactionDto> {
     const { data } = await apiRequest<RecurringTransactionDto>(
-      `/api/v1/recurring-transactions/${recurringId}`,
+      `/api/v1/recurring-transactions/${encodeURIComponent(recurringId)}`,
     );
     return data;
   },
@@ -132,7 +139,7 @@ export const recurringTransactionsService = {
     payload: UpdateRecurringTransactionPayload,
   ): Promise<RecurringTransactionDto> {
     const { data } = await apiRequest<RecurringTransactionDto>(
-      `/api/v1/recurring-transactions/${recurringId}`,
+      `/api/v1/recurring-transactions/${encodeURIComponent(recurringId)}`,
       {
         method: "PATCH",
         body: payload,
@@ -143,7 +150,7 @@ export const recurringTransactionsService = {
 
   async deactivate(recurringId: string): Promise<RecurringTransactionDto> {
     const { data } = await apiRequest<RecurringTransactionDto>(
-      `/api/v1/recurring-transactions/${recurringId}/deactivate`,
+      `/api/v1/recurring-transactions/${encodeURIComponent(recurringId)}/deactivate`,
       { method: "PATCH" },
     );
     return data;
@@ -151,15 +158,28 @@ export const recurringTransactionsService = {
 
   async reactivate(recurringId: string): Promise<RecurringTransactionDto> {
     const { data } = await apiRequest<RecurringTransactionDto>(
-      `/api/v1/recurring-transactions/${recurringId}/reactivate`,
+      `/api/v1/recurring-transactions/${encodeURIComponent(recurringId)}/reactivate`,
       { method: "PATCH" },
     );
     return data;
   },
 
+  async processNow(
+    recurringId: string,
+  ): Promise<ProcessRecurringTransactionNowResult> {
+    const { data } = await apiRequest<ProcessRecurringTransactionNowResult>(
+      `/api/v1/recurring-transactions/${encodeURIComponent(recurringId)}/process-now`,
+      { method: "POST" },
+    );
+    return data;
+  },
+
   async remove(recurringId: string): Promise<void> {
-    await apiRequest<void>(`/api/v1/recurring-transactions/${recurringId}`, {
-      method: "DELETE",
-    });
+    await apiRequest<void>(
+      `/api/v1/recurring-transactions/${encodeURIComponent(recurringId)}`,
+      {
+        method: "DELETE",
+      },
+    );
   },
 };

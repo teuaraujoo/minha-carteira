@@ -35,6 +35,10 @@ import {
   SortOrder,
   TransactionType,
 } from "../../src/modules/recurring-transactions/domain/enums/recurring-transaction.enums.js";
+import type { IRecurringProcessingRepository } from "../../src/modules/recurring-transactions/domain/interfaces/recurring-processing.interfaces.js";
+import type { NotificationsService } from "../../src/modules/notifications/application/services/notifications.service.js";
+import { Transaction } from "../../src/modules/transactions/domain/entities/transaction.entity.js";
+import { TransactionStatus } from "../../src/modules/transactions/domain/enums/transaction.enums.js";
 import type { IRecurringTransactionRepository } from "../../src/modules/recurring-transactions/domain/interfaces/recurring-transaction-repository.interface.js";
 import type {
   PaginatedRecurringTransactionsResult,
@@ -205,6 +209,9 @@ class TestRecurringTransactionRepository implements IRecurringTransactionReposit
     const inactiveItems = ownedActiveRecords.filter(
       (i) => i.status === RecurringTransactionStatus.INACTIVE,
     );
+    const closedItems = ownedActiveRecords.filter(
+      (i) => i.status === RecurringTransactionStatus.CLOSED,
+    );
 
     return {
       items: sorted.slice(query.offset, query.offset + query.pageSize),
@@ -212,6 +219,7 @@ class TestRecurringTransactionRepository implements IRecurringTransactionReposit
       summary: {
         activeCount: activeItems.length,
         inactiveCount: inactiveItems.length,
+        closedCount: closedItems.length,
         totalActiveIncome: Number(
           activeItems
             .filter((i) => i.type === TransactionType.INCOME)
@@ -700,5 +708,125 @@ test("exclusão física de conta ou categoria desativa e desvincula recorrência
   assert.equal(
     (categoryUpdates[1]?.data as Record<string, unknown>).categoryId,
     null,
+  );
+});
+
+test("RecurringTransactionsService processa regra criada com startDate <= hoje, bloqueia edição CLOSED e aciona processNow com orçamento", async () => {
+  const accountRepo = new TestAccountRepository();
+  const categoryRepo = new TestCategoryRepository();
+  const recurringRepo = new TestRecurringTransactionRepository();
+  const accountsService = new AccountsService(accountRepo, noopLogger);
+  const categoriesService = new CategoriesService(categoryRepo, noopLogger);
+
+  const account = await accountsService.createAccount({
+    userId: ownerId,
+    name: "Conta Principal",
+    type: AccountType.CHECKING,
+    initialBalance: 1000,
+  });
+  const category = await categoriesService.createCategory({
+    userId: ownerId,
+    name: "Assinaturas",
+  });
+
+  const notificationsCalled: Array<{ method: string; id: string }> = [];
+  let createdRuleRef: RecurringTransaction | null = null;
+  const processingRepo: IRecurringProcessingRepository = {
+    findDueRuleBatch: async () => [],
+    processSingleRule: async ({ recurringId }) => {
+      const target = recurringRepo.items.find((item) => item.id === recurringId)!;
+      target.advanceAfterOccurrence("2026-01-10");
+      createdRuleRef = target;
+      return {
+        status: "PROCESSED",
+        recurringId,
+        userId: ownerId,
+        recurringName: target.name,
+        type: target.type,
+        amount: target.amount,
+        occurrenceDatesGenerated: ["2020-01-10"],
+        lastOccurrenceDate: "2020-01-10",
+        closedAfterRun: false,
+        categoryIdUsed: category.id,
+        lastTransactionId: "tx-auto",
+      };
+    },
+    processRuleNow: async ({ recurringId, userId, todayDate, now }) => {
+      const target = recurringRepo.items.find((item) => item.id === recurringId)!;
+      target.advanceAfterOccurrence(null, now);
+      const tx = Transaction.create({
+        userId,
+        accountId: account.id,
+        categoryId: category.id,
+        recurringTransactionId: recurringId,
+        recurrenceOccurrenceDate: "2026-01-10",
+        description: target.name,
+        amount: target.amount,
+        type: target.type,
+        status: TransactionStatus.CONFIRMED,
+        transactionDate: todayDate,
+        now,
+      });
+      return {
+        recurringTransaction: target,
+        transaction: tx,
+        usedCategoryId: category.id,
+        processedOccurrenceDate: "2026-01-10",
+      };
+    },
+  };
+
+  const fakeNotifications = {
+    notifyRecurringTransactionGenerated: async (params: { recurringTransactionId: string }) => {
+      notificationsCalled.push({ method: "recurring", id: params.recurringTransactionId });
+    },
+    checkBudgetThresholdsForExpense: async (params: { categoryId: string }) => {
+      notificationsCalled.push({ method: "budget", id: params.categoryId });
+    },
+  } as unknown as NotificationsService;
+
+  const service = new RecurringTransactionsService(
+    recurringRepo,
+    accountsService,
+    categoriesService,
+    noopLogger,
+    processingRepo,
+    fakeNotifications,
+  );
+
+  // startDate no passado -> processa imediatamente ao criar e atualiza nextRunDate
+  const created = await service.createRecurringTransaction({
+    userId: ownerId,
+    accountId: account.id,
+    categoryId: category.id,
+    name: "Streaming",
+    amount: 55,
+    type: TransactionType.EXPENSE,
+    frequency: RecurringFrequency.MONTHLY,
+    startDate: "2020-01-10",
+  });
+  assert.ok(createdRuleRef);
+  assert.equal(created.nextRunDate, "2026-01-10");
+  assert.deepEqual(notificationsCalled[0], { method: "recurring", id: created.id });
+
+  // processNow gera transação CONFIRMED, encerra regra como CLOSED e checa orçamento
+  const processedNow = await service.processNow({ userId: ownerId, recurringId: created.id });
+  assert.equal(processedNow.recurringTransaction.status, RecurringTransactionStatus.CLOSED);
+  assert.equal(processedNow.transaction.recurringTransactionId, created.id);
+  assert.equal(processedNow.transaction.recurrenceOccurrenceDate, "2026-01-10");
+  assert.deepEqual(notificationsCalled[1], { method: "budget", id: category.id });
+
+  // Edição/desativação/reativação em CLOSED -> 409
+  await assert.rejects(
+    service.updateRecurringTransaction({ userId: ownerId, recurringId: created.id, name: "Editado" }),
+    (err: unknown) => err instanceof AppError && err.status === 409,
+  );
+  await assert.rejects(
+    service.deactivateRecurringTransaction({ userId: ownerId, recurringId: created.id }),
+    (err: unknown) => err instanceof AppError && err.status === 409,
+  );
+  await assert.rejects(
+    service.reactivateRecurringTransaction({ userId: ownerId, recurringId: created.id }),
+    (err: unknown) => err instanceof AppError && err.status === 409,
   );
 });

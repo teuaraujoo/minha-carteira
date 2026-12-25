@@ -80,6 +80,8 @@ async function withDashboardServer(
                 categoryId: null,
                 categoryName: null,
                 categoryColor: null,
+                recurringTransactionId: null,
+                recurrenceOccurrenceDate: null,
               },
             ],
           }
@@ -105,6 +107,8 @@ async function withDashboardServer(
               categoryId: null,
               categoryName: null,
               categoryColor: null,
+              recurringTransactionId: null,
+              recurrenceOccurrenceDate: null,
             },
           ]
         : [],

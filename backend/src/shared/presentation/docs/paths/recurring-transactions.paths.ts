@@ -93,7 +93,7 @@ export const recurringTransactionsPaths: Record<string, OpenApiPathItem> = {
           "Transação recorrente atualizada com sucesso.",
           schemaRef("RecurringTransaction"),
         ),
-        ...standardErrorResponses([400, 401, 403, 404]),
+        ...standardErrorResponses([400, 401, 403, 404, 409]),
       },
     },
     delete: {
@@ -135,6 +135,24 @@ export const recurringTransactionsPaths: Record<string, OpenApiPathItem> = {
         200: successResponse(
           "Transação recorrente reativada com sucesso.",
           schemaRef("RecurringTransaction"),
+        ),
+        ...standardErrorResponses([400, 401, 403, 404, 409]),
+      },
+    },
+  },
+  "/api/v1/recurring-transactions/{recurringId}/process-now": {
+    post: {
+      operationId: "processRecurringTransactionNow",
+      tags: ["Transações Recorrentes"],
+      summary: "Processa manualmente a próxima ocorrência ativa da recorrência",
+      description:
+        "Gera imediatamente a transação já confirmada referente a nextRunDate, atualiza o saldo da conta e avança a agenda (ou encerra como CLOSED ao atingir endDate).",
+      security: authAndCsrfSecurity,
+      parameters: [uuidPathParam("recurringId", "UUID da transação recorrente.")],
+      responses: {
+        201: successResponse(
+          "Ocorrência recorrente processada manualmente com sucesso.",
+          schemaRef("ProcessRecurringTransactionNowResult"),
         ),
         ...standardErrorResponses([400, 401, 403, 404, 409]),
       },
