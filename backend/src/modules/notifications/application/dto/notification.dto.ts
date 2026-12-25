@@ -31,6 +31,7 @@ export interface NotificationPreferencesDto {
   goalsGroupsEnabled: boolean;
   financeEnabled: boolean;
   securityEnabled: boolean;
+  soundEnabled: boolean;
   updatedAt: string;
 }
 

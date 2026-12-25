@@ -25,6 +25,7 @@ export interface UpdateNotificationPreferencePatch {
   goalsGroupsEnabled?: boolean;
   financeEnabled?: boolean;
   securityEnabled?: boolean;
+  soundEnabled?: boolean;
 }
 
 export interface NotificationGoalDeadlineCandidate {

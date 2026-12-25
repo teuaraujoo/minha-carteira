@@ -230,6 +230,7 @@ export class PrismaNotificationRepository implements INotificationRepository {
       goalsGroupsEnabled: row.goalsGroupsEnabled,
       financeEnabled: row.financeEnabled,
       securityEnabled: row.securityEnabled,
+      soundEnabled: row.soundEnabled,
       updatedAt: row.updatedAt,
     });
   }
@@ -246,6 +247,7 @@ export class PrismaNotificationRepository implements INotificationRepository {
         goalsGroupsEnabled: patch.goalsGroupsEnabled ?? true,
         financeEnabled: patch.financeEnabled ?? true,
         securityEnabled: patch.securityEnabled ?? true,
+        soundEnabled: patch.soundEnabled ?? true,
       },
       update: {
         ...(patch.socialEnabled !== undefined ? { socialEnabled: patch.socialEnabled } : {}),
@@ -254,6 +256,7 @@ export class PrismaNotificationRepository implements INotificationRepository {
           : {}),
         ...(patch.financeEnabled !== undefined ? { financeEnabled: patch.financeEnabled } : {}),
         ...(patch.securityEnabled !== undefined ? { securityEnabled: patch.securityEnabled } : {}),
+        ...(patch.soundEnabled !== undefined ? { soundEnabled: patch.soundEnabled } : {}),
       },
     });
 
@@ -263,6 +266,7 @@ export class PrismaNotificationRepository implements INotificationRepository {
       goalsGroupsEnabled: row.goalsGroupsEnabled,
       financeEnabled: row.financeEnabled,
       securityEnabled: row.securityEnabled,
+      soundEnabled: row.soundEnabled,
       updatedAt: row.updatedAt,
     });
   }
