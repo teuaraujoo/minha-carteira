@@ -241,7 +241,8 @@ export function NotificationsBell() {
           role="dialog"
           aria-label="Central de notificações"
           className={cn(
-            "absolute right-0 z-50 mt-2 flex max-h-[70dvh] w-[min(23rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-border",
+            "fixed inset-x-3 top-16 z-50 flex max-h-[70dvh] flex-col overflow-hidden rounded-xl border border-border",
+            "sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-[23rem] sm:max-w-[calc(100vw-2rem)]",
             "bg-popover text-popover-foreground shadow-lg",
           )}
         >

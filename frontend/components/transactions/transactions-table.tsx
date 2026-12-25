@@ -116,8 +116,8 @@ export function TransactionsTable({
 
   return (
     <>
-      {/* Visão em cards no mobile (< 640px) */}
-      <ul className="space-y-3 sm:hidden">
+      {/* Visão em cards no mobile e tablet (< 1280px) */}
+      <ul className="space-y-3 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0 xl:hidden">
         {transactions.map((tx) => {
           const isIncome = tx.type === "INCOME";
           const isPendingIncome = isIncome && tx.status === "PENDING";
@@ -133,103 +133,94 @@ export function TransactionsTable({
           return (
             <li
               key={tx.id}
-              role="button"
-              tabIndex={0}
-              onClick={() => onSelectTransaction(tx)}
-              onKeyDown={(event) => {
-                if (
-                  event.target === event.currentTarget &&
-                  (event.key === "Enter" || event.key === " ")
-                ) {
-                  event.preventDefault();
-                  onSelectTransaction(tx);
-                }
-              }}
-              aria-label={`Ver detalhes da transação ${tx.description}`}
-              className="cursor-pointer rounded-2xl border border-border bg-card p-3.5 shadow-2xs transition-colors hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="flex flex-col justify-between rounded-2xl border border-border bg-card shadow-2xs transition-colors hover:bg-muted/30"
             >
-              <div className="flex items-start justify-between gap-2.5">
-                <div className="flex min-w-0 items-start gap-2.5">
+              <button
+                type="button"
+                onClick={() => onSelectTransaction(tx)}
+                aria-label={`Ver detalhes da transação ${tx.description}`}
+                className="block w-full cursor-pointer rounded-t-2xl p-3.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <span
+                      className={cn(
+                        "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl",
+                        isIncome
+                          ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                          : "bg-rose-500/12 text-rose-600 dark:text-rose-400",
+                      )}
+                    >
+                      {isIncome ? (
+                        <ArrowUpRight className="size-4" aria-hidden="true" />
+                      ) : (
+                        <ArrowDownLeft className="size-4" aria-hidden="true" />
+                      )}
+                    </span>
+
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-foreground">
+                        {tx.description}
+                      </p>
+                      {tx.notes ? (
+                        <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+                          {tx.notes}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+
                   <span
                     className={cn(
-                      "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl",
+                      "shrink-0 text-sm font-semibold whitespace-nowrap tabular-nums",
                       isIncome
-                        ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
-                        : "bg-rose-500/12 text-rose-600 dark:text-rose-400",
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-rose-600 dark:text-rose-400",
                     )}
                   >
-                    {isIncome ? (
-                      <ArrowUpRight className="size-4" aria-hidden="true" />
-                    ) : (
-                      <ArrowDownLeft className="size-4" aria-hidden="true" />
-                    )}
+                    {isIncome ? "+" : "-"}{" "}
+                    {formatDisplayCurrency(tx.amount, hideValues)}
                   </span>
-
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-foreground">
-                      {tx.description}
-                    </p>
-                    {tx.notes ? (
-                      <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
-                        {tx.notes}
-                      </p>
-                    ) : null}
-                  </div>
                 </div>
 
-                <span
-                  className={cn(
-                    "shrink-0 text-sm font-semibold whitespace-nowrap tabular-nums",
-                    isIncome
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-rose-600 dark:text-rose-400",
-                  )}
-                >
-                  {isIncome ? "+" : "-"}{" "}
-                  {formatDisplayCurrency(tx.amount, hideValues)}
-                </span>
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5 text-foreground">
-                  <span
-                    className="size-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: account?.color ?? "#64748B" }}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate max-w-32">
-                    {account?.name ?? "Conta removida"}
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5 text-foreground">
+                    <span
+                      className="size-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: account?.color ?? "#64748B" }}
+                      aria-hidden="true"
+                    />
+                    <span className="max-w-32 truncate">
+                      {account?.name ?? "Conta removida"}
+                    </span>
                   </span>
-                </span>
 
-                <Badge variant="outline" className="max-w-full gap-1 font-normal">
-                  <CategoryIcon
-                    className="size-3 shrink-0"
-                    style={{ color: categoryColor }}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{categoryName}</span>
-                </Badge>
+                  <Badge variant="outline" className="max-w-full gap-1 font-normal">
+                    <CategoryIcon
+                      className="size-3 shrink-0"
+                      style={{ color: categoryColor }}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{categoryName}</span>
+                  </Badge>
 
-                <Badge variant={statusMeta.badgeVariant}>
-                  {statusMeta.label}
-                </Badge>
+                  <Badge variant={statusMeta.badgeVariant}>
+                    {statusMeta.label}
+                  </Badge>
 
-                <span className="ml-auto tabular-nums">
-                  {formatTransactionDate(tx.transactionDate)}
-                </span>
-              </div>
+                  <span className="ml-auto tabular-nums">
+                    {formatTransactionDate(tx.transactionDate)}
+                  </span>
+                </div>
+              </button>
 
-              <div className="mt-3 flex items-center justify-end gap-2 border-t border-border/70 pt-2.5">
+              <div className="flex items-center justify-end gap-2 border-t border-border/70 px-3.5 py-2.5">
                 {isPendingIncome ? (
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onConfirmTransaction(tx);
-                    }}
+                    onClick={() => onConfirmTransaction(tx)}
                     aria-label={`Confirmar receita ${tx.description}`}
                     className="border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
                   >
@@ -242,10 +233,7 @@ export function TransactionsTable({
                   type="button"
                   size="icon-sm"
                   variant="destructive"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onDeleteTransaction(tx);
-                  }}
+                  onClick={() => onDeleteTransaction(tx)}
                   aria-label={`Excluir transação ${tx.description}`}
                   title="Excluir transação"
                 >
@@ -257,7 +245,7 @@ export function TransactionsTable({
         })}
       </ul>
 
-      <div className="hidden overflow-x-auto rounded-2xl border border-border bg-card sm:block">
+      <div className="hidden overflow-x-auto rounded-2xl border border-border bg-card xl:block">
         <table className="w-full min-w-[780px] border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-border bg-muted/40 text-xs font-semibold tracking-wide text-muted-foreground uppercase">

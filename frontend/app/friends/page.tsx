@@ -264,8 +264,8 @@ export default function FriendsPage() {
           </Card>
         </div>
 
-        <Tabs defaultValue="friends" className="space-y-4">
-          <TabsList className="flex h-auto flex-wrap gap-1">
+        <Tabs defaultValue="friends" className="min-w-0 space-y-4">
+          <TabsList className="w-full justify-start sm:w-fit">
             <TabsTrigger value="friends" className="gap-2">
               Meus Amigos
               <Badge

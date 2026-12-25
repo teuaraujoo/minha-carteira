@@ -29,7 +29,7 @@ export function IconPicker({
     <div
       role="group"
       aria-label={label}
-      className="grid max-h-48 grid-cols-5 gap-2 overflow-y-auto p-0.5 sm:grid-cols-7"
+      className="grid max-h-32 grid-cols-5 gap-2 overflow-y-auto p-0.5 sm:max-h-48 sm:grid-cols-7"
     >
       {options.map((option) => {
         const selected = value === option.key;

@@ -33,6 +33,7 @@ import { AccountFormDialog } from "@/components/accounts/account-form-dialog";
 import { AccountMetricCard } from "@/components/accounts/account-metric-card";
 import { AccountWalletCard } from "@/components/accounts/account-wallet-card";
 import { TransactionFormDialog } from "@/components/transactions/transaction-form-dialog";
+import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import { Badge } from "@/components/ui/badge";
 import {
   toggleHideValuesPreference,
@@ -309,6 +310,27 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
     }
   };
 
+  const accountOverflowActions: ActionMenuItem[] = [
+    {
+      id: "toggle-status",
+      label: account.status === "ACTIVE" ? "Desativar conta" : "Reativar conta",
+      icon: Power,
+      onSelect: () => void handleToggleStatus(),
+    },
+    {
+      id: "delete-account",
+      label: "Excluir conta",
+      icon: Trash2,
+      variant: "destructive",
+      separatorBefore: true,
+      disabled: !canPhysicallyDelete,
+      title: canPhysicallyDelete
+        ? "Excluir conta sem lançamentos"
+        : "Contas com lançamentos vinculados só podem ser desativadas",
+      onSelect: () => setDeleteConfirmOpen(true),
+    },
+  ];
+
   return (
     <div className="mx-auto w-full max-w-[1440px] space-y-6">
       {/* Breadcrumb e ações rápidas */}
@@ -330,6 +352,20 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
             <h2 className="text-2xl font-bold tracking-tight text-foreground">
               {account.name}
             </h2>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={toggleHideValuesPreference}
+              aria-label={hideValues ? "Exibir saldos" : "Ocultar saldos"}
+              title={hideValues ? "Exibir saldos" : "Ocultar saldos"}
+            >
+              {hideValues ? (
+                <Eye className="size-4" aria-hidden="true" />
+              ) : (
+                <EyeOff className="size-4" aria-hidden="true" />
+              )}
+            </Button>
             <Badge variant={account.status === "ACTIVE" ? "success" : "warning"}>
               {account.status === "ACTIVE" ? "Ativa" : "Inativa"}
             </Badge>
@@ -341,22 +377,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={toggleHideValuesPreference}
-            aria-label={hideValues ? "Exibir saldos" : "Ocultar saldos"}
-            title={hideValues ? "Exibir saldos" : "Ocultar saldos"}
-          >
-            {hideValues ? (
-              <Eye className="size-4" aria-hidden="true" />
-            ) : (
-              <EyeOff className="size-4" aria-hidden="true" />
-            )}
-          </Button>
-
+        <div className="flex w-full flex-wrap items-center gap-2 md:w-auto">
           <Button
             type="button"
             variant="default"
@@ -378,31 +399,11 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
             Editar
           </Button>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleToggleStatus}
-          >
-            <Power className="size-3.5" aria-hidden="true" />
-            {account.status === "ACTIVE" ? "Desativar" : "Reativar"}
-          </Button>
-
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            disabled={!canPhysicallyDelete}
-            title={
-              canPhysicallyDelete
-                ? "Excluir conta sem lançamentos"
-                : "Contas com lançamentos vinculados só podem ser desativadas"
-            }
-            onClick={() => setDeleteConfirmOpen(true)}
-          >
-            <Trash2 className="size-3.5" aria-hidden="true" />
-            Excluir
-          </Button>
+          <ActionMenu
+            items={accountOverflowActions}
+            label="Mais ações da conta"
+            className="ml-auto md:ml-0"
+          />
         </div>
       </div>
 
