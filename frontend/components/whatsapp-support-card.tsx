@@ -5,7 +5,10 @@ import { buttonVariants } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-const DEFAULT_WHATSAPP_URL = "https://web.whatsapp.com/";
+const DEFAULT_WHATSAPP_PHONE = "5579988081797";
+const DEFAULT_WHATSAPP_MESSAGE =
+  "Olá! Gostaria de falar com o suporte do Minha Carteira.";
+const DEFAULT_WHATSAPP_URL = `https://wa.me/${DEFAULT_WHATSAPP_PHONE}?text=${encodeURIComponent(DEFAULT_WHATSAPP_MESSAGE)}`;
 
 function resolveSafeWhatsappUrl(rawUrl: string | undefined): string {
   if (!rawUrl || !rawUrl.trim()) return DEFAULT_WHATSAPP_URL;
