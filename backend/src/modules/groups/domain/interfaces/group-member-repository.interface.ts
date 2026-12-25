@@ -57,4 +57,5 @@ export interface IGroupMemberRepository {
     limit: number;
   }): Promise<{ items: PendingGroupInviteRecord[]; total: number }>;
   userExistsAndActive(userId: string): Promise<boolean>;
+  allowsGroupInvites(userId: string): Promise<boolean>;
 }

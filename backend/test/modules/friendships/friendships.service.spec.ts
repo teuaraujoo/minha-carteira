@@ -21,6 +21,7 @@ class InMemoryFriendshipRepository implements IFriendshipRepository {
   readonly users = new Map<string, PublicUserSummary>();
   readonly emails = new Map<string, string>();
   readonly items = new Map<string, Friendship>();
+  readonly allowFriendRequestsMap = new Map<string, boolean>();
 
   async findById(id: string): Promise<Friendship | null> {
     return this.items.get(id) ?? null;
@@ -47,6 +48,11 @@ class InMemoryFriendshipRepository implements IFriendshipRepository {
     if (!user) return null;
     const email = this.emails.get(userId) ?? `${user.username}@example.com`;
     return { ...user, email };
+  }
+
+  async allowsFriendRequests(userId: string): Promise<boolean> {
+    if (!this.users.has(userId)) return false;
+    return this.allowFriendRequestsMap.get(userId) ?? true;
   }
 
   async create(input: CreateFriendshipInput): Promise<FriendshipWithUsers> {
@@ -250,4 +256,25 @@ test("envia e-mail ao criar convite de amizade pendente sem expor o e-mail no DT
   shouldFail = true;
   const createdDespiteEmailError = await service.sendRequest({ requesterId: "u1", addresseeId: "u3" });
   assert.equal(createdDespiteEmailError.status, FriendshipStatus.PENDING);
+});
+
+test("bloqueia novo convite de amizade quando destinatário desativa preferência, mantendo aceite de pendente existente", async () => {
+  const repo = new InMemoryFriendshipRepository();
+  repo.users.set("u1", { id: "u1", name: "Ana", username: "ana" });
+  repo.users.set("u2", { id: "u2", name: "Bruno", username: "bruno" });
+  repo.allowFriendRequestsMap.set("u2", false);
+
+  const service = new FriendshipsService(repo);
+
+  await assert.rejects(
+    () => service.sendRequest({ requesterId: "u1", addresseeId: "u2" }),
+    /não está aceitando solicitações de amizade/,
+  );
+
+  // Se u2 já tinha enviado solicitação pendente para u1 antes de u1 desativar, u1 ainda pode aceitar via envio cruzado.
+  repo.allowFriendRequestsMap.set("u2", true);
+  await service.sendRequest({ requesterId: "u2", addresseeId: "u1" });
+  repo.allowFriendRequestsMap.set("u1", false);
+  const accepted = await service.sendRequest({ requesterId: "u1", addresseeId: "u2" });
+  assert.equal(accepted.status, FriendshipStatus.ACCEPTED);
 });

@@ -10,6 +10,8 @@ export interface UserProps {
   passwordHash: string;
   capabilities: UserCapabilities[];
   status: UserStatus;
+  allowFriendRequests?: boolean;
+  allowGroupInvites?: boolean;
   createdAt: Date;
   updatedAt: Date;
   inactivatedAt: Date | null;
@@ -36,6 +38,8 @@ export class User {
   private userPasswordHash: string;
   private userCapabilities: UserCapabilities[];
   private userStatus: UserStatus;
+  private userAllowFriendRequests: boolean;
+  private userAllowGroupInvites: boolean;
   private readonly userCreatedAt: Date;
   private userUpdatedAt: Date;
   private userInactivatedAt: Date | null;
@@ -56,6 +60,8 @@ export class User {
     this.userPasswordHash = User.normalizeRequired(props.passwordHash, "Hash da senha");
     this.userCapabilities = User.validateCapabilities(props.capabilities);
     this.userStatus = User.validateStatus(props.status);
+    this.userAllowFriendRequests = props.allowFriendRequests ?? true;
+    this.userAllowGroupInvites = props.allowGroupInvites ?? true;
     this.userCreatedAt = User.copyValidDate(props.createdAt, "createdAt");
     this.userUpdatedAt = User.copyValidDate(props.updatedAt, "updatedAt");
     this.userInactivatedAt = props.inactivatedAt === null
@@ -92,6 +98,8 @@ export class User {
       role: UserRoles.USER,
       capabilities: [],
       status: UserStatus.ACTIVE,
+      allowFriendRequests: true,
+      allowGroupInvites: true,
       createdAt,
       updatedAt: createdAt,
       inactivatedAt: null,
@@ -134,6 +142,14 @@ export class User {
     return this.userStatus;
   }
 
+  get allowFriendRequests(): boolean {
+    return this.userAllowFriendRequests;
+  }
+
+  get allowGroupInvites(): boolean {
+    return this.userAllowGroupInvites;
+  }
+
   get createdAt(): Date {
     return new Date(this.userCreatedAt.getTime());
   }
@@ -158,6 +174,8 @@ export class User {
       role: this.role,
       capabilities: this.capabilities,
       status: this.status,
+      allowFriendRequests: this.allowFriendRequests,
+      allowGroupInvites: this.allowGroupInvites,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,
       inactivatedAt: this.inactivatedAt,
@@ -230,14 +248,33 @@ export class User {
     this.touch(at);
   }
 
-  updateProfile(input: { name?: string; phone?: string }, at: Date = new Date()): void {
+  updateProfile(
+    input: {
+      name?: string;
+      phone?: string;
+      allowFriendRequests?: boolean;
+      allowGroupInvites?: boolean;
+    },
+    at: Date = new Date(),
+  ): void {
     const name = input.name === undefined ? this.userName : User.normalizeRequired(input.name, "Nome");
     const phone = input.phone === undefined ? this.userPhone : User.normalizeBrazilianMobilePhone(input.phone);
-    if (name === this.userName && phone === this.userPhone) return;
+    const allowFriendRequests = input.allowFriendRequests ?? this.userAllowFriendRequests;
+    const allowGroupInvites = input.allowGroupInvites ?? this.userAllowGroupInvites;
+    if (
+      name === this.userName &&
+      phone === this.userPhone &&
+      allowFriendRequests === this.userAllowFriendRequests &&
+      allowGroupInvites === this.userAllowGroupInvites
+    ) {
+      return;
+    }
 
     this.validateMutationDate(at);
     this.userName = name;
     this.userPhone = phone;
+    this.userAllowFriendRequests = allowFriendRequests;
+    this.userAllowGroupInvites = allowGroupInvites;
     this.touch(at);
   }
 

@@ -90,6 +90,9 @@ export class NotificationsController {
       ...(parsedBody.data.securityEnabled !== undefined
         ? { securityEnabled: parsedBody.data.securityEnabled }
         : {}),
+      ...(parsedBody.data.soundEnabled !== undefined
+        ? { soundEnabled: parsedBody.data.soundEnabled }
+        : {}),
     };
 
     const updated = await this.notificationsService.updatePreferences(userId, patch);

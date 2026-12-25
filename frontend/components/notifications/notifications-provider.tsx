@@ -4,11 +4,16 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 import toast from "react-hot-toast";
+import {
+  playNotificationSound,
+  registerNotificationSoundUnlock,
+} from "@/lib/notification-sound";
 import { ApiClientError } from "@/services/api-client";
 import { friendshipsService } from "@/services/friendships.service";
 import { groupsService } from "@/services/groups.service";
@@ -38,12 +43,57 @@ const NotificationsContext = createContext<NotificationsContextValue | null>(nul
 export function NotificationsProvider({ children }: { children: ReactNode }) {
   const inFlightPromiseRef = useRef<Promise<void> | null>(null);
   const mutationVersionRef = useRef(0);
+  const hasInitializedRef = useRef(false);
+  const seenIdsRef = useRef<Set<string>>(new Set());
+  const soundEnabledRef = useRef(true);
+  const soundPrefLoadedRef = useRef(false);
 
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<NotificationDto[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
+
+  useEffect(() => {
+    const cleanupUnlock = registerNotificationSoundUnlock();
+
+    const handlePreferenceUpdate = (event: Event) => {
+      const customEvent = event as CustomEvent<{ soundEnabled?: boolean }>;
+      if (typeof customEvent.detail?.soundEnabled === "boolean") {
+        soundEnabledRef.current = customEvent.detail.soundEnabled;
+        soundPrefLoadedRef.current = true;
+      }
+    };
+
+    window.addEventListener("mc-notification-preferences-updated", handlePreferenceUpdate);
+    return () => {
+      cleanupUnlock();
+      window.removeEventListener("mc-notification-preferences-updated", handlePreferenceUpdate);
+    };
+  }, []);
+
+  const applyFetchedNotifications = useCallback(
+    (nextItems: NotificationDto[], nextUnreadCount: number) => {
+      if (!hasInitializedRef.current) {
+        seenIdsRef.current = new Set(nextItems.map((item) => item.id));
+        hasInitializedRef.current = true;
+      } else {
+        const hasNewUnread = nextItems.some(
+          (item) => !seenIdsRef.current.has(item.id) && item.readAt === null,
+        );
+        for (const item of nextItems) {
+          seenIdsRef.current.add(item.id);
+        }
+        if (hasNewUnread && soundEnabledRef.current) {
+          void playNotificationSound();
+        }
+      }
+
+      setItems(nextItems);
+      setUnreadCount(nextUnreadCount);
+    },
+    [],
+  );
 
   const fetchNotifications = useCallback(async (silent = true): Promise<void> => {
     if (inFlightPromiseRef.current) {
@@ -53,14 +103,28 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     const startVersion = mutationVersionRef.current;
     const promise = (async () => {
       try {
+        if (!soundPrefLoadedRef.current) {
+          soundPrefLoadedRef.current = true;
+          notificationsService
+            .getPreferences()
+            .then((prefs) => {
+              soundEnabledRef.current = prefs.soundEnabled;
+            })
+            .catch(() => {
+              // Mantém o padrão local caso não seja possível carregar as preferências.
+            });
+        }
+
         const res = await notificationsService.listNotifications(1, 20);
         // Evita sobrescrever estado mais recente caso uma mutação otimista tenha ocorrido durante o GET.
         if (mutationVersionRef.current === startVersion) {
-          setItems(res.data.items);
-          setUnreadCount(res.data.unreadCount);
+          applyFetchedNotifications(res.data.items, res.data.unreadCount);
         }
       } catch (error) {
         if (error instanceof ApiClientError && error.status === 401) {
+          hasInitializedRef.current = false;
+          seenIdsRef.current = new Set();
+          soundPrefLoadedRef.current = false;
           setItems([]);
           setUnreadCount(0);
           return;
@@ -80,7 +144,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
     inFlightPromiseRef.current = promise;
     return promise;
-  }, []);
+  }, [applyFetchedNotifications]);
 
   const markNotificationAsRead = useCallback(
     async (notification: NotificationDto): Promise<void> => {

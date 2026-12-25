@@ -29,6 +29,8 @@ export class UserController {
       userId,
       ...(parsed.data.name !== undefined ? { name: parsed.data.name } : {}),
       ...(parsed.data.phone !== undefined ? { phone: parsed.data.phone } : {}),
+      ...(parsed.data.allowFriendRequests !== undefined ? { allowFriendRequests: parsed.data.allowFriendRequests } : {}),
+      ...(parsed.data.allowGroupInvites !== undefined ? { allowGroupInvites: parsed.data.allowGroupInvites } : {}),
     }));
   }
 

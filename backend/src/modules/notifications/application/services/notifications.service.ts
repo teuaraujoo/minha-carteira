@@ -81,6 +81,7 @@ function toPreferencesDto(pref: NotificationPreference): NotificationPreferences
     goalsGroupsEnabled: pref.goalsGroupsEnabled,
     financeEnabled: pref.financeEnabled,
     securityEnabled: pref.securityEnabled,
+    soundEnabled: pref.soundEnabled,
     updatedAt: pref.updatedAt.toISOString(),
   };
 }

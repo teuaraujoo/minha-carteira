@@ -152,7 +152,18 @@ export class FriendshipsService {
           message: "Já existe uma solicitação de amizade pendente para este usuário.",
         });
       }
+    }
 
+    const allowsFriendRequests = await this.repository.allowsFriendRequests(params.addresseeId);
+    if (!allowsFriendRequests) {
+      throw new AppError({
+        status: 403,
+        code: ErrorCode.FORBIDDEN,
+        message: "Este usuário não está aceitando solicitações de amizade no momento.",
+      });
+    }
+
+    if (existing) {
       // Se estava DECLINED, remove o registro antigo para permitir uma nova solicitação limpa.
       await this.repository.deleteById(existing.id);
     }

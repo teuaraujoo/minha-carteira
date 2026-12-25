@@ -43,6 +43,11 @@ const PREFERENCE_ROWS: ReadonlyArray<{
     label: "Segurança",
     description: "Avisos quando sua senha for alterada.",
   },
+  {
+    key: "soundEnabled",
+    label: "Efeito sonoro",
+    description: "Reproduzir um aviso sonoro suave quando novas notificações chegarem.",
+  },
 ];
 
 export function NotificationPreferencesCard() {
@@ -105,6 +110,9 @@ export function NotificationPreferencesCard() {
     try {
       const updated = await notificationsService.updatePreferences({ [key]: nextValue });
       setPreferences(updated);
+      window.dispatchEvent(
+        new CustomEvent("mc-notification-preferences-updated", { detail: updated }),
+      );
     } catch (error) {
       setPreferences(previous);
       toast.error(

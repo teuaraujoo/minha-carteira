@@ -54,6 +54,7 @@ export interface NotificationPreferencesDto {
   goalsGroupsEnabled: boolean;
   financeEnabled: boolean;
   securityEnabled: boolean;
+  soundEnabled: boolean;
   updatedAt: string;
 }
 
@@ -62,6 +63,7 @@ export interface UpdateNotificationPreferencesPayload {
   goalsGroupsEnabled?: boolean;
   financeEnabled?: boolean;
   securityEnabled?: boolean;
+  soundEnabled?: boolean;
 }
 
 export const notificationsService = {

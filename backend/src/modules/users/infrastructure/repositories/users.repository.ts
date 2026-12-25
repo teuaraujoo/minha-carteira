@@ -16,6 +16,8 @@ interface UserRecord {
   passwordHash: string;
   capabilities: UserCapabilities[];
   status: UserStatus;
+  allowFriendRequests?: boolean;
+  allowGroupInvites?: boolean;
   createdAt: Date;
   updatedAt: Date;
   inactivatedAt: Date | null;
@@ -84,6 +86,8 @@ export class PrismaUsersRepository implements IUsersRepository {
           passwordHash: user.passwordHash,
           capabilities: user.capabilities,
           status: user.status,
+          allowFriendRequests: user.allowFriendRequests,
+          allowGroupInvites: user.allowGroupInvites,
           updatedAt: user.updatedAt,
           inactivatedAt: user.inactivatedAt,
         } as Prisma.UserUncheckedUpdateInput,

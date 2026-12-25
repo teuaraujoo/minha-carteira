@@ -170,6 +170,12 @@ class InMemoryGroupStore implements IGroupRepository {
     return true;
   }
 
+  readonly allowGroupInvitesMap = new Map<string, boolean>();
+
+  async allowsGroupInvites(userId: string): Promise<boolean> {
+    return this.allowGroupInvitesMap.get(userId) ?? true;
+  }
+
   async findActiveAccountForUser(accountId: string, userId: string): Promise<{ id: string; name: string } | null> {
     const acc = this.activeAccounts.get(accountId);
     if (!acc || acc.userId !== userId) return null;
@@ -226,6 +232,7 @@ test("bloqueia convite para grupo quando não há amizade aceita e permite contr
     listByGroup: () => store.listMembersByGroup(),
     listPendingInvitesByUser: () => store.listPendingInvitesByUser(),
     userExistsAndActive: () => store.userExistsAndActive(),
+    allowsGroupInvites: (userId) => store.allowsGroupInvites(userId),
   };
 
   const contributionRepo: IGroupContributionRepository = {
@@ -273,6 +280,7 @@ test("impede saída do criador, permite remoção de membro pelo criador e bloqu
     listByGroup: () => store.listMembersByGroup(),
     listPendingInvitesByUser: () => store.listPendingInvitesByUser(),
     userExistsAndActive: () => store.userExistsAndActive(),
+    allowsGroupInvites: (userId) => store.allowsGroupInvites(userId),
   };
   const contributionRepo: IGroupContributionRepository = {
     findActiveAccountForUser: (a, u) => store.findActiveAccountForUser(a, u),
@@ -304,5 +312,40 @@ test("impede saída do criador, permite remoção de membro pelo criador e bloqu
   await assert.rejects(
     () => service.contribute({ groupId: created.id, userId: "u1", accountId: "acc-1", amount: 50 }),
     /grupos ativos/,
+  );
+});
+
+test("bloqueia convites para grupo na criação e por amigo quando usuário desativa preferência", async () => {
+  const store = new InMemoryGroupStore();
+  store.allowGroupInvitesMap.set("u2", false);
+  const memberRepo: IGroupMemberRepository = {
+    findByGroupAndUser: (g, u) => store.findByGroupAndUser(g, u),
+    findById: (id) => store.findByIdMember(id),
+    upsertInvite: (i) => store.upsertInvite(i),
+    updateStatus: (p) => store.updateStatus(p),
+    listByGroup: () => store.listMembersByGroup(),
+    listPendingInvitesByUser: () => store.listPendingInvitesByUser(),
+    userExistsAndActive: () => store.userExistsAndActive(),
+    allowsGroupInvites: (userId) => store.allowsGroupInvites(userId),
+  };
+  const contributionRepo: IGroupContributionRepository = {
+    findActiveAccountForUser: (a, u) => store.findActiveAccountForUser(a, u),
+    recordContributionWithTransaction: (i) => store.recordContributionWithTransaction(i),
+    listByGroup: (p) => store.listContributionsByGroup(p),
+    getSeriesByGroup: () => store.getSeriesByGroup(),
+  };
+  const friendships = new StubFriendshipsService();
+  friendships.friends.add("u1:u2");
+  const service = new GroupsService(store, memberRepo, contributionRepo, friendships as unknown as FriendshipsService);
+
+  await assert.rejects(
+    () => service.createGroup({ ownerId: "u1", name: "Viagem", inviteeIds: ["u2"] }),
+    /não estão aceitando convites para grupos/,
+  );
+
+  const created = await service.createGroup({ ownerId: "u1", name: "Viagem" });
+  await assert.rejects(
+    () => service.inviteFriend({ groupId: created.id, inviterId: "u1", userId: "u2" }),
+    /não está aceitando convites para grupos/,
   );
 });

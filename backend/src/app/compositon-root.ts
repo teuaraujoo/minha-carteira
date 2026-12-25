@@ -5,6 +5,11 @@ import prisma from "../shared/infrastructure/database/prisma-client.js";
 import { isSwaggerEnabledForEnvironment } from "../shared/presentation/docs/swagger.routes.js";
 import { PrismaUsersRepository } from "../modules/users/infrastructure/repositories/users.repository.js";
 import { UserService } from "../modules/users/application/services/users.service.js";
+import {
+  InactiveAccountsPurgeScheduler,
+  PrismaInactiveAccountPurgeRepository,
+  PurgeInactiveAccountsService,
+} from "../modules/users/index.js";
 import { JsonWebTokenProvider } from "../modules/auth/infrastructure/security/jsonwebtoken.provider.js";
 import { Sha256TokenHasher } from "../modules/auth/infrastructure/security/sha256-token.hasher.js";
 import { PrismaRefreshTokenRepository } from "../modules/auth/infrastructure/repositories/refresh-token.repository.js";
@@ -253,7 +258,19 @@ export function createCompositionRoot() {
     enableSwagger: isSwaggerEnabledForEnvironment(process.env.NODE_ENV),
   });
 
-  return { app, logger };
+  const inactiveAccountPurgeRepository = new PrismaInactiveAccountPurgeRepository(prisma);
+  const purgeInactiveAccountsService = new PurgeInactiveAccountsService(
+    inactiveAccountPurgeRepository,
+    storageService,
+    emailProvider,
+    logger,
+  );
+  const inactiveAccountsPurgeScheduler = new InactiveAccountsPurgeScheduler(
+    purgeInactiveAccountsService,
+    logger,
+  );
+
+  return { app, logger, inactiveAccountsPurgeScheduler };
 }
 
 function requiredEnvironment(name: string): string {
