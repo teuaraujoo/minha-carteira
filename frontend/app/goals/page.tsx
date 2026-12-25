@@ -96,8 +96,8 @@ export default function GoalsPage() {
           </Button>
         </div>
 
-        <Tabs value={statusFilter} onValueChange={handleStatusFilterChange}>
-          <TabsList>
+        <Tabs value={statusFilter} onValueChange={handleStatusFilterChange} className="min-w-0">
+          <TabsList className="w-full justify-start sm:w-fit">
             <TabsTrigger value="ALL">Todas</TabsTrigger>
             <TabsTrigger value="ACTIVE">Ativas</TabsTrigger>
             <TabsTrigger value="PAUSED">Pausadas</TabsTrigger>

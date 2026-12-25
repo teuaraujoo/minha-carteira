@@ -28,6 +28,7 @@ import { GoalContributionDialog } from "@/components/goals/goal-contribution-dia
 import { GoalContributionsChart } from "@/components/goals/goal-contributions-chart";
 import { GoalDeleteDialog } from "@/components/goals/goal-delete-dialog";
 import { GoalFormDialog } from "@/components/goals/goal-form-dialog";
+import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -216,6 +217,54 @@ export default function GoalDetailPage() {
     entityLabel: "meta",
   });
 
+  const goalOverflowActions: ActionMenuItem[] = goal
+    ? [
+        ...(goal.status !== "COMPLETED"
+          ? [
+              {
+                id: "complete",
+                label: "Concluir meta",
+                icon: CheckCircle2,
+                mobileOnly: true,
+                disabled: submitting,
+                onSelect: () => void handleStatusTransition("COMPLETED"),
+              } satisfies ActionMenuItem,
+            ]
+          : []),
+        ...(goal.status === "ACTIVE"
+          ? [
+              {
+                id: "pause",
+                label: "Pausar meta",
+                icon: Pause,
+                disabled: submitting,
+                onSelect: () => void handleStatusTransition("PAUSED"),
+              } satisfies ActionMenuItem,
+            ]
+          : []),
+        {
+          id: "convert-to-group",
+          label: "Transformar em grupo",
+          icon: Users,
+          disabled: submitting || goal.status === "PAUSED",
+          title:
+            goal.status === "PAUSED"
+              ? "Retome a meta antes de transformá-la em grupo."
+              : "Transformar esta meta em um grupo compartilhado",
+          onSelect: () => setConvertOpen(true),
+        },
+        {
+          id: "delete",
+          label: "Excluir meta",
+          icon: Trash2,
+          variant: "destructive",
+          separatorBefore: true,
+          disabled: submitting,
+          onSelect: () => setDeleteOpen(true),
+        },
+      ]
+    : [];
+
   return (
     <AppShell>
       {effectiveLoading || !goal ? (
@@ -295,7 +344,7 @@ export default function GoalDetailPage() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               {goal.status === "ACTIVE" && (
                 <Button
                   className="cursor-pointer"
@@ -304,17 +353,6 @@ export default function GoalDetailPage() {
                 >
                   <PiggyBank className="mr-1.5 size-4" />
                   Contribuir
-                </Button>
-              )}
-              {goal.status === "ACTIVE" && (
-                <Button
-                  variant="outline"
-                  className="cursor-pointer"
-                  onClick={() => void handleStatusTransition("PAUSED")}
-                  disabled={submitting}
-                >
-                  <Pause className="mr-1.5 size-4" />
-                  Pausar
                 </Button>
               )}
               {goal.status === "PAUSED" && (
@@ -327,17 +365,7 @@ export default function GoalDetailPage() {
                   Retomar
                 </Button>
               )}
-              {goal.status !== "COMPLETED" ? (
-                <Button
-                  variant="outline"
-                  className="cursor-pointer"
-                  onClick={() => void handleStatusTransition("COMPLETED")}
-                  disabled={submitting}
-                >
-                  <CheckCircle2 className="mr-1.5 size-4" />
-                  Concluir
-                </Button>
-              ) : (
+              {goal.status === "COMPLETED" && (
                 <Button
                   variant="outline"
                   className="cursor-pointer"
@@ -348,20 +376,17 @@ export default function GoalDetailPage() {
                   Reabrir
                 </Button>
               )}
-              <Button
-                variant="outline"
-                className="cursor-pointer"
-                onClick={() => setConvertOpen(true)}
-                disabled={submitting || goal.status === "PAUSED"}
-                title={
-                  goal.status === "PAUSED"
-                    ? "Retome a meta antes de transformá-la em grupo."
-                    : "Transformar esta meta em um grupo compartilhado"
-                }
-              >
-                <Users className="mr-1.5 size-4" />
-                Transformar em grupo
-              </Button>
+              {goal.status !== "COMPLETED" && (
+                <Button
+                  variant="outline"
+                  className="hidden cursor-pointer sm:inline-flex"
+                  onClick={() => void handleStatusTransition("COMPLETED")}
+                  disabled={submitting}
+                >
+                  <CheckCircle2 className="mr-1.5 size-4" />
+                  Concluir
+                </Button>
+              )}
               <Button
                 variant="outline"
                 className="cursor-pointer"
@@ -374,15 +399,12 @@ export default function GoalDetailPage() {
                 <Pencil className="mr-1.5 size-4" />
                 Editar
               </Button>
-              <Button
-                variant="destructive"
-                className="cursor-pointer"
-                onClick={() => setDeleteOpen(true)}
+              <ActionMenu
+                items={goalOverflowActions}
+                label="Mais ações da meta"
                 disabled={submitting}
-              >
-                <Trash2 className="mr-1.5 size-4" />
-                Excluir
-              </Button>
+                className="ml-auto sm:ml-0"
+              />
             </div>
           </div>
 

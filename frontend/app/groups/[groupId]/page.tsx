@@ -21,6 +21,7 @@ import { GroupContributionsChart } from "@/components/groups/group-contributions
 import { GroupFormDialog } from "@/components/groups/group-form-dialog";
 import { GroupIcon } from "@/components/groups/group-icon";
 import { GroupInviteDialog } from "@/components/groups/group-invite-dialog";
+import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -217,6 +218,27 @@ export default function GroupDetailPage() {
     entityLabel: "grupo",
   });
 
+  const groupOverflowActions: ActionMenuItem[] = group
+    ? group.currentUserRole === "OWNER"
+      ? [
+          {
+            id: "edit-group",
+            label: "Editar grupo",
+            icon: Pencil,
+            onSelect: () => setEditOpen(true),
+          },
+        ]
+      : [
+          {
+            id: "leave-group",
+            label: "Sair do grupo",
+            icon: LogOut,
+            variant: "destructive",
+            onSelect: () => void handleLeaveGroup(),
+          },
+        ]
+    : [];
+
   return (
     <AppShell>
       {effectiveLoading || !group ? (
@@ -262,7 +284,7 @@ export default function GroupDetailPage() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               {group.status === "ACTIVE" && (
                 <Button
                   onClick={() => setContribOpen(true)}
@@ -282,21 +304,11 @@ export default function GroupDetailPage() {
                   Convidar amigo
                 </Button>
               )}
-              {group.currentUserRole === "OWNER" ? (
-                <Button variant="outline" onClick={() => setEditOpen(true)}>
-                  <Pencil className="mr-1.5 size-4" />
-                  Editar
-                </Button>
-              ) : (
-                <Button
-                  variant="outline"
-                  onClick={handleLeaveGroup}
-                  className="border-red-500/30 text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400"
-                >
-                  <LogOut className="mr-1.5 size-4" />
-                  Sair
-                </Button>
-              )}
+              <ActionMenu
+                items={groupOverflowActions}
+                label="Mais ações do grupo"
+                className="ml-auto sm:ml-0"
+              />
             </div>
           </div>
 

@@ -19,7 +19,7 @@ function TabsList({ className, ...props }: TabsPrimitive.List.Props) {
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        "inline-flex w-fit items-center gap-1 rounded-4xl border border-border bg-muted/80 p-1 text-muted-foreground",
+        "inline-flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-4xl border border-border bg-muted/80 p-1 text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         className,
       )}
       {...props}

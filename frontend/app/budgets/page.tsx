@@ -509,9 +509,9 @@ export default function BudgetsPage() {
         {/* Barra de busca, status e ordenação */}
         <Card size="sm">
           <CardContent className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_auto_minmax(190px,220px)] xl:items-center">
               {/* Busca textual */}
-              <div className="relative">
+              <div className="relative min-w-0">
                 <Search
                   className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                   aria-hidden="true"
@@ -533,7 +533,7 @@ export default function BudgetsPage() {
               <div
                 role="group"
                 aria-label="Filtrar orçamentos por status"
-                className="inline-flex w-full items-center justify-between rounded-xl border border-border bg-muted/50 p-1"
+                className="grid w-full grid-cols-2 gap-1 rounded-xl border border-border bg-muted/50 p-1 sm:inline-flex sm:items-center sm:justify-between md:order-3 md:col-span-2 xl:order-2 xl:col-span-1 xl:w-auto"
               >
                 {(
                   [
@@ -554,7 +554,7 @@ export default function BudgetsPage() {
                       }}
                       aria-pressed={active}
                       className={cn(
-                        "flex-1 cursor-pointer rounded-lg px-2 py-1.5 text-xs font-medium transition-colors",
+                        "min-h-9 flex-1 cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors sm:min-h-8",
                         "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                         active
                           ? "bg-card text-foreground shadow-xs"
@@ -568,35 +568,37 @@ export default function BudgetsPage() {
               </div>
 
               {/* Ordenação */}
-              <Select
-                value={sortOption}
-                items={SORT_OPTIONS}
-                onValueChange={(value) => {
-                  if (
-                    value === "usagePercentage-desc" ||
-                    value === "limitAmount-desc" ||
-                    value === "spentAmount-desc" ||
-                    value === "categoryName-asc"
-                  ) {
-                    setSortOption(value);
-                    setPage(1);
-                  }
-                }}
-              >
-                <SelectTrigger aria-label="Ordenar orçamentos">
-                  <SelectValue placeholder="Ordenar por" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="usagePercentage-desc">
-                    Maior consumo (%)
-                  </SelectItem>
-                  <SelectItem value="limitAmount-desc">Maior limite</SelectItem>
-                  <SelectItem value="spentAmount-desc">Maior gasto</SelectItem>
-                  <SelectItem value="categoryName-asc">
-                    Categoria (A–Z)
-                  </SelectItem>
-                </SelectContent>
-              </Select>
+              <div className="min-w-0 md:order-2 xl:order-3">
+                <Select
+                  value={sortOption}
+                  items={SORT_OPTIONS}
+                  onValueChange={(value) => {
+                    if (
+                      value === "usagePercentage-desc" ||
+                      value === "limitAmount-desc" ||
+                      value === "spentAmount-desc" ||
+                      value === "categoryName-asc"
+                    ) {
+                      setSortOption(value);
+                      setPage(1);
+                    }
+                  }}
+                >
+                  <SelectTrigger aria-label="Ordenar orçamentos">
+                    <SelectValue placeholder="Ordenar por" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="usagePercentage-desc">
+                      Maior consumo (%)
+                    </SelectItem>
+                    <SelectItem value="limitAmount-desc">Maior limite</SelectItem>
+                    <SelectItem value="spentAmount-desc">Maior gasto</SelectItem>
+                    <SelectItem value="categoryName-asc">
+                      Categoria (A–Z)
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
 
             <div className="flex flex-col items-stretch justify-between gap-2.5 pt-1 sm:flex-row sm:flex-wrap sm:items-center">

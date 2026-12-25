@@ -47,12 +47,12 @@ export function FriendsList({ friends, busyId, onRemove, onBlock }: FriendsListP
             key={item.id}
             className="border-l-4 border-l-emerald-500 transition-colors hover:border-emerald-500/50"
           >
-            <CardContent className="flex items-center justify-between gap-4 p-4">
+            <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-center gap-3">
                 <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/12 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                   {getInitials(item.friend.name)}
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="truncate font-semibold text-foreground">{item.friend.name}</p>
                     <Badge
@@ -71,7 +71,7 @@ export function FriendsList({ friends, busyId, onRemove, onBlock }: FriendsListP
                   )}
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border/60 pt-3 sm:border-0 sm:pt-0">
                 <Button
                   variant="outline"
                   size="sm"

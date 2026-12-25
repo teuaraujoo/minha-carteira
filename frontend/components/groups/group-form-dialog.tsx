@@ -159,7 +159,7 @@ function GroupFormFields({
         </div>
       )}
 
-      <DialogFooter>
+      <DialogFooter className="sticky -bottom-4 -mx-4 border-t border-border/70 bg-card px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:pt-2">
         <Button type="button" variant="outline" onClick={onCancel}>
           Cancelar
         </Button>

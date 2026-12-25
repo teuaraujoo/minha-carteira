@@ -152,7 +152,7 @@ function GoalFormDialogInner({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="goal-name">Nome da meta</Label>
             <Input
@@ -223,7 +223,7 @@ function GoalFormDialogInner({
                   aria-label={`Cor ${item.label}`}
                   onClick={() => setColor(item.value)}
                   className={cn(
-                    "size-7 cursor-pointer rounded-full border-2 transition-transform",
+                    "size-8 cursor-pointer rounded-full border-2 transition-transform",
                     color === item.value
                       ? "scale-110 border-foreground ring-2 ring-ring"
                       : "border-transparent hover:scale-105",
@@ -245,7 +245,7 @@ function GoalFormDialogInner({
             />
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="sticky -bottom-4 -mx-4 border-t border-border/70 bg-card px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:pt-2">
             <Button
               type="button"
               variant="outline"
