@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   CalendarClock,
   Pencil,
+  Play,
   Plus,
   Power,
   Repeat,
@@ -44,9 +45,11 @@ interface RecurringTransactionsGridProps {
   hasActiveFilters: boolean;
   isLoading?: boolean;
   pendingStatusId?: string | null;
+  pendingProcessNowId?: string | null;
   onCreateClick: () => void;
   onEditRecurring: (item: RecurringTransactionDto) => void;
   onToggleStatus: (item: RecurringTransactionDto) => void;
+  onProcessNow: (item: RecurringTransactionDto) => void;
   onRequestDelete: (item: RecurringTransactionDto) => void;
   onClearFilters: () => void;
 }
@@ -59,9 +62,11 @@ export function RecurringTransactionsGrid({
   hasActiveFilters,
   isLoading = false,
   pendingStatusId = null,
+  pendingProcessNowId = null,
   onCreateClick,
   onEditRecurring,
   onToggleStatus,
+  onProcessNow,
   onRequestDelete,
   onClearFilters,
 }: RecurringTransactionsGridProps) {
@@ -115,6 +120,7 @@ export function RecurringTransactionsGrid({
         {recurringTransactions.map((item) => {
         const isIncome = item.type === "INCOME";
         const isActive = item.status === "ACTIVE";
+        const isClosed = item.status === "CLOSED";
         const statusMeta = RECURRING_STATUS_META[item.status];
         const account = item.accountId
           ? accountsById.get(item.accountId)
@@ -125,6 +131,8 @@ export function RecurringTransactionsGrid({
         const categoryName = category?.name ?? "Sem categoria";
         const categoryColor = category?.color ?? "#64748B";
         const isTogglingStatus = pendingStatusId === item.id;
+        const isProcessingNow = pendingProcessNowId === item.id;
+        const hasActiveAccount = Boolean(account && account.status === "ACTIVE");
 
         return (
           <li key={item.id} className="min-w-0">
@@ -247,7 +255,9 @@ export function RecurringTransactionsGrid({
                           className="size-3 shrink-0"
                           aria-hidden="true"
                         />
-                        <span className="truncate">Próxima</span>
+                        <span className="truncate">
+                          {isClosed ? "Última ocorrência" : "Próxima"}
+                        </span>
                       </dt>
                       <dd
                         className={cn(
@@ -264,50 +274,75 @@ export function RecurringTransactionsGrid({
 
                   {item.endDate ? (
                     <p className="text-[11px] text-muted-foreground">
-                      Encerra em {formatCivilDate(item.endDate)}
+                      {isClosed ? "Encerrada em" : "Encerra em"}{" "}
+                      {formatCivilDate(item.endDate)}
                     </p>
                   ) : null}
                 </div>
 
                 {/* 4. Rodapé de ações do card */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => onEditRecurring(item)}
-                      aria-label={`Editar recorrência ${item.name}`}
-                    >
-                      <Pencil className="size-3.5" aria-hidden="true" />
-                      Editar
-                    </Button>
-
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={isTogglingStatus}
-                      onClick={() => onToggleStatus(item)}
-                      aria-label={
-                        isActive
-                          ? `Desativar recorrência ${item.name}`
-                          : `Reativar recorrência ${item.name}`
-                      }
-                    >
+                  {isClosed ? (
+                    <span className="text-xs text-muted-foreground">
+                      Regra encerrada (somente leitura)
+                    </span>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2">
                       {isActive ? (
-                        <>
-                          <Power className="size-3.5" aria-hidden="true" />
-                          Desativar
-                        </>
-                      ) : (
-                        <>
-                          <RotateCcw className="size-3.5" aria-hidden="true" />
-                          Reativar
-                        </>
-                      )}
-                    </Button>
-                  </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={!hasActiveAccount || isProcessingNow}
+                          onClick={() => onProcessNow(item)}
+                          title={
+                            hasActiveAccount
+                              ? "Processar ocorrência atual agora"
+                              : "Vincule uma conta ativa para processar"
+                          }
+                          aria-label={`Processar agora recorrência ${item.name}`}
+                        >
+                          <Play className="size-3.5" aria-hidden="true" />
+                          Processar agora
+                        </Button>
+                      ) : null}
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => onEditRecurring(item)}
+                        aria-label={`Editar recorrência ${item.name}`}
+                      >
+                        <Pencil className="size-3.5" aria-hidden="true" />
+                        Editar
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isTogglingStatus}
+                        onClick={() => onToggleStatus(item)}
+                        aria-label={
+                          isActive
+                            ? `Desativar recorrência ${item.name}`
+                            : `Reativar recorrência ${item.name}`
+                        }
+                      >
+                        {isActive ? (
+                          <>
+                            <Power className="size-3.5" aria-hidden="true" />
+                            Desativar
+                          </>
+                        ) : (
+                          <>
+                            <RotateCcw className="size-3.5" aria-hidden="true" />
+                            Reativar
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  )}
 
                   <Button
                     type="button"

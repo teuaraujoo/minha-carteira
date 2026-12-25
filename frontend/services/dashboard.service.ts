@@ -85,6 +85,8 @@ export interface DashboardPendingItemDto {
   categoryId: string | null;
   categoryName: string | null;
   categoryColor: string | null;
+  recurringTransactionId: string | null;
+  recurrenceOccurrenceDate: string | null;
 }
 
 export interface DashboardPendingBlockDto {
@@ -107,6 +109,8 @@ export interface DashboardRecentTransactionItemDto {
   categoryId: string | null;
   categoryName: string | null;
   categoryColor: string | null;
+  recurringTransactionId: string | null;
+  recurrenceOccurrenceDate: string | null;
 }
 
 export interface DashboardResponseDto {
