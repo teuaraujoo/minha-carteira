@@ -57,6 +57,7 @@ export async function playNotificationSound(): Promise<void> {
     if (ctx.state === "suspended") {
       await ctx.resume();
     }
+    if (ctx.state !== "running") return;
 
     const now = ctx.currentTime;
     const notes: Array<{ frequency: number; startOffset: number; duration: number }> = [
