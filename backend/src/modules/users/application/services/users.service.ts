@@ -241,7 +241,12 @@ export class UserService {
   async findAuthStatusByEmail(email: string): Promise<UserAuthEmailStatus | null> {
     const user = await this.userRepository.findByEmail(email.trim().toLowerCase());
     if (!user) return null;
-    return { id: user.id, email: user.email, status: user.status };
+    return {
+      id: user.id,
+      email: user.email,
+      status: user.status,
+      inactivatedAt: user.inactivatedAt,
+    };
   }
 
   async changePasswordHash(userId: string, passwordHash: string): Promise<void> {

@@ -46,7 +46,6 @@ const navigationItems = [
 ];
 
 const pageTitles: Record<string, string> = {
-  "/profile": "Perfil",
   "/accounts": "Contas",
   "/budgets": "Orçamentos",
   "/recurring-transactions": "Recorrências",
@@ -114,6 +113,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState<UserProfileDto | null>(null);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const collapsed = useSyncExternalStore(
     subscribeSidebarCollapsed,
@@ -131,8 +131,27 @@ export function AppShell({ children }: { children: ReactNode }) {
       .catch(() => {
         // Erros 401 já redirecionam automaticamente via apiClient.
       });
+
+    const handleProfileUpdated = (event: Event) => {
+      const customEvent = event as CustomEvent<UserProfileDto | undefined>;
+      if (customEvent.detail) {
+        setCurrentUser(customEvent.detail);
+        return;
+      }
+      usersService
+        .getMe()
+        .then((user) => {
+          if (active) setCurrentUser(user);
+        })
+        .catch(() => {
+          // Ignora falha silenciosa durante atualização de cabeçalho.
+        });
+    };
+
+    window.addEventListener("mc:user-profile-updated", handleProfileUpdated);
     return () => {
       active = false;
+      window.removeEventListener("mc:user-profile-updated", handleProfileUpdated);
     };
   }, []);
 
@@ -403,13 +422,27 @@ export function AppShell({ children }: { children: ReactNode }) {
               <details className="group relative">
                 <summary
                   className={cn(
-                    "flex size-11 cursor-pointer list-none items-center justify-center rounded-full bg-secondary text-secondary-foreground md:size-9",
+                    "flex size-11 cursor-pointer list-none items-center justify-center overflow-hidden rounded-full bg-secondary text-secondary-foreground md:size-9",
                     "outline-none transition-colors hover:ring-2 hover:ring-ring",
                     "motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden",
                   )}
                   aria-label="Menu do usuário"
                 >
-                  <UserRound className="size-5" aria-hidden="true" />
+                  {currentUser?.profileImage?.url &&
+                  currentUser.profileImage.url !== failedAvatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={currentUser.profileImage.url}
+                      alt={currentUser.name}
+                      referrerPolicy="no-referrer"
+                      onError={() =>
+                        setFailedAvatarUrl(currentUser.profileImage?.url ?? null)
+                      }
+                      className="size-full object-cover"
+                    />
+                  ) : (
+                    <UserRound className="size-5" aria-hidden="true" />
+                  )}
                 </summary>
                 <div
                   className={cn(
@@ -427,16 +460,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                       </p>
                     </div>
                   ) : null}
-                  <Link
-                    href="/profile"
-                    className={cn(
-                      "flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm outline-none transition-colors md:min-h-0",
-                      "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-                    )}
-                  >
-                    <UserRound className="size-4" aria-hidden="true" />
-                    Meu Perfil
-                  </Link>
                   <Link
                     href="/settings"
                     className={cn(

@@ -28,4 +28,5 @@ export interface UserAuthEmailStatus {
   id: string;
   email: string;
   status: UserStatus;
+  inactivatedAt: Date | null;
 }

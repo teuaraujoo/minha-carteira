@@ -85,11 +85,25 @@ export function createAuthRouter(
   router.post("/identify", validateCsrf, async (request, response) => {
     const parsed = identifyEmailSchema.safeParse(request.body);
     if (!parsed.success) throw validationError("Dados para identificação de e-mail inválidos.", parsed.error);
-    const result = await authService.identifyEmail({
-      email: parsed.data.email,
-      metadata: buildRequestMetadata(parsed.data.metadata, request),
-    });
-    sendSuccess(response, mapIdentifyEmailOutput(result));
+    try {
+      const result = await authService.identifyEmail({
+        email: parsed.data.email,
+        metadata: buildRequestMetadata(parsed.data.metadata, request),
+      });
+      sendSuccess(response, mapIdentifyEmailOutput(result));
+    } catch (error) {
+      if (isInactiveAccountAppError(error)) {
+        // Expõe motivo e data de desativação em qualquer ambiente sem relaxar o tratamento global de erros.
+        response.status(403).json({
+          status: 403,
+          code: ErrorCode.FORBIDDEN,
+          message: error.message,
+          details: error.details,
+        });
+        return;
+      }
+      throw error;
+    }
   });
 
   router.post("/login", validateCsrf, async (request, response) => {
@@ -266,4 +280,11 @@ function buildRequestMetadata(
 
 function validationError(message: string, cause: unknown): AppError {
   return new AppError({ status: 400, code: ErrorCode.VALIDATION_ERROR, message, cause });
+}
+
+function isInactiveAccountAppError(error: unknown): error is AppError {
+  if (!(error instanceof AppError)) return false;
+  if (error.status !== 403 || error.code !== ErrorCode.FORBIDDEN) return false;
+  if (!error.details || typeof error.details !== "object") return false;
+  return (error.details as { reason?: unknown }).reason === "ACCOUNT_INACTIVE";
 }

@@ -1,11 +1,10 @@
 import { AppShell } from "@/components/app-shell";
+import { SettingsView } from "@/components/settings/settings-view";
 
-export default function Page() {
+export default function SettingsPage() {
   return (
     <AppShell>
-      <section aria-label="Configurações" className="max-w-3xl">
-        <p className="text-muted-foreground">Gerencie as preferências da sua conta.</p>
-      </section>
+      <SettingsView />
     </AppShell>
   );
 }

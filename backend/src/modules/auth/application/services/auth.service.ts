@@ -363,6 +363,10 @@ export class AuthService {
         status: 403,
         code: ErrorCode.FORBIDDEN,
         message: "Sua conta está inativa. Reative-a para continuar.",
+        details: {
+          reason: "ACCOUNT_INACTIVE",
+          inactivatedAt: existingUser.inactivatedAt ? existingUser.inactivatedAt.toISOString() : null,
+        },
       });
     }
     if (existingUser) {
@@ -667,6 +671,10 @@ export class AuthService {
         status: 403,
         code: ErrorCode.FORBIDDEN,
         message: "Sua conta está inativa. Reative-a para continuar.",
+        details: {
+          reason: "ACCOUNT_INACTIVE",
+          inactivatedAt: existingUser.inactivatedAt ? existingUser.inactivatedAt.toISOString() : null,
+        },
       });
     }
 
