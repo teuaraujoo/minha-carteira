@@ -1,5 +1,6 @@
 "use client";
 
+import { clearAppQueryCache } from "@/lib/query-client";
 import {
   apiRequest,
   clearCsrfTokenCache,
@@ -134,6 +135,7 @@ export const authService = {
         skipAuthRefresh: true,
       },
     );
+    clearAppQueryCache();
     return data;
   },
 
@@ -146,6 +148,7 @@ export const authService = {
         skipAuthRefresh: true,
       },
     );
+    clearAppQueryCache();
     return data;
   },
 
@@ -217,6 +220,7 @@ export const authService = {
       });
     } finally {
       clearCsrfTokenCache();
+      clearAppQueryCache();
     }
   },
 };

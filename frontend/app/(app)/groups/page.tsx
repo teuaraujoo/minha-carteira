@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { Check, CheckCircle2, Mail, PiggyBank, Plus, Users, X } from "lucide-react";
-import { AppShell } from "@/components/app-shell";
 import { GroupCard } from "@/components/groups/group-card";
 import { GroupFormDialog } from "@/components/groups/group-form-dialog";
 import { GroupIcon } from "@/components/groups/group-icon";
@@ -116,7 +115,7 @@ export default function GroupsPage() {
   }
 
   return (
-    <AppShell>
+    <>
       <div className="space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -288,6 +287,6 @@ export default function GroupsPage() {
         submitting={submitting}
         onSubmitCreate={handleCreateGroup}
       />
-    </AppShell>
+    </>
   );
 }

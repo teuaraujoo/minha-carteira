@@ -1,10 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Bell, RefreshCw } from "lucide-react";
+import { useNotificationPreferencesQuery } from "@/hooks/use-app-queries";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { queryKeys } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 import { ApiClientError } from "@/services/api-client";
 import {
@@ -51,73 +54,50 @@ const PREFERENCE_ROWS: ReadonlyArray<{
 ];
 
 export function NotificationPreferencesCard() {
-  const [preferences, setPreferences] = useState<NotificationPreferencesDto | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const {
+    data: preferences = null,
+    isLoading: loading,
+    error,
+    refetch,
+  } = useNotificationPreferencesQuery();
   const [savingKey, setSavingKey] = useState<PreferenceKey | null>(null);
 
-  const loadPreferences = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const data = await notificationsService.getPreferences();
-      setPreferences(data);
-    } catch (error) {
-      setLoadError(
-        error instanceof ApiClientError
-          ? error.message
-          : "Não foi possível carregar suas preferências de notificações.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    notificationsService
-      .getPreferences()
-      .then((data) => {
-        if (active) setPreferences(data);
-      })
-      .catch((error) => {
-        if (active) {
-          setLoadError(
-            error instanceof ApiClientError
-              ? error.message
-              : "Não foi possível carregar suas preferências de notificações.",
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
+  const loadError = error
+    ? error instanceof ApiClientError
+      ? error.message
+      : "Não foi possível carregar suas preferências de notificações."
+    : null;
 
   async function handleToggle(key: PreferenceKey) {
     if (!preferences || savingKey !== null) return;
     const previous = preferences;
     const nextValue = !preferences[key];
 
-    // Atualização otimista imediata com rollback automático se a API falhar.
-    setPreferences({ ...preferences, [key]: nextValue });
+    // Atualização otimista imediata no cache compartilhado com rollback automático se a API falhar.
+    queryClient.setQueryData<NotificationPreferencesDto>(
+      queryKeys.notifications.preferences,
+      { ...preferences, [key]: nextValue },
+    );
     setSavingKey(key);
 
     try {
       const updated = await notificationsService.updatePreferences({ [key]: nextValue });
-      setPreferences(updated);
+      queryClient.setQueryData<NotificationPreferencesDto>(
+        queryKeys.notifications.preferences,
+        updated,
+      );
       window.dispatchEvent(
         new CustomEvent("mc-notification-preferences-updated", { detail: updated }),
       );
-    } catch (error) {
-      setPreferences(previous);
+    } catch (err) {
+      queryClient.setQueryData<NotificationPreferencesDto>(
+        queryKeys.notifications.preferences,
+        previous,
+      );
       toast.error(
-        error instanceof ApiClientError
-          ? error.message
+        err instanceof ApiClientError
+          ? err.message
           : "Não foi possível atualizar a preferência de notificação.",
       );
     } finally {
@@ -148,7 +128,7 @@ export function NotificationPreferencesCard() {
             <p className="text-xs text-muted-foreground">
               {loadError ?? "Erro ao carregar preferências."}
             </p>
-            <Button type="button" size="sm" variant="outline" onClick={() => void loadPreferences()}>
+            <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
               <RefreshCw className="mr-1.5 size-3.5" />
               Tentar novamente
             </Button>

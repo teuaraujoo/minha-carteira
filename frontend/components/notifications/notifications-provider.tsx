@@ -9,11 +9,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
+import { FIVE_MINUTES_MS } from "@/hooks/use-app-queries";
 import {
   playNotificationSound,
   registerNotificationSoundUnlock,
 } from "@/lib/notification-sound";
+import { queryKeys } from "@/lib/query-keys";
 import { ApiClientError } from "@/services/api-client";
 import { friendshipsService } from "@/services/friendships.service";
 import { groupsService } from "@/services/groups.service";
@@ -22,13 +25,15 @@ import {
   type NotificationDto,
 } from "@/services/notifications.service";
 
+const NOTIFICATION_STALE_WINDOW_MS = 20_000;
+
 interface NotificationsContextValue {
   items: NotificationDto[];
   unreadCount: number;
   loading: boolean;
   busyActionId: string | null;
   markingAll: boolean;
-  fetchNotifications: (silent?: boolean) => Promise<void>;
+  fetchNotifications: (silent?: boolean, force?: boolean) => Promise<void>;
   markNotificationAsRead: (notification: NotificationDto) => Promise<void>;
   markAllAsRead: () => Promise<void>;
   deleteNotification: (notification: NotificationDto) => Promise<void>;
@@ -41,7 +46,9 @@ interface NotificationsContextValue {
 const NotificationsContext = createContext<NotificationsContextValue | null>(null);
 
 export function NotificationsProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const inFlightPromiseRef = useRef<Promise<void> | null>(null);
+  const lastFetchedAtRef = useRef<number>(0);
   const mutationVersionRef = useRef(0);
   const hasInitializedRef = useRef(false);
   const seenIdsRef = useRef<Set<string>>(new Set());
@@ -95,9 +102,17 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const fetchNotifications = useCallback(async (silent = true): Promise<void> => {
+  const fetchNotifications = useCallback(async (silent = true, force = false): Promise<void> => {
     if (inFlightPromiseRef.current) {
       return inFlightPromiseRef.current;
+    }
+
+    if (
+      !force &&
+      hasInitializedRef.current &&
+      Date.now() - lastFetchedAtRef.current < NOTIFICATION_STALE_WINDOW_MS
+    ) {
+      return;
     }
 
     const startVersion = mutationVersionRef.current;
@@ -105,8 +120,12 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       try {
         if (!soundPrefLoadedRef.current) {
           soundPrefLoadedRef.current = true;
-          notificationsService
-            .getPreferences()
+          queryClient
+            .fetchQuery({
+              queryKey: queryKeys.notifications.preferences,
+              queryFn: () => notificationsService.getPreferences(),
+              staleTime: FIVE_MINUTES_MS,
+            })
             .then((prefs) => {
               soundEnabledRef.current = prefs.soundEnabled;
             })
@@ -116,6 +135,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         }
 
         const res = await notificationsService.listNotifications(1, 20);
+        lastFetchedAtRef.current = Date.now();
         // Evita sobrescrever estado mais recente caso uma mutação otimista tenha ocorrido durante o GET.
         if (mutationVersionRef.current === startVersion) {
           applyFetchedNotifications(res.data.items, res.data.unreadCount);
@@ -123,6 +143,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         if (error instanceof ApiClientError && error.status === 401) {
           hasInitializedRef.current = false;
+          lastFetchedAtRef.current = 0;
           seenIdsRef.current = new Set();
           soundPrefLoadedRef.current = false;
           setItems([]);
@@ -144,7 +165,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
     inFlightPromiseRef.current = promise;
     return promise;
-  }, [applyFetchedNotifications]);
+  }, [applyFetchedNotifications, queryClient]);
 
   const markNotificationAsRead = useCallback(
     async (notification: NotificationDto): Promise<void> => {
@@ -162,7 +183,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       try {
         await notificationsService.markAsRead(notification.id);
       } catch {
-        void fetchNotifications(true);
+        void fetchNotifications(true, true);
       }
     },
     [fetchNotifications],
@@ -257,14 +278,17 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         if (notification.readAt === null) {
           setUnreadCount((prev) => Math.max(0, prev - 1));
         }
-        void fetchNotifications(true);
+        if (notification.actionType === "FRIEND_REQUEST") {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.friendships.all });
+        }
+        void fetchNotifications(true, true);
       } catch (error) {
         if (
           error instanceof ApiClientError &&
           (error.status === 404 || error.status === 409)
         ) {
           toast(error.message);
-          void fetchNotifications(true);
+          void fetchNotifications(true, true);
         } else {
           toast.error(
             error instanceof ApiClientError
@@ -276,7 +300,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         setBusyActionId(null);
       }
     },
-    [busyActionId, fetchNotifications],
+    [busyActionId, fetchNotifications, queryClient],
   );
 
   return (

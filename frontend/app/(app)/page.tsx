@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   AlertCircle,
   ChevronLeft,
@@ -10,7 +10,6 @@ import {
   RotateCcw,
 } from "lucide-react";
 
-import { AppShell } from "@/components/app-shell";
 import {
   formatCompetenceLabel,
   shiftCompetence,
@@ -25,16 +24,13 @@ import { DashboardRecentTransactionsCard } from "@/components/dashboard/dashboar
 import { DashboardSkeleton } from "@/components/dashboard/dashboard-skeleton";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { useDashboardQuery } from "@/hooks/use-app-queries";
 import {
   toggleHideValuesPreference,
   useHideValuesPreference,
 } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { ApiClientError } from "@/services/api-client";
-import {
-  dashboardService,
-  type DashboardResponseDto,
-} from "@/services/dashboard.service";
 
 const DASHBOARD_MONTHS_WINDOW = 6;
 
@@ -51,10 +47,6 @@ export default function Home() {
   const currentCompetence = useMemo(() => getCurrentUtcCompetence(), []);
 
   const [competence, setCompetence] = useState(currentCompetence);
-  const [dashboard, setDashboard] = useState<DashboardResponseDto | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [refreshTick, setRefreshTick] = useState(0);
 
   const competenceParam = useMemo(
     () => formatCompetenceParam(competence.year, competence.month),
@@ -65,65 +57,37 @@ export default function Home() {
     competence.year === currentCompetence.year &&
     competence.month === currentCompetence.month;
 
-  useEffect(() => {
-    let active = true;
+  const {
+    data: dashboard = null,
+    isFetching: isLoading,
+    error,
+    refetch,
+  } = useDashboardQuery(competenceParam, DASHBOARD_MONTHS_WINDOW);
 
-    dashboardService
-      .getDashboard({
-        competence: competenceParam,
-        months: DASHBOARD_MONTHS_WINDOW,
-      })
-      .then((data) => {
-        if (!active) return;
-        setDashboard(data);
-        setErrorMessage(null);
-      })
-      .catch((error) => {
-        if (!active) return;
-        if (error instanceof ApiClientError && error.status === 401) {
-          return;
-        }
-        const message =
-          error instanceof Error
-            ? error.message
-            : "Não foi possível carregar os dados do dashboard.";
-        setErrorMessage(message);
-      })
-      .finally(() => {
-        if (active) {
-          setIsLoading(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [competenceParam, refreshTick]);
+  const errorMessage =
+    error && !(error instanceof ApiClientError && error.status === 401)
+      ? error instanceof Error
+        ? error.message
+        : "Não foi possível carregar os dados do dashboard."
+      : null;
 
   const handleShiftCompetence = useCallback((deltaMonths: number) => {
-    setIsLoading(true);
-    setErrorMessage(null);
     setCompetence((prev) => shiftCompetence(prev.year, prev.month, deltaMonths));
   }, []);
 
   const handleResetCompetence = useCallback(() => {
-    setIsLoading(true);
-    setErrorMessage(null);
     setCompetence(currentCompetence);
   }, [currentCompetence]);
 
   const handleRetry = useCallback(() => {
-    setIsLoading(true);
-    setErrorMessage(null);
-    setRefreshTick((prev) => prev + 1);
-  }, []);
+    void refetch();
+  }, [refetch]);
 
   return (
-    <AppShell>
-      <section
-        aria-label="Visão Geral Financeira"
-        className="@container space-y-6 page-fade-in"
-      >
+    <section
+      aria-label="Visão Geral Financeira"
+      className="@container space-y-6 page-fade-in"
+    >
         {/* Cabeçalho compacto com navegador de competência e toggle de privacidade */}
         <Card size="sm">
           <CardContent className="flex flex-col gap-3 @[640px]:flex-row @[640px]:items-center @[640px]:justify-between">
@@ -276,7 +240,6 @@ export default function Home() {
             />
           </div>
         ) : null}
-      </section>
-    </AppShell>
+    </section>
   );
 }

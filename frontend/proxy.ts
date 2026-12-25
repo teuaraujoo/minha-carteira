@@ -37,6 +37,27 @@ function isRouteMatch(pathname: string, routes: readonly string[]): boolean {
   );
 }
 
+/**
+ * Decodifica o payload base64url do JWT apenas para checar se o `exp` ainda tem folga.
+ * Não substitui validação criptográfica (sempre executada no backend em toda chamada de API
+ * e em carregamentos completos de documento).
+ */
+function hasNonExpiringAccessJwt(token: string, minRemainingSeconds = 30): boolean {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3 || !parts[1]) return false;
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+    const payload = JSON.parse(atob(padded)) as { exp?: unknown };
+    if (typeof payload.exp !== "number" || !Number.isFinite(payload.exp)) {
+      return false;
+    }
+    return payload.exp * 1000 > Date.now() + minRemainingSeconds * 1000;
+  } catch {
+    return false;
+  }
+}
+
 function readSetCookies(headers: Headers): string[] {
   const withGetSetCookie = headers as Headers & {
     getSetCookie?: () => string[];
@@ -261,6 +282,21 @@ export async function proxy(request: NextRequest) {
 
   if (isRouteMatch(pathname, PUBLIC_ROUTES)) {
     return NextResponse.next();
+  }
+
+  // Evita chamadas redundantes a GET /api/v1/auth/me em prefetches de <Link> e navegações
+  // client-side RSC quando já há access token com margem de validade; carregamentos de
+  // documento, rotas de auth e tokens ausentes/expirando continuam validando no backend.
+  if (!AUTH_ENTRY_ROUTES.has(pathname)) {
+    const isPrefetch =
+      request.headers.get("next-router-prefetch") === "1" ||
+      request.headers.get("purpose") === "prefetch";
+    const isRscNavigation = request.headers.get("rsc") === "1";
+    const accessCookie = request.cookies.get(AUTH_COOKIE_NAMES.access)?.value;
+
+    if ((isPrefetch || isRscNavigation) && accessCookie && hasNonExpiringAccessJwt(accessCookie, 30)) {
+      return NextResponse.next();
+    }
   }
 
   const state = await resolveUserAuthState(request);

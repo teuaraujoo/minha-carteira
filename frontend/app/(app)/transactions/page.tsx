@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -12,7 +13,6 @@ import {
 import toast from "react-hot-toast";
 
 import { AccountMetricCard } from "@/components/accounts/account-metric-card";
-import { AppShell } from "@/components/app-shell";
 import { TransactionDeleteDialog } from "@/components/transactions/transaction-delete-dialog";
 import { TransactionDetailDialog } from "@/components/transactions/transaction-detail-dialog";
 import { TransactionFormDialog } from "@/components/transactions/transaction-form-dialog";
@@ -33,15 +33,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  invalidateAfterTransactionMutation,
+  useAccountsQuery,
+  useCategoriesQuery,
+} from "@/hooks/use-app-queries";
+import {
   toggleHideValuesPreference,
   useHideValuesPreference,
 } from "@/lib/formatters";
-import { accountsService, type AccountDto } from "@/services/accounts.service";
 import { ApiClientError } from "@/services/api-client";
-import {
-  categoriesService,
-  type CategoryDto,
-} from "@/services/categories.service";
 import {
   transactionsService,
   type TransactionDto,
@@ -61,10 +61,11 @@ const SORT_OPTIONS: Record<SortOptionValue, string> = {
 };
 
 export default function TransactionsPage() {
+  const queryClient = useQueryClient();
   const hideValues = useHideValuesPreference();
 
-  const [accounts, setAccounts] = useState<AccountDto[]>([]);
-  const [categories, setCategories] = useState<CategoryDto[]>([]);
+  const { accounts } = useAccountsQuery();
+  const { categories } = useCategoriesQuery();
   const [transactions, setTransactions] = useState<TransactionDto[]>([]);
   const [meta, setMeta] = useState<TransactionListMetaDto>({
     page: 1,
@@ -79,6 +80,7 @@ export default function TransactionsPage() {
   });
 
   const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilterValue>("ALL");
   const [accountFilter, setAccountFilter] = useState<string>("ALL");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
@@ -95,6 +97,15 @@ export default function TransactionsPage() {
   const [transactionToDelete, setTransactionToDelete] =
     useState<TransactionDto | null>(null);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearchTerm(searchTerm.trim());
+    }, 300);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [searchTerm]);
+
   const [sortField, sortDirection] = useMemo<
     [TransactionSortField, TransactionSortDirection]
   >(() => {
@@ -105,28 +116,10 @@ export default function TransactionsPage() {
     return [field, direction];
   }, [sortOption]);
 
-  useEffect(() => {
-    let active = true;
-    Promise.all([
-      accountsService.listAccounts({ pageSize: 100 }),
-      categoriesService.listCategories({ pageSize: 100 }),
-    ])
-      .then(([accountsRes, categoriesRes]) => {
-        if (!active) return;
-        setAccounts(accountsRes.items);
-        setCategories(categoriesRes.items);
-      })
-      .catch(() => {
-        // Erros de autenticação são tratados no apiClient.
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
   const reloadTransactions = useCallback(() => {
     setRefreshTick((prev) => prev + 1);
-  }, []);
+    void invalidateAfterTransactionMutation(queryClient);
+  }, [queryClient]);
 
   useEffect(() => {
     let active = true;
@@ -139,7 +132,7 @@ export default function TransactionsPage() {
         categoryId: categoryFilter === "ALL" ? undefined : categoryFilter,
         dateFrom: dateFrom || undefined,
         dateTo: dateTo || undefined,
-        search: searchTerm.trim() || undefined,
+        search: debouncedSearchTerm || undefined,
         sortBy: sortField === "amount" ? "amount" : "transactionDate",
         sortOrder: sortDirection,
       })
@@ -166,7 +159,7 @@ export default function TransactionsPage() {
     categoryFilter,
     dateFrom,
     dateTo,
-    searchTerm,
+    debouncedSearchTerm,
     sortField,
     sortDirection,
     refreshTick,
@@ -295,11 +288,10 @@ export default function TransactionsPage() {
   };
 
   return (
-    <AppShell>
-      <section
-        aria-label="Transações financeiras"
-        className="mx-auto w-full max-w-[1440px] space-y-6"
-      >
+    <section
+      aria-label="Transações financeiras"
+      className="mx-auto w-full max-w-[1440px] space-y-6"
+    >
         {/* Cabeçalho consolidado com ações de lançamento e métricas */}
         <Card size="sm">
           <CardContent className="space-y-4">
@@ -653,7 +645,6 @@ export default function TransactionsPage() {
           }}
           onDeleted={reloadTransactions}
         />
-      </section>
-    </AppShell>
+    </section>
   );
 }

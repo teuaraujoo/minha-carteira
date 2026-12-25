@@ -1,5 +1,6 @@
 "use client";
 
+import { clearAppQueryCache } from "@/lib/query-client";
 import { apiRequest } from "@/services/api-client";
 
 export interface UserProfileDto {
@@ -65,5 +66,6 @@ export const usersService = {
     await apiRequest<void>("/api/v1/users/me/deactivate", {
       method: "POST",
     });
+    clearAppQueryCache();
   },
 };

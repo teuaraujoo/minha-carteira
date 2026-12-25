@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {
   ArrowLeft,
@@ -15,7 +16,6 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import { AppShell } from "@/components/app-shell";
 import { GroupContributionDialog } from "@/components/groups/group-contribution-dialog";
 import { GroupContributionsChart } from "@/components/groups/group-contributions-chart";
 import { GroupFormDialog } from "@/components/groups/group-form-dialog";
@@ -27,11 +27,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DeadlineAlert } from "@/components/ui/deadline-alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  invalidateAccountsAndDashboard,
+  useAccountsQuery,
+  useFriendsQuery,
+} from "@/hooks/use-app-queries";
 import { formatTargetDateBR, getDeadlineAlert } from "@/lib/deadline-alert";
 import { formatCurrencyBRL } from "@/lib/formatters";
-import { accountsService, type AccountDto } from "@/services/accounts.service";
 import { ApiClientError } from "@/services/api-client";
-import { friendshipsService, type FriendshipDto } from "@/services/friendships.service";
 import {
   groupsService,
   type CreateContributionPayload,
@@ -76,14 +79,13 @@ function getInitials(name: string): string {
 export default function GroupDetailPage() {
   const params = useParams<{ groupId: string }>();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const groupId = params?.groupId ?? "";
   const isValidGroupId = UUID_PATTERN.test(groupId);
 
   const [group, setGroup] = useState<GroupDetailDto | null>(null);
   const [contributions, setContributions] = useState<GroupContributionDto[]>([]);
   const [series, setSeries] = useState<GroupContributionsResponseDto["series"]>([]);
-  const [accounts, setAccounts] = useState<AccountDto[]>([]);
-  const [friends, setFriends] = useState<FriendshipDto[]>([]);
   const [loading, setLoading] = useState(true);
   const effectiveLoading = isValidGroupId && loading;
 
@@ -93,20 +95,19 @@ export default function GroupDetailPage() {
   const [submitting, setSubmitting] = useState(false);
   const [invitingUserId, setInvitingUserId] = useState<string | null>(null);
 
+  const { activeAccounts: accounts } = useAccountsQuery(contribOpen);
+  const { friends } = useFriendsQuery(inviteOpen);
+
   const reloadData = useCallback(async () => {
     if (!isValidGroupId) return;
     try {
-      const [detail, contribRes, accountsRes, friendsRes] = await Promise.all([
+      const [detail, contribRes] = await Promise.all([
         groupsService.getGroupById(groupId),
         groupsService.listContributions(groupId, 1, 50),
-        accountsService.listAccounts({ status: "ACTIVE", pageSize: 50 }),
-        friendshipsService.listFriends(1, 50),
       ]);
       setGroup(detail);
       setContributions(contribRes.data.items);
       setSeries(contribRes.data.series);
-      setAccounts(accountsRes.items);
-      setFriends(friendsRes.items);
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao carregar grupo.");
     } finally {
@@ -121,16 +122,12 @@ export default function GroupDetailPage() {
     Promise.all([
       groupsService.getGroupById(groupId),
       groupsService.listContributions(groupId, 1, 50),
-      accountsService.listAccounts({ status: "ACTIVE", pageSize: 50 }),
-      friendshipsService.listFriends(1, 50),
     ])
-      .then(([detail, contribRes, accountsRes, friendsRes]) => {
+      .then(([detail, contribRes]) => {
         if (!active) return;
         setGroup(detail);
         setContributions(contribRes.data.items);
         setSeries(contribRes.data.series);
-        setAccounts(accountsRes.items);
-        setFriends(friendsRes.items);
       })
       .catch((error) => {
         if (!active) return;
@@ -184,7 +181,10 @@ export default function GroupDetailPage() {
       await groupsService.contribute(groupId, payload);
       toast.success("Contribuição registrada com sucesso!");
       setContribOpen(false);
-      await reloadData();
+      await Promise.all([
+        reloadData(),
+        invalidateAccountsAndDashboard(queryClient),
+      ]);
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao registrar contribuição.");
     } finally {
@@ -240,7 +240,7 @@ export default function GroupDetailPage() {
     : [];
 
   return (
-    <AppShell>
+    <>
       {effectiveLoading || !group ? (
         <div className="space-y-3 rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">
           <p>{effectiveLoading ? "Carregando detalhes do grupo..." : "Grupo não encontrado."}</p>
@@ -561,6 +561,6 @@ export default function GroupDetailPage() {
           />
         </div>
       )}
-    </AppShell>
+    </>
   );
 }

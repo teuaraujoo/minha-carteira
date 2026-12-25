@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {
   ArrowLeft,
@@ -16,7 +17,6 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import { AppShell } from "@/components/app-shell";
 import { ConvertGoalToGroupDialog } from "@/components/goals/convert-goal-to-group-dialog";
 import {
   GOAL_STATUS_BADGE_CLASS,
@@ -33,9 +33,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DeadlineAlert } from "@/components/ui/deadline-alert";
+import {
+  invalidateAfterGoalMutation,
+  useAccountsQuery,
+} from "@/hooks/use-app-queries";
 import { formatTargetDateBR, getDeadlineAlert } from "@/lib/deadline-alert";
 import { formatCurrencyBRL } from "@/lib/formatters";
-import { accountsService, type AccountDto } from "@/services/accounts.service";
 import { ApiClientError } from "@/services/api-client";
 import {
   goalsService,
@@ -53,13 +56,13 @@ const UUID_PATTERN =
 export default function GoalDetailPage() {
   const params = useParams<{ goalId: string }>();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const goalId = params?.goalId ?? "";
   const isValidGoalId = UUID_PATTERN.test(goalId);
 
   const [goal, setGoal] = useState<GoalDetailDto | null>(null);
   const [contributions, setContributions] = useState<GoalContributionDto[]>([]);
   const [series, setSeries] = useState<GoalContributionsResponseDto["series"]>([]);
-  const [accounts, setAccounts] = useState<AccountDto[]>([]);
   const [loading, setLoading] = useState(true);
   const effectiveLoading = isValidGoalId && loading;
 
@@ -70,13 +73,14 @@ export default function GoalDetailPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
+  const { activeAccounts: accounts } = useAccountsQuery(contribOpen);
+
   const loadData = useCallback(async () => {
     if (!isValidGoalId) return;
     try {
-      const [detail, contribRes, accountsRes] = await Promise.all([
+      const [detail, contribRes] = await Promise.all([
         goalsService.getGoalById(goalId),
         goalsService.listContributions(goalId, 1, 50),
-        accountsService.listAccounts({ status: "ACTIVE", pageSize: 50 }),
       ]);
       setGoal(detail);
       if (detail.status === "CONVERTED") {
@@ -89,7 +93,6 @@ export default function GoalDetailPage() {
       }
       setContributions(contribRes.data.items);
       setSeries(contribRes.data.series);
-      setAccounts(accountsRes.items);
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao carregar meta.");
     } finally {
@@ -103,9 +106,8 @@ export default function GoalDetailPage() {
     Promise.all([
       goalsService.getGoalById(goalId),
       goalsService.listContributions(goalId, 1, 50),
-      accountsService.listAccounts({ status: "ACTIVE", pageSize: 50 }),
     ])
-      .then(([detail, contribRes, accountsRes]) => {
+      .then(([detail, contribRes]) => {
         if (!active) return;
         setGoal(detail);
         if (detail.status === "CONVERTED") {
@@ -118,7 +120,6 @@ export default function GoalDetailPage() {
         }
         setContributions(contribRes.data.items);
         setSeries(contribRes.data.series);
-        setAccounts(accountsRes.items);
       })
       .catch((error) => {
         if (active) {
@@ -140,7 +141,7 @@ export default function GoalDetailPage() {
       toast.success(reopenMode ? "Meta reaberta com sucesso!" : "Meta atualizada com sucesso!");
       setEditOpen(false);
       setReopenMode(false);
-      await loadData();
+      await Promise.all([loadData(), invalidateAfterGoalMutation(queryClient)]);
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao atualizar meta.");
     } finally {
@@ -170,7 +171,7 @@ export default function GoalDetailPage() {
             ? "Meta marcada como concluída!"
             : "Meta retomada!",
       );
-      await loadData();
+      await Promise.all([loadData(), invalidateAfterGoalMutation(queryClient)]);
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao alterar status.");
     } finally {
@@ -188,7 +189,7 @@ export default function GoalDetailPage() {
         toast.success("Contribuição registrada com sucesso!");
       }
       setContribOpen(false);
-      await loadData();
+      await Promise.all([loadData(), invalidateAfterGoalMutation(queryClient, true)]);
     } catch (error) {
       toast.error(
         error instanceof ApiClientError ? error.message : "Erro ao registrar contribuição.",
@@ -202,6 +203,7 @@ export default function GoalDetailPage() {
     try {
       setSubmitting(true);
       await goalsService.deleteGoal(goalId);
+      await invalidateAfterGoalMutation(queryClient);
       toast.success("Meta e histórico de contribuições excluídos.");
       router.push("/goals");
     } catch (error) {
@@ -266,7 +268,7 @@ export default function GoalDetailPage() {
     : [];
 
   return (
-    <AppShell>
+    <>
       {effectiveLoading || !goal ? (
         <div className="space-y-3 rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">
           <p>{effectiveLoading ? "Carregando detalhes da meta..." : "Meta não encontrada."}</p>
@@ -554,6 +556,6 @@ export default function GoalDetailPage() {
           onConfirm={handleDeleteGoal}
         />
       )}
-    </AppShell>
+    </>
   );
 }

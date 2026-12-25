@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ChevronLeft,
   ChevronRight,
@@ -15,7 +16,6 @@ import {
 import toast from "react-hot-toast";
 
 import { AccountMetricCard } from "@/components/accounts/account-metric-card";
-import { AppShell } from "@/components/app-shell";
 import {
   formatCompetenceLabel,
   shiftCompetence,
@@ -41,11 +41,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useCategoriesQuery } from "@/hooks/use-app-queries";
 import {
   formatDisplayCurrency,
   toggleHideValuesPreference,
   useHideValuesPreference,
 } from "@/lib/formatters";
+import { queryKeys } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 import { ApiClientError } from "@/services/api-client";
 import {
@@ -56,10 +58,6 @@ import {
   type BudgetSortOrder,
   type ListBudgetsMetaDto,
 } from "@/services/budgets.service";
-import {
-  categoriesService,
-  type CategoryDto,
-} from "@/services/categories.service";
 
 type SortOptionValue =
   | "usagePercentage-desc"
@@ -82,14 +80,15 @@ function getCurrentCompetence() {
 }
 
 export default function BudgetsPage() {
+  const queryClient = useQueryClient();
   const hideValues = useHideValuesPreference();
   const currentCompetence = useMemo(() => getCurrentCompetence(), []);
 
   const [competence, setCompetence] = useState(currentCompetence);
-  const [categories, setCategories] = useState<CategoryDto[]>([]);
+  const { categories } = useCategoriesQuery();
   const [budgets, setBudgets] = useState<BudgetDto[]>([]);
-  const [budgetedCategoryIds, setBudgetedCategoryIds] = useState<Set<string>>(
-    () => new Set(),
+  const [extraBudgetedCategoryIds, setExtraBudgetedCategoryIds] = useState<Set<string> | null>(
+    null,
   );
   const [isLoading, setIsLoading] = useState(true);
   const [meta, setMeta] = useState<ListBudgetsMetaDto>({
@@ -141,26 +140,16 @@ export default function BudgetsPage() {
     return [field, order];
   }, [sortOption]);
 
-  useEffect(() => {
-    let active = true;
-    categoriesService
-      .listCategories({ pageSize: 100 })
-      .then((response) => {
-        if (!active) return;
-        setCategories(response.items);
-      })
-      .catch(() => {
-        // Erros de autenticação são tratados no apiClient.
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
   const reloadBudgets = useCallback(() => {
     setRefreshTick((prev) => prev + 1);
-  }, []);
+    setExtraBudgetedCategoryIds(null);
+    void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all });
+  }, [queryClient]);
+
+  const canDeriveBudgetedIdsFromList =
+    alertFilter === "ALL" &&
+    !debouncedSearchTerm &&
+    meta.totalPages <= 1;
 
   useEffect(() => {
     let active = true;
@@ -217,8 +206,13 @@ export default function BudgetsPage() {
     refreshTick,
   ]);
 
-  // Mantém o conjunto completo de categorias já orçadas na competência para o modal de criação.
+  // Busca o conjunto completo de categorias orçadas sob demanda apenas ao abrir o modal
+  // de criação quando a grade atual está filtrada ou paginada.
   useEffect(() => {
+    if (!dialogOpen || budgetToEdit || canDeriveBudgetedIdsFromList) {
+      return;
+    }
+
     let active = true;
     budgetsService
       .list({
@@ -230,7 +224,7 @@ export default function BudgetsPage() {
       })
       .then((response) => {
         if (!active) return;
-        setBudgetedCategoryIds(
+        setExtraBudgetedCategoryIds(
           new Set(response.items.map((item) => item.categoryId)),
         );
       })
@@ -239,7 +233,24 @@ export default function BudgetsPage() {
     return () => {
       active = false;
     };
-  }, [competence.year, competence.month, refreshTick]);
+  }, [
+    dialogOpen,
+    budgetToEdit,
+    canDeriveBudgetedIdsFromList,
+    competence.year,
+    competence.month,
+    refreshTick,
+  ]);
+
+  const budgetedCategoryIds = useMemo(() => {
+    if (canDeriveBudgetedIdsFromList) {
+      return new Set(budgets.map((item) => item.categoryId));
+    }
+    return (
+      extraBudgetedCategoryIds ??
+      new Set(budgets.map((item) => item.categoryId))
+    );
+  }, [budgets, canDeriveBudgetedIdsFromList, extraBudgetedCategoryIds]);
 
   const isCurrentMonth =
     competence.year === currentCompetence.year &&
@@ -331,11 +342,10 @@ export default function BudgetsPage() {
   };
 
   return (
-    <AppShell>
-      <section
-        aria-label="Orçamentos"
-        className="mx-auto w-full max-w-[1440px] space-y-6"
-      >
+    <section
+      aria-label="Orçamentos"
+      className="mx-auto w-full max-w-[1440px] space-y-6"
+    >
         {/* Cabeçalho consolidado com seletor de mês, ações e métricas */}
         <Card size="sm">
           <CardContent className="space-y-4">
@@ -746,7 +756,6 @@ export default function BudgetsPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-      </section>
-    </AppShell>
+    </section>
   );
 }

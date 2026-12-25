@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Ban, Inbox, Send, ShieldCheck, Users } from "lucide-react";
-import { AppShell } from "@/components/app-shell";
 import { BlockedUsersList } from "@/components/friends/blocked-users-list";
 import { FriendsList } from "@/components/friends/friends-list";
 import { FriendRequestsList } from "@/components/friends/friend-requests-list";
@@ -11,6 +11,8 @@ import { UserSearchPanel } from "@/components/friends/user-search-panel";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useFriendsQuery } from "@/hooks/use-app-queries";
+import { queryKeys } from "@/lib/query-keys";
 import { ApiClientError } from "@/services/api-client";
 import {
   friendshipsService,
@@ -18,48 +20,79 @@ import {
   type UserSearchResultDto,
 } from "@/services/friendships.service";
 
+type FriendshipBucket = "friends" | "received" | "sent" | "blocked";
+
 export default function FriendsPage() {
-  const [friends, setFriends] = useState<FriendshipDto[]>([]);
+  const queryClient = useQueryClient();
+  const { friends, isLoading: loadingFriends } = useFriendsQuery();
   const [received, setReceived] = useState<FriendshipDto[]>([]);
   const [sent, setSent] = useState<FriendshipDto[]>([]);
   const [blocked, setBlocked] = useState<FriendshipDto[]>([]);
   const [searchResults, setSearchResults] = useState<UserSearchResultDto[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadingBuckets, setLoadingBuckets] = useState(true);
   const [searching, setSearching] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const reloadAll = useCallback(async () => {
-    try {
-      const [friendsRes, receivedRes, sentRes, blockedRes] = await Promise.all([
-        friendshipsService.listFriends(1, 50),
-        friendshipsService.listReceivedRequests(1, 50),
-        friendshipsService.listSentRequests(1, 50),
-        friendshipsService.listBlocked(1, 50),
-      ]);
-      setFriends(friendsRes.items);
-      setReceived(receivedRes.items);
-      setSent(sentRes.items);
-      setBlocked(blockedRes.items);
-    } catch (error) {
-      const msg = error instanceof ApiClientError ? error.message : "Erro ao carregar amizades.";
-      toast.error(msg);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loading = loadingFriends || loadingBuckets;
+
+  const reloadBuckets = useCallback(
+    async (buckets: readonly FriendshipBucket[]) => {
+      try {
+        const tasks: Array<Promise<void>> = [];
+
+        if (buckets.includes("friends")) {
+          tasks.push(
+            queryClient.invalidateQueries({
+              queryKey: queryKeys.friendships.friends,
+            }),
+          );
+        }
+        if (buckets.includes("received")) {
+          tasks.push(
+            friendshipsService.listReceivedRequests(1, 50).then((res) => {
+              setReceived(res.items);
+            }),
+          );
+        }
+        if (buckets.includes("sent")) {
+          tasks.push(
+            friendshipsService.listSentRequests(1, 50).then((res) => {
+              setSent(res.items);
+            }),
+          );
+        }
+        if (buckets.includes("blocked")) {
+          tasks.push(
+            friendshipsService.listBlocked(1, 50).then((res) => {
+              setBlocked(res.items);
+            }),
+          );
+        }
+
+        await Promise.all(tasks);
+      } catch (error) {
+        const msg =
+          error instanceof ApiClientError
+            ? error.message
+            : "Erro ao carregar amizades.";
+        toast.error(msg);
+      } finally {
+        setLoadingBuckets(false);
+      }
+    },
+    [queryClient],
+  );
 
   useEffect(() => {
     let active = true;
 
     Promise.all([
-      friendshipsService.listFriends(1, 50),
       friendshipsService.listReceivedRequests(1, 50),
       friendshipsService.listSentRequests(1, 50),
       friendshipsService.listBlocked(1, 50),
     ])
-      .then(([friendsRes, receivedRes, sentRes, blockedRes]) => {
+      .then(([receivedRes, sentRes, blockedRes]) => {
         if (!active) return;
-        setFriends(friendsRes.items);
         setReceived(receivedRes.items);
         setSent(sentRes.items);
         setBlocked(blockedRes.items);
@@ -71,7 +104,7 @@ export default function FriendsPage() {
       })
       .finally(() => {
         if (!active) return;
-        setLoading(false);
+        setLoadingBuckets(false);
       });
 
     return () => {
@@ -110,7 +143,9 @@ export default function FriendsPage() {
             : u,
         ),
       );
-      await reloadAll();
+      await reloadBuckets(
+        created.status === "ACCEPTED" ? ["friends", "received", "sent"] : ["sent"],
+      );
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao enviar solicitação.");
     } finally {
@@ -123,7 +158,7 @@ export default function FriendsPage() {
       setBusyId(friendshipId);
       await friendshipsService.acceptRequest(friendshipId);
       toast.success("Solicitação de amizade aceita!");
-      await reloadAll();
+      await reloadBuckets(["friends", "received"]);
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao aceitar solicitação.");
     } finally {
@@ -136,7 +171,7 @@ export default function FriendsPage() {
       setBusyId(friendshipId);
       await friendshipsService.declineRequest(friendshipId);
       toast.success("Solicitação recusada.");
-      await reloadAll();
+      await reloadBuckets(["received"]);
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao recusar solicitação.");
     } finally {
@@ -149,7 +184,7 @@ export default function FriendsPage() {
       setBusyId(friendshipId);
       await friendshipsService.removeOrCancel(friendshipId);
       toast.success("Registro de amizade removido.");
-      await reloadAll();
+      await reloadBuckets(["friends", "sent"]);
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao remover amizade.");
     } finally {
@@ -162,7 +197,7 @@ export default function FriendsPage() {
       setBusyId(friendshipId);
       await friendshipsService.blockUser(friendshipId);
       toast.success("Usuário bloqueado.");
-      await reloadAll();
+      await reloadBuckets(["friends", "received", "blocked"]);
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao bloquear usuário.");
     } finally {
@@ -182,7 +217,7 @@ export default function FriendsPage() {
             : u,
         ),
       );
-      await reloadAll();
+      await reloadBuckets(["blocked"]);
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao desbloquear usuário.");
     } finally {
@@ -191,8 +226,7 @@ export default function FriendsPage() {
   }
 
   return (
-    <AppShell>
-      <div className="space-y-6">
+    <div className="space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">Amigos</h1>
@@ -365,7 +399,6 @@ export default function FriendsPage() {
             </>
           )}
         </Tabs>
-      </div>
-    </AppShell>
+    </div>
   );
 }
