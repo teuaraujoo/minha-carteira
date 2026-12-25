@@ -397,6 +397,7 @@ model NotificationPreference {
   goalsGroupsEnabled Boolean  @default(true) @map("goals_groups_enabled")
   financeEnabled     Boolean  @default(true) @map("finance_enabled")
   securityEnabled    Boolean  @default(true) @map("security_enabled")
+  soundEnabled       Boolean  @default(true) @map("sound_enabled")
   updatedAt          DateTime @updatedAt @map("updated_at")
   user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
