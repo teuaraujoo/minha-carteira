@@ -36,7 +36,9 @@
 ## 3. Pontos de Integração em Arquivos Existentes
 
 - **`frontend/app/(app)/layout.tsx`:** envolver o conteúdo autenticado com `<OnboardingProvider>` renderizando `OnboardingWelcomeModal` e `OnboardingSpotlightTour`.
-- **`frontend/components/app-shell.tsx`:** adicionar atributos `data-onboarding-target` discretos nos links principais da sidebar (`nav-home`, `nav-accounts`, `nav-recurring`, `nav-goals`) sem alterar estilos nem comportamento existente.
+- **`frontend/components/app-shell.tsx`:**
+  - Adicionar atributos `data-onboarding-target` discretos nos links principais da sidebar (`nav-home`, `nav-accounts`, `nav-recurring`, `nav-goals`) sem alterar estilos nem comportamento existente;
+  - Customizar o `<Toaster position="top-right">` com `ToastBar` do `react-hot-toast`, adicionando botão `X` (`onClick={() => toast.dismiss(t.id)}`, `aria-label="Fechar aviso"`, `cursor-pointer`) para todos os toasts não-`loading`.
 - **`frontend/app/(app)/page.tsx`:** renderizar `<OnboardingChecklistCard />` logo acima do resumo da competência quando elegível.
 - **`frontend/components/settings/settings-view.tsx`:** adicionar card **"Guia inicial"** com ações `"Refazer tour rápido"` (`resetTour` + `startTour` na Home) e `"Reexibir primeiros passos na Home"` (`restoreChecklist`).
 - **Empty states educativos pontuais:** refinar microcopy de 1 linha nos empty states de `/recurring-transactions`, `/budgets`, `/goals` e `/groups` (se necessário, sem alterar layout ou quebrar testes).

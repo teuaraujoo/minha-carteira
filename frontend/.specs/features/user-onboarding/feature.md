@@ -51,6 +51,9 @@ Exibido no topo da Home (`/`) enquanto `shouldShowChecklist === true`:
   - **"Refazer tour rápido"** (dispara o spotlight imediatamente navegando para `/`);
   - **"Reexibir primeiros passos na Home"** (chama `PATCH` com `restoreChecklist: true`, útil para quem dispensou ou usuários antigos).
 
+### 2.4. Toasts Dispensáveis Globalmente (`AppShell` / `react-hot-toast`)
+- Todos os avisos temporários no canto superior direito (**Toasts**, via `react-hot-toast`) passam a exibir um botão discreto de fechar (`X`, com `cursor-pointer` e `aria-label="Fechar aviso"`) usando `ToastBar` + `toast.dismiss(t.id)` (exceto no estado `loading`), permitindo ao usuário recolher o aviso imediatamente sem precisar esperar o tempo automático expirar.
+
 ---
 
 ## 3. Critérios de Aceite
@@ -61,4 +64,5 @@ Exibido no topo da Home (`/`) enquanto `shouldShowChecklist === true`:
 - [ ] Card "Primeiros passos" na Home é responsivo (`360px`–`1280px+`), recolhível, dispensável e atualiza progresso automaticamente via cache compartilhado do TanStack Query sem gerar chamadas redundantes.
 - [ ] Tour Spotlight de 4 passos funciona no desktop e mobile sem overflow, com `Esc` / `"Pular tour"`, e persistência no backend.
 - [ ] Seção `"Guia inicial"` em `/settings` permite refazer o tour e reexibir o checklist na Home.
+- [ ] Toasts globais (`react-hot-toast`) exibem botão acessível `X` para fechamento imediato pelo usuário.
 - [ ] `yarn next typegen`, `yarn tsc --noEmit`, `yarn lint` (0 erros, 0 warnings) e `yarn build` passando.
