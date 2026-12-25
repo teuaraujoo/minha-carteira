@@ -77,8 +77,13 @@ function DeactivateAccountDialogInner({
             <li>Todas as sessões autenticadas serão revogadas imediatamente.</li>
             <li>Não será possível acessar a plataforma enquanto estiver inativa.</li>
             <li>
-              Seus dados financeiros serão preservados e você poderá reativar a
-              conta futuramente por e-mail.
+              Seus dados financeiros serão preservados durante o período de
+              inatividade e você poderá reativar a conta por e-mail.
+            </li>
+            <li className="font-medium text-destructive">
+              Atenção: caso a conta permaneça desativada por mais de 30 dias, ela
+              e todos os seus dados serão excluídos automaticamente de forma
+              definitiva.
             </li>
           </ul>
         </div>
