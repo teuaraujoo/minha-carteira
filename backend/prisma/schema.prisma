@@ -1,10 +1,406 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../generated/prisma"
+  provider        = "prisma-client"
+  output          = "../generated/prisma"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+model User {
+  id                     String                  @id @default(uuid()) @db.Uuid
+  username               String                  @unique
+  name                   String
+  email                  String                  @unique
+  phone                  String
+  role                   UserRole                @default(USER)
+  passwordHash           String                  @map("password_hash")
+  capabilities           UserCapability[]        @default([])
+  status                 UserStatus              @default(ACTIVE)
+  createdAt              DateTime                @default(now()) @map("created_at")
+  updatedAt              DateTime                @updatedAt @map("updated_at")
+  inactivatedAt          DateTime?               @map("inactivated_at")
+  accounts               Account[]
+  budgets                Budget[]
+  categories             Category[]
+  receivedFriendships    Friendship[]            @relation("FriendshipAddressee")
+  sentFriendships        Friendship[]            @relation("FriendshipRequester")
+  goalContributions      GoalContribution[]
+  goals                  Goal[]
+  groupContributions     GroupContribution[]
+  sentGroupInvites       GroupMember[]           @relation("GroupMemberInvitedBy")
+  groupMemberships       GroupMember[]           @relation("GroupMemberUser")
+  ownedGroups            Group[]                 @relation("GroupOwner")
+  notificationPreference NotificationPreference?
+  notifications          Notification[]
+  recurringTransactions  RecurringTransaction[]
+  refreshTokens          RefreshToken[]
+  storedFiles            StoredFile[]
+  transactions           Transaction[]
+
+  @@index([status, inactivatedAt])
+  @@index([phone])
+  @@map("users")
+}
+
+model RefreshToken {
+  id           String                    @id @default(uuid()) @db.Uuid
+  userId       String                    @map("user_id") @db.Uuid
+  tokenHash    String                    @unique @map("token_hash")
+  issuedAt     DateTime                  @map("issued_at")
+  expiresAt    DateTime                  @map("expires_at")
+  lastUsedAt   DateTime?                 @map("last_used_at")
+  revokedAt    DateTime?                 @map("revoked_at")
+  userAgent    String?                   @map("user_agent")
+  ipAddress    String?                   @map("ip_address")
+  revokeReason RefreshTokenRevokeReason? @map("revoke_reason")
+  createdAt    DateTime                  @default(now()) @map("created_at")
+  updatedAt    DateTime                  @updatedAt @map("updated_at")
+  user         User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([userId, revokedAt])
+  @@map("refresh_tokens")
+}
+
+model Challenge {
+  id            String               @id @default(uuid()) @db.Uuid
+  purpose       ChallengePurpose
+  subjectType   ChallengeSubjectType @map("subject_type")
+  subjectId     String?              @map("subject_id") @db.Uuid
+  secretHash    String               @unique @map("secret_hash")
+  status        ChallengeStatus      @default(REQUESTED)
+  attempts      Int                  @default(0)
+  maxAttempts   Int                  @map("max_attempts")
+  metadata      Json
+  expiresAt     DateTime             @map("expires_at")
+  consumedAt    DateTime?            @map("consumed_at")
+  createdAt     DateTime             @default(now()) @map("created_at")
+  updatedAt     DateTime             @updatedAt @map("updated_at")
+  targetEmail   String?              @map("target_email")
+  nextAttemptAt DateTime?            @map("next_attempt_at")
+
+  @@index([subjectType, subjectId])
+  @@index([status, expiresAt])
+  @@index([purpose, targetEmail, createdAt])
+  @@map("challenges")
+}
+
+model StoredFile {
+  id              String             @id @default(uuid()) @db.Uuid
+  ownerUserId     String             @map("owner_user_id") @db.Uuid
+  contextType     StorageContextType @map("context_type")
+  contextId       String             @map("context_id") @db.Uuid
+  storageProvider StorageProvider    @map("storage_provider")
+  storageKey      String             @map("storage_key") @db.VarChar(512)
+  originalName    String?            @map("original_name") @db.VarChar(255)
+  mimeType        String             @map("mime_type") @db.VarChar(100)
+  sizeInBytes     Int                @map("size_in_bytes")
+  checksum        String
+  status          StorageStatus
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+  deletedAt       DateTime?          @map("deleted_at")
+  owner           User               @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+
+  @@unique([storageProvider, storageKey])
+  @@index([ownerUserId, status])
+  @@map("stored_files")
+}
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model Account {
+  id                    String                 @id @default(uuid()) @db.Uuid
+  userId                String                 @map("user_id") @db.Uuid
+  name                  String                 @db.VarChar(80)
+  type                  AccountType
+  brand                 String?                @db.VarChar(60)
+  institution           String?                @db.VarChar(80)
+  color                 String?                @db.VarChar(7)
+  initialBalance        Decimal                @map("initial_balance") @db.Decimal(14, 2)
+  currentBalance        Decimal                @map("current_balance") @db.Decimal(14, 2)
+  status                AccountStatus          @default(ACTIVE)
+  inactivatedAt         DateTime?              @map("inactivated_at")
+  createdAt             DateTime               @default(now()) @map("created_at")
+  updatedAt             DateTime               @updatedAt @map("updated_at")
+  user                  User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goalContributions     GoalContribution[]
+  groupContributions    GroupContribution[]
+  recurringTransactions RecurringTransaction[]
+  transactions          Transaction[]
+
+  @@index([userId, status])
+  @@index([userId, type, status])
+  @@index([userId, inactivatedAt])
+  @@map("accounts")
+}
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model Category {
+  id                    String                 @id @default(uuid()) @db.Uuid
+  userId                String?                @map("user_id") @db.Uuid
+  name                  String                 @db.VarChar(60)
+  color                 String?                @db.VarChar(7)
+  icon                  String?                @db.VarChar(40)
+  isDefault             Boolean                @default(false) @map("is_default")
+  status                CategoryStatus         @default(ACTIVE)
+  createdAt             DateTime               @default(now()) @map("created_at")
+  updatedAt             DateTime               @updatedAt @map("updated_at")
+  budgets               Budget[]
+  user                  User?                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recurringTransactions RecurringTransaction[]
+  transactions          Transaction[]
+
+  @@index([userId, status])
+  @@index([isDefault, status])
+  @@map("categories")
+}
+
+model Transaction {
+  id                String             @id @default(uuid()) @db.Uuid
+  userId            String             @map("user_id") @db.Uuid
+  accountId         String             @map("account_id") @db.Uuid
+  categoryId        String?            @map("category_id") @db.Uuid
+  description       String             @db.VarChar(120)
+  amount            Decimal            @db.Decimal(14, 2)
+  type              TransactionType
+  status            TransactionStatus  @default(CONFIRMED)
+  transactionDate   DateTime           @map("transaction_date") @db.Date
+  notes             String?            @db.VarChar(500)
+  confirmedAt       DateTime?          @map("confirmed_at")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  deletedAt         DateTime?          @map("deleted_at")
+  goalContribution  GoalContribution?
+  groupContribution GroupContribution?
+  account           Account            @relation(fields: [accountId], references: [id])
+  category          Category?          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, deletedAt, transactionDate])
+  @@index([userId, accountId, deletedAt])
+  @@index([userId, categoryId, deletedAt])
+  @@index([userId, status, deletedAt])
+  @@index([userId, type, deletedAt])
+  @@map("transactions")
+}
+
+model Goal {
+  id               String             @id @default(uuid()) @db.Uuid
+  userId           String             @map("user_id") @db.Uuid
+  name             String             @db.VarChar(80)
+  description      String?            @db.VarChar(255)
+  color            String?            @db.VarChar(7)
+  icon             String?            @db.VarChar(40)
+  targetAmount     Decimal?           @map("target_amount") @db.Decimal(14, 2)
+  currentAmount    Decimal            @default(0) @map("current_amount") @db.Decimal(14, 2)
+  targetDate       DateTime?          @map("target_date") @db.Date
+  status           GoalStatus         @default(ACTIVE)
+  completedAt      DateTime?          @map("completed_at")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+  convertedGroupId String?            @unique @map("converted_group_id") @db.Uuid
+  contributions    GoalContribution[]
+  convertedGroup   Group?             @relation("ConvertedGoalGroup", fields: [convertedGroupId], references: [id])
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([userId, targetDate])
+  @@map("goals")
+}
+
+model GoalContribution {
+  id                     String            @id @default(uuid()) @db.Uuid
+  goalId                 String            @map("goal_id") @db.Uuid
+  userId                 String            @map("user_id") @db.Uuid
+  accountId              String            @map("account_id") @db.Uuid
+  transactionId          String?           @unique @map("transaction_id") @db.Uuid
+  amount                 Decimal           @db.Decimal(14, 2)
+  description            String?           @db.VarChar(160)
+  contributedAt          DateTime          @default(now()) @map("contributed_at")
+  createdAt              DateTime          @default(now()) @map("created_at")
+  kind                   ContributionKind  @default(CONTRIBUTION)
+  reversedContributionId String?           @unique @map("reversed_contribution_id") @db.Uuid
+  account                Account           @relation(fields: [accountId], references: [id])
+  goal                   Goal              @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  reversedContribution   GoalContribution? @relation("GoalContributionReversal", fields: [reversedContributionId], references: [id], onDelete: Cascade)
+  reversal               GoalContribution? @relation("GoalContributionReversal")
+  transaction            Transaction?      @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  user                   User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([goalId, contributedAt])
+  @@index([userId, contributedAt])
+  @@map("goal_contributions")
+}
+
+model Budget {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  categoryId  String   @map("category_id") @db.Uuid
+  year        Int
+  month       Int
+  limitAmount Decimal  @map("limit_amount") @db.Decimal(14, 2)
+  notes       String?  @db.VarChar(300)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, categoryId, year, month])
+  @@index([userId, year, month])
+  @@index([userId, categoryId])
+  @@map("budgets")
+}
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model Friendship {
+  id          String           @id @default(uuid()) @db.Uuid
+  requesterId String           @map("requester_id") @db.Uuid
+  addresseeId String           @map("addressee_id") @db.Uuid
+  status      FriendshipStatus @default(PENDING)
+  blockedById String?          @map("blocked_by_id") @db.Uuid
+  acceptedAt  DateTime?        @map("accepted_at")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  addressee   User             @relation("FriendshipAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+  requester   User             @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+
+  @@index([requesterId, status])
+  @@index([addresseeId, status])
+  @@map("friendships")
+}
+
+model Group {
+  id            String              @id @default(uuid()) @db.Uuid
+  ownerId       String              @map("owner_id") @db.Uuid
+  name          String              @db.VarChar(80)
+  description   String?             @db.VarChar(255)
+  goal          Decimal?            @db.Decimal(14, 2)
+  amount        Decimal             @default(0) @db.Decimal(14, 2)
+  targetDate    DateTime?           @map("target_date")
+  status        GroupStatus         @default(ACTIVE)
+  createdAt     DateTime            @default(now()) @map("created_at")
+  updatedAt     DateTime            @updatedAt @map("updated_at")
+  icon          String?             @db.VarChar(40)
+  sourceGoal    Goal?               @relation("ConvertedGoalGroup")
+  contributions GroupContribution[]
+  members       GroupMember[]
+  owner         User                @relation("GroupOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, status])
+  @@map("groups")
+}
+
+model GroupMember {
+  id          String            @id @default(uuid()) @db.Uuid
+  groupId     String            @map("group_id") @db.Uuid
+  userId      String            @map("user_id") @db.Uuid
+  invitedById String?           @map("invited_by_id") @db.Uuid
+  role        GroupMemberRole   @default(MEMBER)
+  status      GroupMemberStatus @default(PENDING)
+  enteredAt   DateTime?         @map("entered_at")
+  leftAt      DateTime?         @map("left_at")
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+  group       Group             @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  invitedBy   User?             @relation("GroupMemberInvitedBy", fields: [invitedById], references: [id])
+  user        User              @relation("GroupMemberUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@index([userId, status])
+  @@index([groupId, status])
+  @@map("group_members")
+}
+
+model GroupContribution {
+  id                     String             @id @default(uuid()) @db.Uuid
+  groupId                String             @map("group_id") @db.Uuid
+  userId                 String             @map("user_id") @db.Uuid
+  accountId              String             @map("account_id") @db.Uuid
+  transactionId          String?            @unique @map("transaction_id") @db.Uuid
+  amount                 Decimal            @db.Decimal(14, 2)
+  description            String?            @db.VarChar(160)
+  contributedAt          DateTime           @default(now()) @map("contributed_at")
+  createdAt              DateTime           @default(now()) @map("created_at")
+  kind                   ContributionKind   @default(CONTRIBUTION)
+  reversedContributionId String?            @unique @map("reversed_contribution_id") @db.Uuid
+  account                Account            @relation(fields: [accountId], references: [id])
+  group                  Group              @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  reversedContribution   GroupContribution? @relation("GroupContributionReversal", fields: [reversedContributionId], references: [id], onDelete: Cascade)
+  reversal               GroupContribution? @relation("GroupContributionReversal")
+  transaction            Transaction?       @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  user                   User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([groupId, contributedAt])
+  @@index([userId, contributedAt])
+  @@map("group_contributions")
+}
+
+model RecurringTransaction {
+  id            String                     @id @default(uuid()) @db.Uuid
+  userId        String                     @map("user_id") @db.Uuid
+  accountId     String?                    @map("account_id") @db.Uuid
+  categoryId    String?                    @map("category_id") @db.Uuid
+  name          String                     @db.VarChar(80)
+  description   String?                    @db.VarChar(500)
+  amount        Decimal                    @db.Decimal(14, 2)
+  type          TransactionType
+  frequency     RecurringFrequency         @default(MONTHLY)
+  interval      Int                        @default(1)
+  startDate     DateTime                   @map("start_date") @db.Date
+  endDate       DateTime?                  @map("end_date") @db.Date
+  nextRunDate   DateTime                   @map("next_run_date") @db.Date
+  status        RecurringTransactionStatus @default(ACTIVE)
+  inactivatedAt DateTime?                  @map("inactivated_at")
+  deletedAt     DateTime?                  @map("deleted_at")
+  createdAt     DateTime                   @default(now()) @map("created_at")
+  updatedAt     DateTime                   @updatedAt @map("updated_at")
+  account       Account?                   @relation(fields: [accountId], references: [id])
+  category      Category?                  @relation(fields: [categoryId], references: [id])
+  user          User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, deletedAt, status])
+  @@index([userId, deletedAt, nextRunDate])
+  @@index([userId, accountId, deletedAt])
+  @@index([nextRunDate, id], map: "idx_recurring_transactions_due_active", where: raw("((status = 'ACTIVE'::\"RecurringTransactionStatus\") AND (deleted_at IS NULL))"))
+  @@map("recurring_transactions")
+}
+
+model Notification {
+  id             String               @id @default(uuid()) @db.Uuid
+  userId         String               @map("user_id") @db.Uuid
+  category       NotificationCategory
+  type           NotificationType
+  title          String               @db.VarChar(120)
+  message        String               @db.VarChar(400)
+  actionUrl      String?              @map("action_url") @db.VarChar(255)
+  actionType     String?              @map("action_type") @db.VarChar(40)
+  actionEntityId String?              @map("action_entity_id") @db.Uuid
+  actionResolved Boolean              @default(false) @map("action_resolved")
+  metadata       Json?
+  dedupeKey      String?              @map("dedupe_key") @db.VarChar(160)
+  readAt         DateTime?            @map("read_at")
+  createdAt      DateTime             @default(now()) @map("created_at")
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, readAt])
+  @@index([userId, actionType, actionEntityId])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  userId             String   @id @map("user_id") @db.Uuid
+  socialEnabled      Boolean  @default(true) @map("social_enabled")
+  goalsGroupsEnabled Boolean  @default(true) @map("goals_groups_enabled")
+  financeEnabled     Boolean  @default(true) @map("finance_enabled")
+  securityEnabled    Boolean  @default(true) @map("security_enabled")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
 }
 
 enum UserRole {
@@ -31,9 +427,9 @@ enum RefreshTokenRevokeReason {
 
 enum ChallengePurpose {
   PASSWORD_RESET
-  ACCOUNT_REACTIVATION
   EMAIL_VERIFICATION
   MESSAGING_IDENTITY_VERIFICATION
+  ACCOUNT_REACTIVATION
 }
 
 enum ChallengeSubjectType {
@@ -165,403 +561,4 @@ enum NotificationType {
   BUDGET_EXCEEDED_100
   TRANSACTION_PENDING_DUE
   PASSWORD_CHANGED
-}
-
-model User {
-  id                    String                 @id @default(uuid()) @db.Uuid
-  username              String                 @unique
-  name                  String
-  email                 String                 @unique
-  phone                 String
-  role                  UserRole               @default(USER)
-  passwordHash          String                 @map("password_hash")
-  capabilities          UserCapability[]       @default([])
-  status                UserStatus             @default(ACTIVE)
-  createdAt             DateTime               @default(now()) @map("created_at")
-  updatedAt             DateTime               @updatedAt @map("updated_at")
-  inactivatedAt         DateTime?              @map("inactivated_at")
-  refreshTokens         RefreshToken[]
-  storedFiles           StoredFile[]
-  accounts              Account[]
-  categories            Category[]
-  transactions          Transaction[]
-  budgets               Budget[]
-  recurringTransactions RecurringTransaction[]
-  goals                 Goal[]
-  goalContributions     GoalContribution[]
-  sentFriendships       Friendship[]           @relation("FriendshipRequester")
-  receivedFriendships   Friendship[]           @relation("FriendshipAddressee")
-  ownedGroups           Group[]                @relation("GroupOwner")
-  groupMemberships      GroupMember[]          @relation("GroupMemberUser")
-  sentGroupInvites       GroupMember[]           @relation("GroupMemberInvitedBy")
-  groupContributions     GroupContribution[]
-  notifications          Notification[]
-  notificationPreference NotificationPreference?
-
-  @@index([status, inactivatedAt])
-  @@index([phone])
-  @@map("users")
-}
-
-model RefreshToken {
-  id           String                    @id @default(uuid()) @db.Uuid
-  userId       String                    @map("user_id") @db.Uuid
-  tokenHash    String                    @unique @map("token_hash")
-  issuedAt     DateTime                  @map("issued_at")
-  expiresAt    DateTime                  @map("expires_at")
-  lastUsedAt   DateTime?                 @map("last_used_at")
-  revokedAt    DateTime?                 @map("revoked_at")
-  userAgent    String?                   @map("user_agent")
-  ipAddress    String?                   @map("ip_address")
-  revokeReason RefreshTokenRevokeReason? @map("revoke_reason")
-  createdAt    DateTime                  @default(now()) @map("created_at")
-  updatedAt    DateTime                  @updatedAt @map("updated_at")
-  user         User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, expiresAt])
-  @@index([userId, revokedAt])
-  @@map("refresh_tokens")
-}
-
-model Challenge {
-  id            String               @id @default(uuid()) @db.Uuid
-  purpose       ChallengePurpose
-  subjectType   ChallengeSubjectType @map("subject_type")
-  subjectId     String?              @map("subject_id") @db.Uuid
-  targetEmail   String?              @map("target_email")
-  secretHash    String               @unique @map("secret_hash")
-  status        ChallengeStatus      @default(REQUESTED)
-  attempts      Int                  @default(0)
-  maxAttempts   Int                  @map("max_attempts")
-  metadata      Json
-  expiresAt     DateTime             @map("expires_at")
-  nextAttemptAt DateTime?            @map("next_attempt_at")
-  consumedAt    DateTime?            @map("consumed_at")
-  createdAt     DateTime             @default(now()) @map("created_at")
-  updatedAt     DateTime             @updatedAt @map("updated_at")
-
-  @@index([subjectType, subjectId])
-  @@index([status, expiresAt])
-  @@index([purpose, targetEmail, createdAt])
-  @@map("challenges")
-}
-
-model StoredFile {
-  id              String             @id @default(uuid()) @db.Uuid
-  ownerUserId     String             @map("owner_user_id") @db.Uuid
-  contextType     StorageContextType @map("context_type")
-  contextId       String             @map("context_id") @db.Uuid
-  storageProvider StorageProvider    @map("storage_provider")
-  storageKey      String             @map("storage_key") @db.VarChar(512)
-  originalName    String?            @map("original_name") @db.VarChar(255)
-  mimeType        String             @map("mime_type") @db.VarChar(100)
-  sizeInBytes     Int                @map("size_in_bytes")
-  checksum        String
-  status          StorageStatus
-  createdAt       DateTime           @default(now()) @map("created_at")
-  updatedAt       DateTime           @updatedAt @map("updated_at")
-  deletedAt       DateTime?          @map("deleted_at")
-  owner           User               @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
-
-  @@unique([storageProvider, storageKey])
-  @@index([ownerUserId, status])
-  @@map("stored_files")
-}
-
-model Account {
-  id             String        @id @default(uuid()) @db.Uuid
-  userId         String        @map("user_id") @db.Uuid
-  name           String        @db.VarChar(80)
-  type           AccountType
-  brand          String?       @db.VarChar(60)
-  institution    String?       @db.VarChar(80)
-  color          String?       @db.VarChar(7)
-  initialBalance Decimal       @map("initial_balance") @db.Decimal(14, 2)
-  currentBalance Decimal       @map("current_balance") @db.Decimal(14, 2)
-  status         AccountStatus @default(ACTIVE)
-  inactivatedAt  DateTime?     @map("inactivated_at")
-  createdAt      DateTime      @default(now()) @map("created_at")
-  updatedAt      DateTime      @updatedAt @map("updated_at")
-  user                  User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  transactions          Transaction[]
-  recurringTransactions RecurringTransaction[]
-  goalContributions     GoalContribution[]
-  groupContributions    GroupContribution[]
-
-  @@index([userId, status])
-  @@index([userId, type, status])
-  @@index([userId, inactivatedAt])
-  @@map("accounts")
-}
-
-model Category {
-  id                    String                 @id @default(uuid()) @db.Uuid
-  userId                String?                @map("user_id") @db.Uuid
-  name                  String                 @db.VarChar(60)
-  color                 String?                @db.VarChar(7)
-  icon                  String?                @db.VarChar(40)
-  isDefault             Boolean                @default(false) @map("is_default")
-  status                CategoryStatus         @default(ACTIVE)
-  createdAt             DateTime               @default(now()) @map("created_at")
-  updatedAt             DateTime               @updatedAt @map("updated_at")
-  user                  User?                  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  transactions          Transaction[]
-  budgets               Budget[]
-  recurringTransactions RecurringTransaction[]
-
-  @@index([userId, status])
-  @@index([isDefault, status])
-  @@map("categories")
-}
-
-model Transaction {
-  id              String            @id @default(uuid()) @db.Uuid
-  userId          String            @map("user_id") @db.Uuid
-  accountId       String            @map("account_id") @db.Uuid
-  categoryId      String?           @map("category_id") @db.Uuid
-  description     String            @db.VarChar(120)
-  amount          Decimal           @db.Decimal(14, 2)
-  type            TransactionType
-  status          TransactionStatus @default(CONFIRMED)
-  transactionDate DateTime          @map("transaction_date") @db.Date
-  notes           String?           @db.VarChar(500)
-  confirmedAt     DateTime?         @map("confirmed_at")
-  createdAt       DateTime          @default(now()) @map("created_at")
-  updatedAt       DateTime          @updatedAt @map("updated_at")
-  deletedAt       DateTime?         @map("deleted_at")
-  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  account           Account            @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  category          Category?          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  goalContribution  GoalContribution?
-  groupContribution GroupContribution?
-
-  @@index([userId, deletedAt, transactionDate])
-  @@index([userId, accountId, deletedAt])
-  @@index([userId, categoryId, deletedAt])
-  @@index([userId, status, deletedAt])
-  @@index([userId, type, deletedAt])
-  @@map("transactions")
-}
-
-model Goal {
-  id               String     @id @default(uuid()) @db.Uuid
-  userId           String     @map("user_id") @db.Uuid
-  name             String     @db.VarChar(80)
-  description      String?    @db.VarChar(255)
-  color            String?    @db.VarChar(7)
-  icon             String?    @db.VarChar(40)
-  targetAmount     Decimal?   @map("target_amount") @db.Decimal(14, 2)
-  currentAmount    Decimal    @default(0) @map("current_amount") @db.Decimal(14, 2)
-  targetDate       DateTime?  @map("target_date") @db.Date
-  status           GoalStatus @default(ACTIVE)
-  completedAt      DateTime?  @map("completed_at")
-  convertedGroupId String?    @unique @map("converted_group_id") @db.Uuid
-  createdAt        DateTime   @default(now()) @map("created_at")
-  updatedAt        DateTime   @updatedAt @map("updated_at")
-
-  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  convertedGroup Group?             @relation("ConvertedGoalGroup", fields: [convertedGroupId], references: [id], onDelete: SetNull)
-  contributions  GoalContribution[]
-
-  @@index([userId, status])
-  @@index([userId, targetDate])
-  @@map("goals")
-}
-
-model GoalContribution {
-  id                     String           @id @default(uuid()) @db.Uuid
-  goalId                 String           @map("goal_id") @db.Uuid
-  userId                 String           @map("user_id") @db.Uuid
-  accountId              String           @map("account_id") @db.Uuid
-  kind                   ContributionKind @default(CONTRIBUTION)
-  transactionId          String?          @unique @map("transaction_id") @db.Uuid
-  reversedContributionId String?          @unique @map("reversed_contribution_id") @db.Uuid
-  amount                 Decimal          @db.Decimal(14, 2)
-  description            String?          @db.VarChar(160)
-  contributedAt          DateTime         @default(now()) @map("contributed_at")
-  createdAt              DateTime         @default(now()) @map("created_at")
-
-  goal                 Goal              @relation(fields: [goalId], references: [id], onDelete: Cascade)
-  user                 User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  account              Account           @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  transaction          Transaction?      @relation(fields: [transactionId], references: [id], onDelete: Restrict)
-  reversedContribution GoalContribution? @relation("GoalContributionReversal", fields: [reversedContributionId], references: [id], onDelete: Cascade)
-  reversal             GoalContribution? @relation("GoalContributionReversal")
-
-  @@index([goalId, contributedAt])
-  @@index([userId, contributedAt])
-  @@map("goal_contributions")
-}
-
-model Budget {
-  id          String   @id @default(uuid()) @db.Uuid
-  userId      String   @map("user_id") @db.Uuid
-  categoryId  String   @map("category_id") @db.Uuid
-  year        Int
-  month       Int
-  limitAmount Decimal  @map("limit_amount") @db.Decimal(14, 2)
-  notes       String?  @db.VarChar(300)
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, categoryId, year, month])
-  @@index([userId, year, month])
-  @@index([userId, categoryId])
-  @@map("budgets")
-}
-
-model Friendship {
-  id          String           @id @default(uuid()) @db.Uuid
-  requesterId String           @map("requester_id") @db.Uuid
-  addresseeId String           @map("addressee_id") @db.Uuid
-  status      FriendshipStatus @default(PENDING)
-  blockedById String?          @map("blocked_by_id") @db.Uuid
-  acceptedAt  DateTime?        @map("accepted_at")
-  createdAt   DateTime         @default(now()) @map("created_at")
-  updatedAt   DateTime         @updatedAt @map("updated_at")
-
-  requester User @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
-  addressee User @relation("FriendshipAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
-
-  @@index([requesterId, status])
-  @@index([addresseeId, status])
-  @@map("friendships")
-}
-
-model Group {
-  id          String      @id @default(uuid()) @db.Uuid
-  ownerId     String      @map("owner_id") @db.Uuid
-  name        String      @db.VarChar(80)
-  description String?     @db.VarChar(255)
-  icon        String?     @db.VarChar(40)
-  goal        Decimal?    @db.Decimal(14, 2)
-  amount      Decimal     @default(0) @db.Decimal(14, 2)
-  targetDate  DateTime?   @map("target_date")
-  status      GroupStatus @default(ACTIVE)
-  createdAt   DateTime    @default(now()) @map("created_at")
-  updatedAt   DateTime    @updatedAt @map("updated_at")
-
-  owner         User                @relation("GroupOwner", fields: [ownerId], references: [id], onDelete: Cascade)
-  members       GroupMember[]
-  contributions GroupContribution[]
-  sourceGoal    Goal?               @relation("ConvertedGoalGroup")
-
-  @@index([ownerId, status])
-  @@map("groups")
-}
-
-model GroupMember {
-  id          String            @id @default(uuid()) @db.Uuid
-  groupId     String            @map("group_id") @db.Uuid
-  userId      String            @map("user_id") @db.Uuid
-  invitedById String?           @map("invited_by_id") @db.Uuid
-  role        GroupMemberRole   @default(MEMBER)
-  status      GroupMemberStatus @default(PENDING)
-  enteredAt   DateTime?         @map("entered_at")
-  leftAt      DateTime?         @map("left_at")
-  createdAt   DateTime          @default(now()) @map("created_at")
-  updatedAt   DateTime          @updatedAt @map("updated_at")
-
-  group     Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  user      User  @relation("GroupMemberUser", fields: [userId], references: [id], onDelete: Cascade)
-  invitedBy User? @relation("GroupMemberInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
-
-  @@unique([groupId, userId])
-  @@index([userId, status])
-  @@index([groupId, status])
-  @@map("group_members")
-}
-
-model GroupContribution {
-  id                     String           @id @default(uuid()) @db.Uuid
-  groupId                String           @map("group_id") @db.Uuid
-  userId                 String           @map("user_id") @db.Uuid
-  accountId              String           @map("account_id") @db.Uuid
-  kind                   ContributionKind @default(CONTRIBUTION)
-  transactionId          String?          @unique @map("transaction_id") @db.Uuid
-  reversedContributionId String?          @unique @map("reversed_contribution_id") @db.Uuid
-  amount                 Decimal          @db.Decimal(14, 2)
-  description            String?          @db.VarChar(160)
-  contributedAt          DateTime         @default(now()) @map("contributed_at")
-  createdAt              DateTime         @default(now()) @map("created_at")
-
-  group                Group              @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  account              Account            @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  transaction          Transaction?       @relation(fields: [transactionId], references: [id], onDelete: Restrict)
-  reversedContribution GroupContribution? @relation("GroupContributionReversal", fields: [reversedContributionId], references: [id], onDelete: Cascade)
-  reversal             GroupContribution? @relation("GroupContributionReversal")
-
-  @@index([groupId, contributedAt])
-  @@index([userId, contributedAt])
-  @@map("group_contributions")
-}
-
-model RecurringTransaction {
-  id            String                     @id @default(uuid()) @db.Uuid
-  userId        String                     @map("user_id") @db.Uuid
-  accountId     String?                    @map("account_id") @db.Uuid
-  categoryId    String?                    @map("category_id") @db.Uuid
-  name          String                     @db.VarChar(80)
-  description   String?                    @db.VarChar(500)
-  amount        Decimal                    @db.Decimal(14, 2)
-  type          TransactionType
-  frequency     RecurringFrequency         @default(MONTHLY)
-  interval      Int                        @default(1)
-  startDate     DateTime                   @map("start_date") @db.Date
-  endDate       DateTime?                  @map("end_date") @db.Date
-  nextRunDate   DateTime                   @map("next_run_date") @db.Date
-  status        RecurringTransactionStatus @default(ACTIVE)
-  inactivatedAt DateTime?                  @map("inactivated_at")
-  deletedAt     DateTime?                  @map("deleted_at")
-  createdAt     DateTime                   @default(now()) @map("created_at")
-  updatedAt     DateTime                   @updatedAt @map("updated_at")
-  user          User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  account       Account?                   @relation(fields: [accountId], references: [id], onDelete: SetNull)
-  category      Category?                  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-
-  @@index([userId, deletedAt, status])
-  @@index([userId, deletedAt, nextRunDate])
-  @@index([userId, accountId, deletedAt])
-  @@map("recurring_transactions")
-}
-
-model Notification {
-  id             String               @id @default(uuid()) @db.Uuid
-  userId         String               @map("user_id") @db.Uuid
-  category       NotificationCategory
-  type           NotificationType
-  title          String               @db.VarChar(120)
-  message        String               @db.VarChar(400)
-  actionUrl      String?              @map("action_url") @db.VarChar(255)
-  actionType     String?              @map("action_type") @db.VarChar(40)
-  actionEntityId String?              @map("action_entity_id") @db.Uuid
-  actionResolved Boolean              @default(false) @map("action_resolved")
-  metadata       Json?
-  dedupeKey      String?              @map("dedupe_key") @db.VarChar(160)
-  readAt         DateTime?            @map("read_at")
-  createdAt      DateTime             @default(now()) @map("created_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, dedupeKey])
-  @@index([userId, createdAt(sort: Desc)])
-  @@index([userId, readAt])
-  @@index([userId, actionType, actionEntityId])
-  @@map("notifications")
-}
-
-model NotificationPreference {
-  userId             String   @id @map("user_id") @db.Uuid
-  socialEnabled      Boolean  @default(true) @map("social_enabled")
-  goalsGroupsEnabled Boolean  @default(true) @map("goals_groups_enabled")
-  financeEnabled     Boolean  @default(true) @map("finance_enabled")
-  securityEnabled    Boolean  @default(true) @map("security_enabled")
-  updatedAt          DateTime @updatedAt @map("updated_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@map("notification_preferences")
 }

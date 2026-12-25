@@ -303,18 +303,27 @@ export function SettingsView() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-3xl space-y-6">
+      <div className="w-full space-y-5">
         <div className="h-8 w-56 animate-pulse rounded-lg bg-muted" />
-        {[1, 2, 3, 4].map((item) => (
-          <div key={item} className="h-44 animate-pulse rounded-xl border bg-card/60" />
-        ))}
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <div className="space-y-5">
+            <div className="h-36 animate-pulse rounded-2xl border bg-card/60" />
+            <div className="h-72 animate-pulse rounded-2xl border bg-card/60" />
+            <div className="h-32 animate-pulse rounded-2xl border bg-card/60" />
+          </div>
+          <div className="space-y-5">
+            <div className="h-36 animate-pulse rounded-2xl border bg-card/60" />
+            <div className="h-72 animate-pulse rounded-2xl border bg-card/60" />
+            <div className="h-36 animate-pulse rounded-2xl border bg-card/60" />
+          </div>
+        </div>
       </div>
     );
   }
 
   if (loadError || !profile) {
     return (
-      <Card className="mx-auto max-w-3xl">
+      <Card size="sm" className="w-full">
         <CardHeader>
           <CardTitle>Não foi possível carregar suas configurações</CardTitle>
           <CardDescription>{loadError ?? "Erro inesperado ao buscar perfil."}</CardDescription>
@@ -333,302 +342,311 @@ export function SettingsView() {
   const showAvatarImage = avatarUrl !== null && avatarUrl !== failedAvatarUrl;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="w-full space-y-5">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Configurações</h1>
         <p className="text-sm text-muted-foreground">
-          Gerencie seu perfil, aparência, segurança e ciclo de vida da sua conta.
+          Gerencie seu perfil, aparência, notificações, segurança e ciclo de vida da sua conta.
         </p>
       </div>
 
-      {/* 1. Foto de perfil */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Foto de perfil</CardTitle>
-          <CardDescription>
-            Envie uma imagem JPEG, PNG ou WebP de até 10 MiB para exibir no seu cabeçalho.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <div className="relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-secondary text-lg font-semibold text-secondary-foreground">
-            {showAvatarImage ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={avatarUrl}
-                alt={`Foto de perfil de ${profile.name}`}
-                referrerPolicy="no-referrer"
-                onError={() => setFailedAvatarUrl(avatarUrl)}
-                className="size-full object-cover"
-              />
-            ) : profile.name ? (
-              <span>{getInitials(profile.name)}</span>
-            ) : (
-              <UserRound className="size-8" aria-hidden="true" />
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(event) => void handleImageSelected(event)}
-              className="sr-only"
-              aria-label="Selecionar foto de perfil"
-            />
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploadingImage}
-            >
-              {uploadingImage ? (
-                <>
-                  <Loader2 className="mr-1.5 size-4 animate-spin" />
-                  Enviando foto...
-                </>
-              ) : (
-                <>
-                  <Camera className="mr-1.5 size-4" />
-                  Alterar foto
-                </>
-              )}
-            </Button>
-            <p className="text-xs text-muted-foreground">
-              Formatos aceitos: JPEG, PNG e WebP (máximo de 10 MiB).
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* 2. Dados pessoais */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Dados pessoais</CardTitle>
-          <CardDescription>
-            Atualize seu nome e telefone celular ou confira os identificadores da conta.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSavePersonalData} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="settings-name">Nome completo</Label>
-                <Input
-                  id="settings-name"
-                  value={nameInput}
-                  onChange={(event) => setNameInput(event.target.value)}
-                  minLength={5}
-                  maxLength={120}
-                  required
-                  disabled={savingProfile}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="settings-phone">Telefone celular</Label>
-                <Input
-                  id="settings-phone"
-                  type="tel"
-                  value={phoneInput}
-                  onChange={(event) =>
-                    setPhoneInput(formatBrazilianPhoneMask(event.target.value))
-                  }
-                  placeholder="+55 (11) 99999-9999"
-                  required
-                  disabled={savingProfile}
-                />
-              </div>
-            </div>
-
-            <div className="grid gap-4 rounded-lg border bg-muted/30 p-3.5 text-sm sm:grid-cols-2">
-              <div>
-                <p className="text-xs text-muted-foreground">Nome de usuário</p>
-                <p className="font-medium">@{profile.username}</p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">E-mail</p>
-                <p className="truncate font-medium">{profile.email}</p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Status da conta</p>
-                <Badge variant="secondary" className="mt-1">
-                  Ativa
-                </Badge>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Membro desde</p>
-                <p className="font-medium">{formatMemberSince(profile.createdAt)}</p>
-              </div>
-            </div>
-
-            {profileError && (
-              <p role="alert" className="text-xs font-medium text-destructive">
-                {profileError}
-              </p>
-            )}
-
-            <div className="flex justify-end">
-              <Button
-                type="submit"
-                disabled={!hasProfileChanges || !isProfileValid || savingProfile}
-              >
-                {savingProfile ? (
-                  <>
-                    <Loader2 className="mr-1.5 size-4 animate-spin" />
-                    Salvando...
-                  </>
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+        {/* Coluna esquerda: Perfil, dados pessoais e acesso */}
+        <div className="space-y-5">
+          {/* 1. Foto de perfil */}
+          <Card size="sm">
+            <CardHeader>
+              <CardTitle>Foto de perfil</CardTitle>
+              <CardDescription>
+                Envie uma imagem JPEG, PNG ou WebP de até 10 MiB para exibir no seu cabeçalho.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center">
+              <div className="relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-secondary text-base font-semibold text-secondary-foreground">
+                {showAvatarImage ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={avatarUrl}
+                    alt={`Foto de perfil de ${profile.name}`}
+                    referrerPolicy="no-referrer"
+                    onError={() => setFailedAvatarUrl(avatarUrl)}
+                    className="size-full object-cover"
+                  />
+                ) : profile.name ? (
+                  <span>{getInitials(profile.name)}</span>
                 ) : (
-                  "Salvar alterações"
+                  <UserRound className="size-7" aria-hidden="true" />
                 )}
+              </div>
+
+              <div className="space-y-1.5">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(event) => void handleImageSelected(event)}
+                  className="sr-only"
+                  aria-label="Selecionar foto de perfil"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadingImage}
+                >
+                  {uploadingImage ? (
+                    <>
+                      <Loader2 className="mr-1.5 size-4 animate-spin" />
+                      Enviando foto...
+                    </>
+                  ) : (
+                    <>
+                      <Camera className="mr-1.5 size-4" />
+                      Alterar foto
+                    </>
+                  )}
+                </Button>
+                <p className="text-xs text-muted-foreground">
+                  Formatos aceitos: JPEG, PNG e WebP (máximo de 10 MiB).
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* 2. Dados pessoais */}
+          <Card size="sm">
+            <CardHeader>
+              <CardTitle>Dados pessoais</CardTitle>
+              <CardDescription>
+                Atualize seu nome e telefone celular ou confira os identificadores da conta.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleSavePersonalData} className="space-y-3.5">
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="settings-name">Nome completo</Label>
+                    <Input
+                      id="settings-name"
+                      value={nameInput}
+                      onChange={(event) => setNameInput(event.target.value)}
+                      minLength={5}
+                      maxLength={120}
+                      required
+                      disabled={savingProfile}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="settings-phone">Telefone celular</Label>
+                    <Input
+                      id="settings-phone"
+                      type="tel"
+                      value={phoneInput}
+                      onChange={(event) =>
+                        setPhoneInput(formatBrazilianPhoneMask(event.target.value))
+                      }
+                      placeholder="+55 (11) 99999-9999"
+                      required
+                      disabled={savingProfile}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-3 rounded-lg border bg-muted/30 p-3 text-sm sm:grid-cols-2">
+                  <div>
+                    <p className="text-xs text-muted-foreground">Nome de usuário</p>
+                    <p className="font-medium">@{profile.username}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">E-mail</p>
+                    <p className="truncate font-medium">{profile.email}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Status da conta</p>
+                    <Badge variant="secondary" className="mt-1">
+                      Ativa
+                    </Badge>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Membro desde</p>
+                    <p className="font-medium">{formatMemberSince(profile.createdAt)}</p>
+                  </div>
+                </div>
+
+                {profileError && (
+                  <p role="alert" className="text-xs font-medium text-destructive">
+                    {profileError}
+                  </p>
+                )}
+
+                <div className="flex justify-end">
+                  <Button
+                    type="submit"
+                    disabled={!hasProfileChanges || !isProfileValid || savingProfile}
+                  >
+                    {savingProfile ? (
+                      <>
+                        <Loader2 className="mr-1.5 size-4 animate-spin" />
+                        Salvando...
+                      </>
+                    ) : (
+                      "Salvar alterações"
+                    )}
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+
+          {/* 3. Segurança e Acesso */}
+          <Card size="sm">
+            <CardHeader>
+              <CardTitle>Segurança e Acesso</CardTitle>
+              <CardDescription>
+                Redefina sua senha por e-mail ou encerre sua sessão atual.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void handleSendPasswordReset()}
+                  disabled={sendingReset}
+                >
+                  {sendingReset ? (
+                    <>
+                      <Loader2 className="mr-1.5 size-4 animate-spin" />
+                      Enviando link...
+                    </>
+                  ) : (
+                    <>
+                      <KeyRound className="mr-1.5 size-4" />
+                      Enviar link para redefinir senha
+                    </>
+                  )}
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void handleLogout()}
+                  disabled={loggingOut}
+                >
+                  {loggingOut ? (
+                    <>
+                      <Loader2 className="mr-1.5 size-4 animate-spin" />
+                      Sair...
+                    </>
+                  ) : (
+                    <>
+                      <LogOut className="mr-1.5 size-4" />
+                      Sair da conta
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              {resetSentInfo && (
+                <p role="status" className="text-xs text-emerald-600 dark:text-emerald-400">
+                  {resetSentInfo} Confira sua caixa de entrada ({profile.email}).
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Coluna direita: Aparência, notificações e zona de perigo */}
+        <div className="space-y-5">
+          {/* 4. Aparência */}
+          <Card size="sm">
+            <CardHeader>
+              <CardTitle>Aparência</CardTitle>
+              <CardDescription>
+                Escolha o tema visual da aplicação neste navegador.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => applyThemePreference("light")}
+                className={cn(
+                  "flex cursor-pointer items-center justify-between rounded-xl border p-3 text-left transition-colors",
+                  activeTheme === "light"
+                    ? "border-[#00C7C4] bg-[#00C7C4]/10"
+                    : "hover:bg-muted/50",
+                )}
+              >
+                <div className="flex items-center gap-2.5">
+                  <Sun className="size-4 text-amber-500" aria-hidden="true" />
+                  <div>
+                    <p className="text-sm font-medium">Tema Claro</p>
+                    <p className="text-xs text-muted-foreground">Superfície clara padrão</p>
+                  </div>
+                </div>
+                {activeTheme === "light" && (
+                  <Check className="size-4 text-[#015363] dark:text-[#00C7C4]" aria-hidden="true" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => applyThemePreference("dark")}
+                className={cn(
+                  "flex cursor-pointer items-center justify-between rounded-xl border p-3 text-left transition-colors",
+                  activeTheme === "dark"
+                    ? "border-[#00C7C4] bg-[#00C7C4]/10"
+                    : "hover:bg-muted/50",
+                )}
+              >
+                <div className="flex items-center gap-2.5">
+                  <Moon className="size-4 text-[#00C7C4]" aria-hidden="true" />
+                  <div>
+                    <p className="text-sm font-medium">Tema Escuro</p>
+                    <p className="text-xs text-muted-foreground">Menor luminosidade</p>
+                  </div>
+                </div>
+                {activeTheme === "dark" && (
+                  <Check className="size-4 text-[#015363] dark:text-[#00C7C4]" aria-hidden="true" />
+                )}
+              </button>
+            </CardContent>
+          </Card>
+
+          {/* 5. Preferências de notificações */}
+          <NotificationPreferencesCard />
+
+          {/* 6. Zona de Perigo */}
+          <Card size="sm" className="border-destructive/40 bg-destructive/5">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-destructive">
+                <ShieldAlert className="size-5" aria-hidden="true" />
+                Zona de Perigo
+              </CardTitle>
+              <CardDescription>
+                Desative sua conta quando precisar pausar seu acesso à plataforma.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+                <li>Todas as sessões ativas serão encerradas imediatamente.</li>
+                <li>O acesso à plataforma ficará bloqueado enquanto a conta estiver inativa.</li>
+                <li>Seus dados financeiros serão preservados para reativação por e-mail.</li>
+              </ul>
+              <Button
+                type="button"
+                variant="destructive"
+                className="shrink-0"
+                onClick={() => setDeactivateOpen(true)}
+              >
+                Desativar conta
               </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      {/* 3. Aparência */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Aparência</CardTitle>
-          <CardDescription>
-            Escolha o tema visual da aplicação neste navegador.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => applyThemePreference("light")}
-            className={cn(
-              "flex cursor-pointer items-center justify-between rounded-xl border p-3.5 text-left transition-colors",
-              activeTheme === "light"
-                ? "border-[#00C7C4] bg-[#00C7C4]/10"
-                : "hover:bg-muted/50",
-            )}
-          >
-            <div className="flex items-center gap-2.5">
-              <Sun className="size-4 text-amber-500" aria-hidden="true" />
-              <div>
-                <p className="text-sm font-medium">Tema Claro</p>
-                <p className="text-xs text-muted-foreground">Superfície clara padrão</p>
-              </div>
-            </div>
-            {activeTheme === "light" && (
-              <Check className="size-4 text-[#015363] dark:text-[#00C7C4]" aria-hidden="true" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => applyThemePreference("dark")}
-            className={cn(
-              "flex cursor-pointer items-center justify-between rounded-xl border p-3.5 text-left transition-colors",
-              activeTheme === "dark"
-                ? "border-[#00C7C4] bg-[#00C7C4]/10"
-                : "hover:bg-muted/50",
-            )}
-          >
-            <div className="flex items-center gap-2.5">
-              <Moon className="size-4 text-[#00C7C4]" aria-hidden="true" />
-              <div>
-                <p className="text-sm font-medium">Tema Escuro</p>
-                <p className="text-xs text-muted-foreground">Menor luminosidade</p>
-              </div>
-            </div>
-            {activeTheme === "dark" && (
-              <Check className="size-4 text-[#015363] dark:text-[#00C7C4]" aria-hidden="true" />
-            )}
-          </button>
-        </CardContent>
-      </Card>
-
-      {/* 4. Preferências de notificações */}
-      <NotificationPreferencesCard />
-
-      {/* 5. Segurança e Acesso */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Segurança e Acesso</CardTitle>
-          <CardDescription>
-            Redefina sua senha por e-mail ou encerre sua sessão atual.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void handleSendPasswordReset()}
-              disabled={sendingReset}
-            >
-              {sendingReset ? (
-                <>
-                  <Loader2 className="mr-1.5 size-4 animate-spin" />
-                  Enviando link...
-                </>
-              ) : (
-                <>
-                  <KeyRound className="mr-1.5 size-4" />
-                  Enviar link para redefinir senha
-                </>
-              )}
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void handleLogout()}
-              disabled={loggingOut}
-            >
-              {loggingOut ? (
-                <>
-                  <Loader2 className="mr-1.5 size-4 animate-spin" />
-                  Sair...
-                </>
-              ) : (
-                <>
-                  <LogOut className="mr-1.5 size-4" />
-                  Sair da conta
-                </>
-              )}
-            </Button>
-          </div>
-
-          {resetSentInfo && (
-            <p role="status" className="text-xs text-emerald-600 dark:text-emerald-400">
-              {resetSentInfo} Confira sua caixa de entrada ({profile.email}).
-            </p>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* 5. Zona de Perigo */}
-      <Card className="border-destructive/40 bg-destructive/5">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-destructive">
-            <ShieldAlert className="size-5" aria-hidden="true" />
-            Zona de Perigo
-          </CardTitle>
-          <CardDescription>
-            Desative sua conta quando precisar pausar seu acesso à plataforma.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
-            <li>Todas as sessões ativas serão encerradas imediatamente.</li>
-            <li>O acesso à plataforma ficará bloqueado enquanto a conta estiver inativa.</li>
-            <li>Seus dados financeiros serão preservados para reativação por e-mail.</li>
-          </ul>
-          <Button
-            type="button"
-            variant="destructive"
-            className="shrink-0"
-            onClick={() => setDeactivateOpen(true)}
-          >
-            Desativar conta
-          </Button>
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
 
       <DeactivateAccountDialog open={deactivateOpen} onOpenChange={setDeactivateOpen} />
     </div>

@@ -118,7 +118,7 @@ export function NotificationPreferencesCard() {
   }
 
   return (
-    <Card>
+    <Card size="sm">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Bell className="size-4 text-[#015363] dark:text-[#00C7C4]" aria-hidden="true" />
@@ -130,13 +130,13 @@ export function NotificationPreferencesCard() {
       </CardHeader>
       <CardContent>
         {loading ? (
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {[1, 2, 3, 4].map((row) => (
-              <div key={row} className="h-14 animate-pulse rounded-lg bg-muted/60" />
+              <div key={row} className="h-12 animate-pulse rounded-lg bg-muted/60" />
             ))}
           </div>
         ) : loadError || !preferences ? (
-          <div className="flex flex-col gap-3 rounded-lg border border-dashed p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 rounded-lg border border-dashed p-3.5 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-muted-foreground">
               {loadError ?? "Erro ao carregar preferências."}
             </p>
@@ -154,7 +154,7 @@ export function NotificationPreferencesCard() {
               return (
                 <div
                   key={key}
-                  className="flex items-center justify-between gap-4 px-4 py-3.5"
+                  className="flex items-center justify-between gap-4 px-3.5 py-2.5"
                 >
                   <div className="space-y-0.5">
                     <p className="text-sm font-medium text-foreground">{label}</p>
