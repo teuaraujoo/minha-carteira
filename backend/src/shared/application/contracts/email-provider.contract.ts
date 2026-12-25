@@ -1,4 +1,4 @@
-import type { AccountReactivationEmail, FriendRequestEmail, MfaCodeEmail, PasswordChangedEmail, PasswordResetEmail } from "../interfaces/auth-emails.interfaces.js";
+import type { AccountDeletedEmail, AccountReactivationEmail, FriendRequestEmail, MfaCodeEmail, PasswordChangedEmail, PasswordResetEmail } from "../interfaces/auth-emails.interfaces.js";
 
 export interface EmailProvider {
     sendPasswordReset(input: PasswordResetEmail): Promise<void>;
@@ -6,4 +6,5 @@ export interface EmailProvider {
     sendAccountReactivation(input: AccountReactivationEmail): Promise<void>;
     sendMfaCode(input: MfaCodeEmail): Promise<void>;
     sendFriendRequest(input: FriendRequestEmail): Promise<void>;
+    sendAccountDeleted(input: AccountDeletedEmail): Promise<void>;
 }

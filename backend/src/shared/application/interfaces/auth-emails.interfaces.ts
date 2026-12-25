@@ -25,3 +25,8 @@ export interface FriendRequestEmail {
     requesterUsername: string;
     friendsUrl: string;
 }
+
+export interface AccountDeletedEmail {
+    email: string;
+    name: string;
+}
