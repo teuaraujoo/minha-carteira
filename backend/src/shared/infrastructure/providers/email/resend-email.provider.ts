@@ -89,11 +89,25 @@ export class ResendEmailProvider implements EmailProvider {
         ...(input.attachments?.length ? { attachments: input.attachments } : {}),
       });
       if (result.error || !result.data?.id) {
+        const errorObj =
+          result.error && typeof result.error === "object"
+            ? (result.error as { name?: unknown; message?: unknown; statusCode?: unknown })
+            : null;
         const providerReason =
-          result.error && typeof result.error === "object" && "name" in result.error
-            ? String(result.error.name)
+          typeof errorObj?.name === "string" && errorObj.name.trim()
+            ? errorObj.name.trim()
             : "unknown_provider_error";
-        throw new Error(`O Resend não confirmou o envio (${providerReason}).`);
+        const providerStatusCode =
+          typeof errorObj?.statusCode === "number" && Number.isFinite(errorObj.statusCode)
+            ? errorObj.statusCode
+            : null;
+        const providerMessage =
+          typeof errorObj?.message === "string" ? errorObj.message.trim() : "";
+        const reasonHeader = providerStatusCode
+          ? `${providerReason} / HTTP ${providerStatusCode}`
+          : providerReason;
+        const detailSuffix = providerMessage ? `: ${providerMessage}` : "";
+        throw new Error(`O Resend não confirmou o envio (${reasonHeader})${detailSuffix}`);
       }
     } catch (error) {
       throw new AppError({

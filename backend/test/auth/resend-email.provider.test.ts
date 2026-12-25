@@ -50,11 +50,25 @@ test("templates não aceitam links com protocolo inseguro", async () => {
   );
 });
 
-test("Resend rejeita falhas sem propagar dados sensíveis do provedor", async () => {
-  const provider = new ResendEmailProvider(createClient(async () => ({ data: null, error: { message: "erro com chave privada" } })), "conta@example.com");
+test("Resend rejeita falhas sem propagar dados sensíveis do provedor e preserva o motivo na causa interna", async () => {
+  const provider = new ResendEmailProvider(
+    createClient(async () => ({
+      data: null,
+      error: {
+        name: "validation_error",
+        statusCode: 403,
+        message: "You can only send testing emails to your own email address.",
+      },
+    })),
+    "conta@example.com",
+  );
   await assert.rejects(provider.sendPasswordReset({ email: "teco@example.com", resetUrl: "https://carteira.example/?token=segredo" }), (error: Error) => {
     assert.equal(error.message, "Não foi possível enviar o e-mail de autenticação.");
     assert.equal(error.message.includes("segredo"), false);
+    assert.equal(error.message.includes("testing emails"), false);
+    assert.ok(error.cause instanceof Error);
+    assert.match(error.cause.message, /validation_error \/ HTTP 403/);
+    assert.match(error.cause.message, /You can only send testing emails to your own email address\./);
     return true;
   });
 });
