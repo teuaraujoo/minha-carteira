@@ -78,6 +78,14 @@ export class PrismaFriendshipRepository implements IFriendshipRepository {
     });
   }
 
+  async allowsFriendRequests(userId: string): Promise<boolean> {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, status: "ACTIVE" },
+      select: { allowFriendRequests: true },
+    });
+    return user?.allowFriendRequests ?? false;
+  }
+
   async create(input: CreateFriendshipInput): Promise<FriendshipWithUsers> {
     const row = await this.prisma.friendship.create({
       data: {

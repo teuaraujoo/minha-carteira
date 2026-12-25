@@ -112,6 +112,15 @@ export class GroupsService {
           message: "Só é possível convidar usuários que já são seus amigos.",
         });
       }
+
+      const allowsInvites = await this.groupMemberRepository.allowsGroupInvites(inviteeId);
+      if (!allowsInvites) {
+        throw new AppError({
+          status: 403,
+          code: ErrorCode.FORBIDDEN,
+          message: "Um ou mais usuários selecionados não estão aceitando convites para grupos no momento.",
+        });
+      }
     }
 
     return uniqueInvitees;
@@ -383,6 +392,15 @@ export class GroupsService {
           message: "Já existe um convite pendente para este usuário.",
         });
       }
+    }
+
+    const allowsInvites = await this.groupMemberRepository.allowsGroupInvites(params.userId);
+    if (!allowsInvites) {
+      throw new AppError({
+        status: 403,
+        code: ErrorCode.FORBIDDEN,
+        message: "Este usuário não está aceitando convites para grupos no momento.",
+      });
     }
 
     const invited = await this.groupMemberRepository.upsertInvite({

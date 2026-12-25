@@ -236,4 +236,12 @@ export class PrismaGroupMemberRepository implements IGroupMemberRepository {
     });
     return count > 0;
   }
+
+  async allowsGroupInvites(userId: string): Promise<boolean> {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, status: "ACTIVE" },
+      select: { allowGroupInvites: true },
+    });
+    return user?.allowGroupInvites ?? false;
+  }
 }
