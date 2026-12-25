@@ -25,6 +25,10 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  playNotificationSound,
+  registerNotificationSoundUnlock,
+} from "@/lib/notification-sound";
 import { cn } from "@/lib/utils";
 import { ApiClientError } from "@/services/api-client";
 import { friendshipsService } from "@/services/friendships.service";
@@ -103,6 +107,9 @@ export function NotificationsBell() {
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const inFlightRef = useRef(false);
+  const hasInitializedRef = useRef(false);
+  const seenIdsRef = useRef<Set<string>>(new Set());
+  const soundEnabledRef = useRef(true);
 
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -111,13 +118,35 @@ export function NotificationsBell() {
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
 
+  const applyFetchedNotifications = useCallback(
+    (nextItems: NotificationDto[], nextUnreadCount: number) => {
+      if (!hasInitializedRef.current) {
+        seenIdsRef.current = new Set(nextItems.map((item) => item.id));
+        hasInitializedRef.current = true;
+      } else {
+        const hasNewUnread = nextItems.some(
+          (item) => !seenIdsRef.current.has(item.id) && item.readAt === null,
+        );
+        for (const item of nextItems) {
+          seenIdsRef.current.add(item.id);
+        }
+        if (hasNewUnread && soundEnabledRef.current) {
+          void playNotificationSound();
+        }
+      }
+
+      setItems(nextItems);
+      setUnreadCount(nextUnreadCount);
+    },
+    [],
+  );
+
   const fetchNotifications = useCallback(async (silent = true) => {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
     try {
       const res = await notificationsService.listNotifications(1, 20);
-      setItems(res.data.items);
-      setUnreadCount(res.data.unreadCount);
+      applyFetchedNotifications(res.data.items, res.data.unreadCount);
     } catch (error) {
       if (!silent) {
         toast.error(
@@ -130,6 +159,32 @@ export function NotificationsBell() {
       inFlightRef.current = false;
       setLoading(false);
     }
+  }, [applyFetchedNotifications]);
+
+  useEffect(() => {
+    const cleanupUnlock = registerNotificationSoundUnlock();
+
+    notificationsService
+      .getPreferences()
+      .then((prefs) => {
+        soundEnabledRef.current = prefs.soundEnabled;
+      })
+      .catch(() => {
+        // Mantém o padrão local caso não seja possível carregar as preferências.
+      });
+
+    const handlePreferenceUpdate = (event: Event) => {
+      const customEvent = event as CustomEvent<{ soundEnabled?: boolean }>;
+      if (typeof customEvent.detail?.soundEnabled === "boolean") {
+        soundEnabledRef.current = customEvent.detail.soundEnabled;
+      }
+    };
+
+    window.addEventListener("mc-notification-preferences-updated", handlePreferenceUpdate);
+    return () => {
+      cleanupUnlock();
+      window.removeEventListener("mc-notification-preferences-updated", handlePreferenceUpdate);
+    };
   }, []);
 
   useEffect(() => {
@@ -142,8 +197,7 @@ export function NotificationsBell() {
         .listNotifications(1, 20)
         .then((res) => {
           if (!active) return;
-          setItems(res.data.items);
-          setUnreadCount(res.data.unreadCount);
+          applyFetchedNotifications(res.data.items, res.data.unreadCount);
         })
         .catch(() => {
           // Ignora erros silenciosamente no polling em segundo plano.
@@ -177,7 +231,7 @@ export function NotificationsBell() {
       window.removeEventListener("focus", handleVisibilityOrFocus);
       document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
     };
-  }, []);
+  }, [applyFetchedNotifications]);
 
   useEffect(() => {
     if (!open) return;
