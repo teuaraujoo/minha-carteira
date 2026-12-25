@@ -11,7 +11,7 @@ import { UserSearchPanel } from "@/components/friends/user-search-panel";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useFriendsQuery } from "@/hooks/use-app-queries";
+import { invalidateOnboarding, useFriendsQuery } from "@/hooks/use-app-queries";
 import { queryKeys } from "@/lib/query-keys";
 import { ApiClientError } from "@/services/api-client";
 import {
@@ -143,9 +143,12 @@ export default function FriendsPage() {
             : u,
         ),
       );
-      await reloadBuckets(
-        created.status === "ACCEPTED" ? ["friends", "received", "sent"] : ["sent"],
-      );
+      await Promise.all([
+        reloadBuckets(
+          created.status === "ACCEPTED" ? ["friends", "received", "sent"] : ["sent"],
+        ),
+        invalidateOnboarding(queryClient),
+      ]);
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao enviar solicitação.");
     } finally {

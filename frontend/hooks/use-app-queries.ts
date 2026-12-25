@@ -9,6 +9,7 @@ import { dashboardService } from "@/services/dashboard.service";
 import { friendshipsService } from "@/services/friendships.service";
 import { goalsService, type GoalStatus } from "@/services/goals.service";
 import { notificationsService } from "@/services/notifications.service";
+import { onboardingService } from "@/services/onboarding.service";
 import { usersService } from "@/services/users.service";
 
 export const FIVE_MINUTES_MS = 5 * 60_000;
@@ -109,13 +110,30 @@ export function useGoalsListQuery(
   });
 }
 
-/** Invalida contas e dashboard após criação, edição, exclusão ou movimentação de saldo. */
+export function useOnboardingQuery(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.onboarding,
+    queryFn: () => onboardingService.getMyOnboarding(),
+    staleTime: FIVE_MINUTES_MS,
+    enabled,
+  });
+}
+
+/** Invalida o estado e progresso do checklist de onboarding do usuário. */
+export async function invalidateOnboarding(
+  queryClient: QueryClient,
+): Promise<void> {
+  await queryClient.invalidateQueries({ queryKey: queryKeys.onboarding });
+}
+
+/** Invalida contas, dashboard e checklist após criação, edição, exclusão ou movimentação de saldo. */
 export async function invalidateAccountsAndDashboard(
   queryClient: QueryClient,
 ): Promise<void> {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.onboarding }),
   ]);
 }
 
@@ -137,6 +155,7 @@ export async function invalidateAfterTransactionMutation(
     queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.goals.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.onboarding }),
   ]);
 }
 
@@ -147,6 +166,7 @@ export async function invalidateAfterGoalMutation(
 ): Promise<void> {
   const tasks: Array<Promise<void>> = [
     queryClient.invalidateQueries({ queryKey: queryKeys.goals.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.onboarding }),
   ];
   if (affectedBalance) {
     tasks.push(

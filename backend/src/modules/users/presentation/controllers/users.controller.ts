@@ -2,8 +2,13 @@ import type { Request, Response } from "express";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
 import { sendNoContent, sendSuccess } from "../../../../shared/presentation/http/success-response.js";
 import { clearAuthenticationCookies } from "../../../auth/presentation/security/auth-cookies.js";
+import type { UserOnboardingService } from "../../application/services/user-onboarding.service.js";
 import type { UserService } from "../../application/services/users.service.js";
-import { updateUserProfileSchema, uploadProfileImageSchema } from "../schemas/users.schemas.js";
+import {
+  updateUserOnboardingSchema,
+  updateUserProfileSchema,
+  uploadProfileImageSchema,
+} from "../schemas/users.schemas.js";
 
 type AuthenticatedRequest = Request & {
   auth?: { userId: string; sessionId: string };
@@ -12,6 +17,7 @@ type AuthenticatedRequest = Request & {
 export class UserController {
   constructor(
     private readonly userService: UserService,
+    private readonly userOnboardingService?: UserOnboardingService,
   ) { }
 
   async getMyProfile(request: Request, response: Response): Promise<void> {
@@ -71,6 +77,42 @@ export class UserController {
     }
     await this.userService.reactivateUserAsAdmin(actorUserId, targetUserId);
     sendNoContent(response);
+  }
+
+  async getMyOnboarding(request: Request, response: Response): Promise<void> {
+    const userId = requireUserId(request);
+    if (!this.userOnboardingService) {
+      throw new AppError({
+        status: 500,
+        code: ErrorCode.INTERNAL_ERROR,
+        message: "Serviço de onboarding não configurado.",
+      });
+    }
+    sendSuccess(response, await this.userOnboardingService.getMyOnboarding(userId));
+  }
+
+  async updateMyOnboarding(request: Request, response: Response): Promise<void> {
+    const userId = requireUserId(request);
+    if (!this.userOnboardingService) {
+      throw new AppError({
+        status: 500,
+        code: ErrorCode.INTERNAL_ERROR,
+        message: "Serviço de onboarding não configurado.",
+      });
+    }
+    const parsed = updateUserOnboardingSchema.safeParse(request.body);
+    if (!parsed.success) {
+      throw new AppError({
+        status: 400,
+        code: ErrorCode.VALIDATION_ERROR,
+        message: "Dados de atualização do onboarding inválidos.",
+        cause: parsed.error,
+      });
+    }
+    sendSuccess(
+      response,
+      await this.userOnboardingService.updateMyOnboarding(userId, parsed.data),
+    );
   }
 }
 
