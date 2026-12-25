@@ -264,7 +264,7 @@ function createServiceWithMock(
 
   const service = new GroupsService(
     repository,
-    {} as IGroupMemberRepository,
+    { allowsGroupInvites: async () => true } as unknown as IGroupMemberRepository,
     {} as IGroupContributionRepository,
     friendshipsService,
   );

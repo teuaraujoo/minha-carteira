@@ -18,6 +18,8 @@ model User {
   passwordHash           String                  @map("password_hash")
   capabilities           UserCapability[]        @default([])
   status                 UserStatus              @default(ACTIVE)
+  allowFriendRequests    Boolean                 @default(true) @map("allow_friend_requests")
+  allowGroupInvites      Boolean                 @default(true) @map("allow_group_invites")
   createdAt              DateTime                @default(now()) @map("created_at")
   updatedAt              DateTime                @updatedAt @map("updated_at")
   inactivatedAt          DateTime?               @map("inactivated_at")

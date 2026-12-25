@@ -16,6 +16,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { DeactivateAccountDialog } from "@/components/settings/deactivate-account-dialog";
+import { InvitePreferencesCard } from "@/components/settings/invite-preferences-card";
 import { NotificationPreferencesCard } from "@/components/settings/notification-preferences-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -618,7 +619,14 @@ export function SettingsView() {
           {/* 5. Preferências de notificações */}
           <NotificationPreferencesCard />
 
-          {/* 6. Zona de Perigo */}
+          {/* 6. Preferências de convites */}
+          <InvitePreferencesCard
+            allowFriendRequests={profile.allowFriendRequests}
+            allowGroupInvites={profile.allowGroupInvites}
+            onProfileUpdated={setProfile}
+          />
+
+          {/* 7. Zona de Perigo */}
           <Card size="sm" className="border-destructive/40 bg-destructive/5">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-destructive">

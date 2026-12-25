@@ -67,6 +67,8 @@ function buildComponentSchemas(): Record<string, OpenApiSchemaObject> {
         email: { type: "string", format: "email" },
         role: { type: "string" },
         isActive: { type: "boolean" },
+        allowFriendRequests: { type: "boolean" },
+        allowGroupInvites: { type: "boolean" },
         mfaEnabled: { type: "boolean" },
         profileImageUrl: nullableString(),
         createdAt: { type: "string", format: "date-time" },

@@ -47,6 +47,7 @@
 - Commit messages must follow the Conventional Commits specification and be written in English.
 - Pull Request titles and descriptions must always be written in Brazilian Portuguese.
 - Every Pull Request must delete its source branch after being merged (for example, merging `feat/<task>` into `main` must delete `feat/<task>`, never deleting long-lived branches such as `main` or `staging`).
+- Every Prisma migration must include `BEGIN; ... COMMIT;`, an idempotent registration in `_prisma_migrations` inside `migration.sql`, and a `down.sql` file in the same migration folder to revert the schema changes and delete its record from `_prisma_migrations`.
 
 ## Always do
 
