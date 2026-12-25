@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff, Plus, RotateCcw, Search } from "lucide-react";
 import toast from "react-hot-toast";
 
@@ -26,7 +27,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useAccountsQuery, useCategoriesQuery } from "@/hooks/use-app-queries";
+import {
+  invalidateOnboarding,
+  useAccountsQuery,
+  useCategoriesQuery,
+} from "@/hooks/use-app-queries";
 import {
   toggleHideValuesPreference,
   useHideValuesPreference,
@@ -67,6 +72,7 @@ const PAGE_SIZE = 50;
 
 export default function RecurringTransactionsPage() {
   const hideValues = useHideValuesPreference();
+  const queryClient = useQueryClient();
 
   const { accounts } = useAccountsQuery();
   const { categories } = useCategoriesQuery();
@@ -125,7 +131,8 @@ export default function RecurringTransactionsPage() {
 
   const reloadRecurringTransactions = useCallback(() => {
     setRefreshTick((prev) => prev + 1);
-  }, []);
+    void invalidateOnboarding(queryClient);
+  }, [queryClient]);
 
   useEffect(() => {
     let active = true;

@@ -7,15 +7,18 @@ import toast from "react-hot-toast";
 import {
   Camera,
   Check,
+  Compass,
   KeyRound,
   Loader2,
   LogOut,
   Moon,
   RefreshCw,
+  RotateCcw,
   ShieldAlert,
   Sun,
   UserRound,
 } from "lucide-react";
+import { useOnboarding } from "@/components/onboarding/onboarding-provider";
 import { DeactivateAccountDialog } from "@/components/settings/deactivate-account-dialog";
 import { InvitePreferencesCard } from "@/components/settings/invite-preferences-card";
 import { NotificationPreferencesCard } from "@/components/settings/notification-preferences-card";
@@ -28,6 +31,7 @@ import { useCurrentUserQuery } from "@/hooks/use-app-queries";
 import { queryKeys } from "@/lib/query-keys";
 import { ApiClientError, clearCsrfTokenCache } from "@/services/api-client";
 import { authService } from "@/services/auth.service";
+import { onboardingService } from "@/services/onboarding.service";
 import { usersService, type UserProfileDto } from "@/services/users.service";
 import { cn } from "@/lib/utils";
 
@@ -598,7 +602,10 @@ export function SettingsView() {
             onProfileUpdated={applyUpdatedProfile}
           />
 
-          {/* 7. Zona de Perigo */}
+          {/* 7. Guia inicial (Tour e Checklist) */}
+          <SettingsOnboardingGuideCard />
+
+          {/* 8. Zona de Perigo */}
           <Card size="sm" className="border-destructive/40 bg-destructive/5">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-destructive">
@@ -630,5 +637,92 @@ export function SettingsView() {
 
       <DeactivateAccountDialog open={deactivateOpen} onOpenChange={setDeactivateOpen} />
     </div>
+  );
+}
+
+function SettingsOnboardingGuideCard() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { startTour } = useOnboarding();
+  const [busyAction, setBusyAction] = useState<"tour" | "checklist" | null>(null);
+
+  const handleRestartTour = async () => {
+    if (busyAction) return;
+    setBusyAction("tour");
+    try {
+      const updated = await onboardingService.updateMyOnboarding({
+        resetTour: true,
+      });
+      queryClient.setQueryData(queryKeys.onboarding, updated);
+      router.push("/");
+      startTour();
+    } catch (error) {
+      toast.error(
+        error instanceof ApiClientError
+          ? error.message
+          : "Não foi possível reiniciar o tour rápido.",
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleRestoreChecklist = async () => {
+    if (busyAction) return;
+    setBusyAction("checklist");
+    try {
+      const updated = await onboardingService.updateMyOnboarding({
+        restoreChecklist: true,
+      });
+      queryClient.setQueryData(queryKeys.onboarding, updated);
+      toast.success("Checklist de primeiros passos restaurado na Visão Geral.");
+    } catch (error) {
+      toast.error(
+        error instanceof ApiClientError
+          ? error.message
+          : "Não foi possível restaurar o checklist na Home.",
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  return (
+    <Card size="sm">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Compass className="size-5 text-primary" aria-hidden="true" />
+          Guia inicial
+        </CardTitle>
+        <CardDescription>
+          Refaça o tour interativo ou volte a exibir os primeiros passos na sua Visão Geral.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={Boolean(busyAction)}
+          onClick={() => void handleRestartTour()}
+          className="cursor-pointer gap-2"
+        >
+          <Compass className="size-4" aria-hidden="true" />
+          {busyAction === "tour" ? "Preparando tour..." : "Refazer tour rápido"}
+        </Button>
+
+        <Button
+          type="button"
+          variant="outline"
+          disabled={Boolean(busyAction)}
+          onClick={() => void handleRestoreChecklist()}
+          className="cursor-pointer gap-2"
+        >
+          <RotateCcw className="size-4" aria-hidden="true" />
+          {busyAction === "checklist"
+            ? "Restaurando..."
+            : "Reexibir primeiros passos na Home"}
+        </Button>
+      </CardContent>
+    </Card>
   );
 }

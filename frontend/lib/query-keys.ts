@@ -2,6 +2,7 @@ import type { GoalStatus } from "@/services/goals.service";
 
 export const queryKeys = {
   me: ["users", "me"] as const,
+  onboarding: ["users", "me", "onboarding"] as const,
   accounts: {
     all: ["accounts"] as const,
     list: ["accounts", "list"] as const,
