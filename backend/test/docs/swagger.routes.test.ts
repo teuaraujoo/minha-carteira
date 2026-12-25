@@ -86,7 +86,7 @@ test("isSwaggerEnabledForEnvironment permite apenas development e staging", () =
   assert.equal(isSwaggerEnabledForEnvironment("PRODUCTION"), false);
 });
 
-test("GET /api/docs/openapi.json expõe documento OpenAPI 3.1 completo com todas as 90 rotas e Cache-Control: no-store", async () => {
+test("GET /api/docs/openapi.json expõe documento OpenAPI 3.1 completo com todas as 92 rotas e Cache-Control: no-store", async () => {
   await withServer(buildTestApp(true), async (baseUrl) => {
     const response = await fetch(`${baseUrl}/api/docs/openapi.json`);
     assert.equal(response.status, 200);
@@ -120,7 +120,7 @@ test("GET /api/docs/openapi.json expõe documento OpenAPI 3.1 completo com todas
     );
 
     const operations = collectOperations(document);
-    assert.equal(operations.length, 90, `Esperado 90 operações OpenAPI, obtido ${operations.length}`);
+    assert.equal(operations.length, 92, `Esperado 92 operações OpenAPI, obtido ${operations.length}`);
 
     const operationIds = operations.map((op) => op.operationId);
     assert.equal(
@@ -144,6 +144,8 @@ test("GET /api/docs/openapi.json expõe documento OpenAPI 3.1 completo com todas
     // Verifica upload multipart/form-data na rota de foto de perfil
     const profileImagePost = document.paths["/api/v1/users/me/profile-image"]?.post;
     assert.ok(profileImagePost?.requestBody?.content["multipart/form-data"]);
+    assert.ok(document.paths["/api/v1/users/me/onboarding"]?.get);
+    assert.ok(document.paths["/api/v1/users/me/onboarding"]?.patch);
 
     // Verifica paridade de schemas Zod convertidos (ex.: createGoalSchema e dashboardQuerySchema)
     const createGoalBody =

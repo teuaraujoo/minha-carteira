@@ -8,7 +8,9 @@ import { UserService } from "../modules/users/application/services/users.service
 import {
   InactiveAccountsPurgeScheduler,
   PrismaInactiveAccountPurgeRepository,
+  PrismaUserOnboardingRepository,
   PurgeInactiveAccountsService,
+  UserOnboardingService,
 } from "../modules/users/index.js";
 import { JsonWebTokenProvider } from "../modules/auth/infrastructure/security/jsonwebtoken.provider.js";
 import { Sha256TokenHasher } from "../modules/auth/infrastructure/security/sha256-token.hasher.js";
@@ -122,11 +124,14 @@ export function createCompositionRoot() {
     refreshTokenRepository,
     allowedOrigins,
   );
+  const userOnboardingRepository = new PrismaUserOnboardingRepository(prisma);
+  const userOnboardingService = new UserOnboardingService(userOnboardingRepository, logger);
   const usersRouter = createUsersRouter(
     userService,
     jwtProvider,
     refreshTokenRepository,
     allowedOrigins,
+    userOnboardingService,
   );
   const accountRepository = new PrismaAccountRepository(prisma);
   const accountsService = new AccountsService(accountRepository, logger);
