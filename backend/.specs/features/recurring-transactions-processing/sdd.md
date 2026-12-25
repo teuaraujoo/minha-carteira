@@ -142,7 +142,29 @@ Dentro de `prisma.$transaction(async (tx) => ...)`:
     - Invoca `processSingleRule(created.id, today)` em `try/catch` (se falhar por erro transitório, loga erro sem desfazer o cadastro da recorrência, e o cron diário assume).
     - Recarrega a recorrência atualizada para devolver ao cliente o `nextRunDate` / `status` real pós-processamento imediato.
 
-### 3.6. Agendador e Script CLI
+### 3.6. Processamento Manual por Card (`POST /api/v1/recurring-transactions/:recurringId/process-now`)
+- **Rota:** `router.post("/:recurringId/process-now", authenticate, validateCsrf, controller.processNow)`.
+- **Validação de entrada:** `recurringIdParamSchema` (UUID válido, `.strict()`). Sem body obrigatório.
+- **Execução atômica (`PrismaRecurringProcessingRepository.processRuleNow`):**
+  1. Abre `prisma.$transaction` e adquire lock exclusivo na linha (`SELECT id FROM recurring_transactions WHERE id = $1::uuid AND user_id = $2::uuid AND deleted_at IS NULL FOR UPDATE`). Se não existir → `404 Not Found`.
+  2. Verifica `status === ACTIVE`; se `INACTIVE` ou `CLOSED` → `409 Conflict`.
+  3. Verifica conta vinculada (`accountId !== null` e `account.status === ACTIVE`); se nula ou inativa → `409 Conflict`.
+  4. Resolve `effectiveCategoryId = category && category.status === ACTIVE ? recurring.categoryId : null`.
+  5. Define `occurrenceDate = recurring.nextRunDate` e `effectiveTransactionDate = getSaoPauloCivilDateKey(now)`.
+  6. Verifica se já existe registro em `transactions` com `(recurringTransactionId, recurrenceOccurrenceDate = occurrenceDate)`. Se existir → `409 Conflict` (*"Esta ocorrência já foi processada anteriormente."*).
+  7. Cria a `Transaction` com:
+     - `status = CONFIRMED`, `confirmedAt = now`;
+     - `transactionDate = effectiveTransactionDate` (`hoje` em `America/Sao_Paulo`);
+     - `recurringTransactionId = recurring.id`, `recurrenceOccurrenceDate = occurrenceDate`;
+     - `description = recurring.name`, `notes = recurring.description`, `amount = recurring.amount`, `type = recurring.type`, `accountId = recurring.accountId`, `categoryId = effectiveCategoryId`.
+  8. Atualiza atomicamente `accounts.current_balance` (`increment: amount` se `INCOME`, `decrement: amount` se `EXPENSE`) na mesma transação.
+  9. Calcula `candidateNext = computeNextOccurrenceDate({ startDate, currentDate: occurrenceDate, frequency, interval })`:
+     - Se `endDate !== null && candidateNext > endDate`: atualiza `recurring_transactions` para `status = CLOSED` mantendo `nextRunDate = occurrenceDate`;
+     - Caso contrário: atualiza `nextRunDate = candidateNext`.
+  10. Commit e retorno de `{ recurringTransaction, transaction }` com HTTP `201 Created`.
+- **Pós-commit (best-effort):** Se `transaction.type === EXPENSE && transaction.categoryId !== null`, chama `notificationsService?.checkBudgetThresholdsForExpense(...)`.
+
+### 3.7. Agendador e Script CLI
 - **Scheduler (`infrastructure/schedulers/recurring-transactions.scheduler.ts`):**
   - `RecurringTransactionsScheduler` no mesmo padrão de `InactiveAccountsPurgeScheduler`:
     - `getSaoPauloClockParts(now)` para `America/Sao_Paulo`;
@@ -175,7 +197,7 @@ Dentro de `prisma.$transaction(async (tx) => ...)`:
   - `status` passa a aceitar `"ACTIVE" | "INACTIVE" | "CLOSED" | "ALL"`.
   - `meta` da listagem adiciona `closedCount: number`.
 - **OpenAPI 3.1:**
-  - Atualizar `recurring-transactions.paths.ts`, `transactions.paths.ts`, `dashboard.paths.ts` e `notifications.paths.ts` refletindo `CLOSED`, `recurringTransactionId`, `recurrenceOccurrenceDate` e `RECURRING_TRANSACTION_GENERATED`.
+  - Atualizar `recurring-transactions.paths.ts` (incluindo `POST /api/v1/recurring-transactions/{recurringId}/process-now` e status `CLOSED`), `transactions.paths.ts`, `dashboard.paths.ts` e `notifications.paths.ts` refletindo `recurringTransactionId`, `recurrenceOccurrenceDate` e `RECURRING_TRANSACTION_GENERATED` (total OpenAPI atualizado para **91 operações**).
 
 ---
 
@@ -190,9 +212,10 @@ Dentro de `prisma.$transaction(async (tx) => ...)`:
    - Idempotência (reprocessamento e ocorrência soft-deleted não duplicam);
    - Usuário `INACTIVE` pula, conta `INACTIVE`/nula pula, categoria `INACTIVE` cria com `categoryId = null`;
    - Falha isolada em 1 regra não aborta o lote;
-   - Emissão best-effort de notificação in-app `RECURRING_TRANSACTION_GENERATED`.
+   - Emissão best-effort de notificação in-app `RECURRING_TRANSACTION_GENERATED`;
+   - `processRuleNow`: cria transação `CONFIRMED` na data de hoje, movimenta saldo da conta, grava `recurrenceOccurrenceDate = nextRunDate`, avança `nextRunDate` ou encerra em `CLOSED`, rejeita `INACTIVE`/`CLOSED`/conta inativa/duplicidade com `409` e aciona alerta de orçamento em despesas.
 3. **`test/recurring-transactions/recurring-transactions.scheduler.test.ts`:**
    - Disparo apenas às 03h `America/Sao_Paulo`, bloqueio de duplicidade no mesmo dia e bloqueio de reentrância.
 4. **Atualização dos testes existentes:**
-   - `recurring-transactions` CRUD (criação com `startDate <= hoje` disparando geração imediata; bloqueio `409` em edição/desativação/reativação de `CLOSED`; `closedCount` em `meta`);
-   - `swagger.routes.test.ts` validando integridade dos schemas OpenAPI.
+   - `recurring-transactions` CRUD (criação com `startDate <= hoje` disparando geração imediata; rota HTTP `POST /:recurringId/process-now` com auth + CSRF; bloqueio `409` em edição/desativação/reativação de `CLOSED`; `closedCount` em `meta`);
+   - `swagger.routes.test.ts` validando integridade dos schemas OpenAPI e nova contagem de rotas.

@@ -57,6 +57,20 @@ Implementar o motor de processamento automático de regras de transações recor
 ### 2.8. Notificações In-App
 - **Escolha:** Disparar notificação in-app na categoria `FINANCE` com novo tipo `RECURRING_TRANSACTION_GENERATED`, respeitando `notification_preferences.financeEnabled`, de forma *best-effort* (falha de notificação nunca faz rollback da transação criada), com `dedupeKey` determinística por `(recurringId, occurrenceDate)` e link para `/transactions`.
 
+### 2.9. Processamento Manual sob Demanda por Card (`POST /api/v1/recurring-transactions/:recurringId/process-now`)
+- **Motivação:** Permitir que o usuário adiante ou lance manualmente a próxima ocorrência (`nextRunDate`) de qualquer recorrência `ACTIVE` no momento que desejar (mesmo antes do vencimento).
+- **Comportamento:**
+  - Protegido por `authenticate` + `validateCsrf` + isolamento estrito por `userId` (anti-IDOR).
+  - Aceita apenas recorrências `ACTIVE` e não excluídas (`409 Conflict` se `INACTIVE` ou `CLOSED`; `404` se inexistente/excluída/de outro usuário).
+  - Valida que a conta vinculada existe e está `ACTIVE` (`409 Conflict` caso `accountId === null` ou conta `INACTIVE`). Se a categoria vinculada estiver `INACTIVE`, lança a transação com `categoryId = null`.
+  - Processa **exatamente 1 ocorrência** — a `nextRunDate` atual — dentro de uma única transação atômica com lock `FOR UPDATE` na linha da recorrência:
+    - Cria a `Transaction` já com status **`CONFIRMED`**, `confirmedAt = now`, `transactionDate = hoje` (`America/Sao_Paulo`, data efetiva da movimentação), `recurringTransactionId = recurring.id` e `recurrenceOccurrenceDate = recurring.nextRunDate` (data da parcela do ciclo, garantindo que o cron não gere novamente quando aquela data chegar);
+    - Atualiza atomicamente `account.currentBalance` (soma `amount` se `INCOME`, subtrai `amount` se `EXPENSE`);
+    - Se já existir transação para `(recurringId, nextRunDate)` (ex.: concorrência ou ocorrência já processada), retorna `409 Conflict` sem duplicar nem movimentar saldo;
+    - Avança `nextRunDate` para a próxima data calculada preservando a âncora civil de `startDate` — ou muda a recorrência para **`CLOSED`** caso a próxima data ultrapasse `endDate`.
+  - Pós-commit (best-effort): se for despesa confirmada com categoria ativa, aciona `notificationsService.checkBudgetThresholdsForExpense(...)`.
+  - Retorna `201 Created` com `{ recurringTransaction, transaction }` contendo a regra atualizada e a transação recém-confirmada.
+
 ---
 
 ## 3. Critérios de Aceite
@@ -68,7 +82,8 @@ Implementar o motor de processamento automático de regras de transações recor
 - [ ] Regras de entidades inativas (`user INACTIVE` pula, `account INACTIVE/null` pula, `category INACTIVE` gera com `categoryId = null`) cobertas por testes.
 - [ ] Transição automática para `CLOSED` ao ultrapassar `endDate`, bloqueio de edição/desativação/reativação em `CLOSED` (`409`) e exposição de `closedCount` no resumo de listagem.
 - [ ] Geração imediata ao criar recorrência com `startDate <= hoje` (`America/Sao_Paulo`).
+- [ ] Endpoint `POST /api/v1/recurring-transactions/:recurringId/process-now` criando transação `CONFIRMED`, movimentando `account.currentBalance` atomicamente, avançando `nextRunDate` (ou encerrando em `CLOSED`), respeitando idempotência (`recurrenceOccurrenceDate = nextRunDate`) e avaliando alertas de orçamento.
 - [ ] Scheduler diário às `03:00` (`America/Sao_Paulo`) registrado em `server.ts` + script CLI `yarn recurring:process` retornando resumo JSON.
 - [ ] Emissão de notificação in-app `RECURRING_TRANSACTION_GENERATED` (categoria `FINANCE`, deduplicada).
-- [ ] `TransactionResponseDto` e endpoints de transações/dashboard expondo `recurringTransactionId` e `recurrenceOccurrenceDate`; documentação OpenAPI 3.1 e `swagger.routes.test.ts` atualizados.
+- [ ] `TransactionResponseDto` e endpoints de transações/dashboard expondo `recurringTransactionId` e `recurrenceOccurrenceDate`; documentação OpenAPI 3.1 e `swagger.routes.test.ts` atualizados (incluindo a nova rota `process-now`).
 - [ ] Suíte de testes unitários e HTTP passando + `yarn tsc --noEmit` limpo em `src/` e testes tocados.
