@@ -18,11 +18,11 @@ model User {
   passwordHash           String                  @map("password_hash")
   capabilities           UserCapability[]        @default([])
   status                 UserStatus              @default(ACTIVE)
-  allowFriendRequests    Boolean                 @default(true) @map("allow_friend_requests")
-  allowGroupInvites      Boolean                 @default(true) @map("allow_group_invites")
   createdAt              DateTime                @default(now()) @map("created_at")
   updatedAt              DateTime                @updatedAt @map("updated_at")
   inactivatedAt          DateTime?               @map("inactivated_at")
+  allowFriendRequests    Boolean                 @default(true) @map("allow_friend_requests")
+  allowGroupInvites      Boolean                 @default(true) @map("allow_group_invites")
   accounts               Account[]
   budgets                Budget[]
   categories             Category[]
@@ -399,7 +399,6 @@ model NotificationPreference {
   goalsGroupsEnabled Boolean  @default(true) @map("goals_groups_enabled")
   financeEnabled     Boolean  @default(true) @map("finance_enabled")
   securityEnabled    Boolean  @default(true) @map("security_enabled")
-  soundEnabled       Boolean  @default(true) @map("sound_enabled")
   updatedAt          DateTime @updatedAt @map("updated_at")
   user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
