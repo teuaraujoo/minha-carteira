@@ -12,6 +12,7 @@ import { createUserSchema } from "../../../users/presentation/schemas/users.sche
 import {
   confirmAccountReactivationSchema,
   confirmPasswordResetSchema,
+  createAccessInviteSchema,
   identifyEmailSchema,
   loginSchema,
   requestAccountReactivationSchema,
@@ -59,7 +60,24 @@ export function createAuthRouter(
   router.post("/register", validateCsrf, async (request, response) => {
     const parsed = createUserSchema.safeParse(request.body);
     if (!parsed.success) throw validationError("Dados de cadastro inválidos.", parsed.error);
-    const user = await userService.registerUser(parsed.data as RegisterUserInput);
+    let user;
+    try {
+      user =
+        typeof authService.registerWithInviteGuard === "function"
+          ? await authService.registerWithInviteGuard(parsed.data as RegisterUserInput)
+          : await userService.registerUser(parsed.data as RegisterUserInput);
+    } catch (error) {
+      if (isAccountAccessRestrictedAppError(error)) {
+        response.status(403).json({
+          status: 403,
+          code: ErrorCode.FORBIDDEN,
+          message: error.message,
+          details: error.details,
+        });
+        return;
+      }
+      throw error;
+    }
 
     // Emite sessão autenticada automaticamente quando o e-mail já foi verificado no onboarding.
     const onboardingToken = request.cookies?.[AUTH_COOKIE_NAMES.onboarding];
@@ -92,8 +110,8 @@ export function createAuthRouter(
       });
       sendSuccess(response, mapIdentifyEmailOutput(result));
     } catch (error) {
-      if (isInactiveAccountAppError(error)) {
-        // Expõe motivo e data de desativação em qualquer ambiente sem relaxar o tratamento global de erros.
+      if (isAccountAccessRestrictedAppError(error)) {
+        // Expõe motivo de restrição de acesso em qualquer ambiente sem relaxar o tratamento global de erros.
         response.status(403).json({
           status: 403,
           code: ErrorCode.FORBIDDEN,
@@ -197,29 +215,75 @@ export function createAuthRouter(
   router.post("/request-mfa", validateCsrf, async (request, response) => {
     const parsed = requestMfaSchema.safeParse(request.body);
     if (!parsed.success) throw validationError("Dados para solicitação de código MFA inválidos.", parsed.error);
-    const result = await authService.requestMfa({
-      email: parsed.data.email,
-      ...(parsed.data.challengeId !== undefined ? { challengeId: parsed.data.challengeId } : {}),
-      metadata: buildRequestMetadata(parsed.data.metadata, request),
-    });
-    sendSuccess(response, mapRequestMfaOutput(result));
+    try {
+      const result = await authService.requestMfa({
+        email: parsed.data.email,
+        ...(parsed.data.challengeId !== undefined ? { challengeId: parsed.data.challengeId } : {}),
+        metadata: buildRequestMetadata(parsed.data.metadata, request),
+      });
+      sendSuccess(response, mapRequestMfaOutput(result));
+    } catch (error) {
+      if (isAccountAccessRestrictedAppError(error)) {
+        response.status(403).json({
+          status: 403,
+          code: ErrorCode.FORBIDDEN,
+          message: error.message,
+          details: error.details,
+        });
+        return;
+      }
+      throw error;
+    }
   });
 
   router.post("/validate-mfa", validateCsrf, async (request, response) => {
     const parsed = validateMfaSchema.safeParse(request.body);
     if (!parsed.success) throw validationError("Dados para validação do código MFA inválidos.", parsed.error);
-    const result = await authService.validateMfa({
-      challengeId: parsed.data.challengeId,
-      code: parsed.data.code,
-      metadata: buildRequestMetadata(parsed.data.metadata, request),
-    });
-    if (result.isRegistered) {
-      clearOnboardingCookie(response);
-      setAuthenticationCookies(response, result.accessToken, result.refreshToken);
-    } else {
-      setOnboardingCookie(response, result.accessToken);
+    try {
+      const result = await authService.validateMfa({
+        challengeId: parsed.data.challengeId,
+        code: parsed.data.code,
+        metadata: buildRequestMetadata(parsed.data.metadata, request),
+      });
+      if (result.isRegistered) {
+        clearOnboardingCookie(response);
+        setAuthenticationCookies(response, result.accessToken, result.refreshToken);
+      } else {
+        setOnboardingCookie(response, result.accessToken);
+      }
+      sendSuccess(response, mapValidateMfaOutput(result));
+    } catch (error) {
+      if (isAccountAccessRestrictedAppError(error)) {
+        response.status(403).json({
+          status: 403,
+          code: ErrorCode.FORBIDDEN,
+          message: error.message,
+          details: error.details,
+        });
+        return;
+      }
+      throw error;
     }
-    sendSuccess(response, mapValidateMfaOutput(result));
+  });
+
+  router.post("/invites", authenticate, validateCsrf, async (request, response) => {
+    const context = request.auth;
+    if (!context) {
+      throw new AppError({
+        status: 401,
+        code: ErrorCode.UNAUTHORIZED,
+        message: "Autenticação obrigatória.",
+      });
+    }
+    const parsed = createAccessInviteSchema.safeParse(request.body);
+    if (!parsed.success) {
+      throw validationError("Dados de envio de convite inválidos.", parsed.error);
+    }
+    const invite = await authService.sendAccessInvite({
+      actorUserId: context.userId,
+      email: parsed.data.email,
+    });
+    sendCreated(response, invite);
   });
 
   
@@ -282,9 +346,14 @@ function validationError(message: string, cause: unknown): AppError {
   return new AppError({ status: 400, code: ErrorCode.VALIDATION_ERROR, message, cause });
 }
 
-function isInactiveAccountAppError(error: unknown): error is AppError {
+function isAccountAccessRestrictedAppError(error: unknown): error is AppError {
   if (!(error instanceof AppError)) return false;
   if (error.status !== 403 || error.code !== ErrorCode.FORBIDDEN) return false;
   if (!error.details || typeof error.details !== "object") return false;
-  return (error.details as { reason?: unknown }).reason === "ACCOUNT_INACTIVE";
+  const reason = (error.details as { reason?: unknown }).reason;
+  return (
+    reason === "ACCOUNT_INACTIVE" ||
+    reason === "INVITE_ONLY" ||
+    reason === "INVITE_EXPIRED"
+  );
 }

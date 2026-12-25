@@ -96,3 +96,15 @@ test("manutenção inclui recurring_transactions antes de accounts e categories 
   assert.ok(recurringIndex < categoriesIndex, "recurring_transactions deve ser limpa antes de categories");
   assert.ok(recurringIndex < accountsIndex, "recurring_transactions deve ser limpa antes de accounts");
 });
+
+test("manutenção inclui access_invites e system_settings antes de users no reset", () => {
+  assert.equal((REQUIRED_TABLES as readonly string[]).includes("system_settings"), true);
+  assert.equal((REQUIRED_TABLES as readonly string[]).includes("access_invites"), true);
+  const accessInvitesIndex = RESET_TABLES.indexOf("access_invites");
+  const systemSettingsIndex = RESET_TABLES.indexOf("system_settings");
+  const usersIndex = RESET_TABLES.indexOf("users");
+  assert.ok(accessInvitesIndex >= 0, "access_invites deve constar em RESET_TABLES");
+  assert.ok(systemSettingsIndex >= 0, "system_settings deve constar em RESET_TABLES");
+  assert.ok(accessInvitesIndex < usersIndex, "access_invites deve ser limpa antes de users");
+  assert.ok(systemSettingsIndex < usersIndex, "system_settings deve ser limpa antes de users");
+});

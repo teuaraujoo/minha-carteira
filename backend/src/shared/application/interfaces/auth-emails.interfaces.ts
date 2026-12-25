@@ -30,3 +30,9 @@ export interface AccountDeletedEmail {
     email: string;
     name: string;
 }
+
+export interface AccessInviteEmail {
+    email: string;
+    loginUrl: string;
+    expiresInHours: number;
+}

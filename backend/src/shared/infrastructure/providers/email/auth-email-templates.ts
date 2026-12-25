@@ -19,7 +19,8 @@ type AuthEmailTemplateName =
   | "account-reactivation.html"
   | "account-deleted.html"
   | "mfa-code.html"
-  | "friend-request.html";
+  | "friend-request.html"
+  | "access-invite.html";
 
 type LayoutTemplateName = "layout.html" | AuthEmailTemplateName;
 
@@ -115,6 +116,26 @@ export class AuthEmailTemplates {
         FRIENDS_URL: safeUrl,
       },
       text: `Olá, ${recipientName}!\n\n${requesterName} (@${requesterUsername}) enviou um convite de amizade para você no Minha Carteira.\n\nAcesse para responder ao convite: ${safeUrl}\n\nSuas contas, saldos e transações permanecem privados.`,
+    });
+  }
+
+  async accessInvite(input: {
+    loginUrl: string;
+    expiresInHours: number;
+  }): Promise<RenderedEmailTemplate> {
+    const safeUrl = validateLink(input.loginUrl);
+    if (!Number.isInteger(input.expiresInHours) || input.expiresInHours < 1) {
+      throw new Error("A validade do convite em horas deve ser um inteiro positivo.");
+    }
+    return this.buildEmail({
+      templateName: "access-invite.html",
+      title: "Você foi convidado para o Minha Carteira",
+      preheader: `Seu acesso exclusivo de lançamento é válido por ${input.expiresInHours} horas.`,
+      variables: {
+        LOGIN_URL: safeUrl,
+        EXPIRES_IN_HOURS: String(input.expiresInHours),
+      },
+      text: `Você foi convidado para acessar o Minha Carteira!\n\nEste convite é válido por ${input.expiresInHours} horas.\n\nAcesse com seu e-mail já preenchido para concluir seu cadastro: ${safeUrl}`,
     });
   }
 

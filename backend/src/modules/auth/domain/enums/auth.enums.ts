@@ -25,3 +25,9 @@ export enum ChallengeStatus {
   FAILED = "FAILED",
   EXPIRED = "EXPIRED",
 }
+
+export enum AccessInviteStatus {
+  PENDING = "PENDING",
+  USED = "USED",
+  REVOKED = "REVOKED",
+}

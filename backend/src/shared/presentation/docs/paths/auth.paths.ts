@@ -1,6 +1,7 @@
 import {
   confirmAccountReactivationSchema,
   confirmPasswordResetSchema,
+  createAccessInviteSchema,
   identifyEmailSchema,
   loginSchema,
   requestAccountReactivationSchema,
@@ -10,8 +11,10 @@ import {
 } from "../../../../modules/auth/presentation/schemas/auth.schemas.js";
 import { createUserSchema } from "../../../../modules/users/presentation/schemas/users.schemas.js";
 import {
+  authAndCsrfSecurity,
   authSecurity,
   csrfSecurity,
+  jsonContent,
   jsonRequestBody,
   noContentResponse,
   publicSecurity,
@@ -62,7 +65,7 @@ export const authPaths: Record<string, OpenApiPathItem> = {
       tags: ["Autenticação"],
       summary: "Identifica conta pelo e-mail",
       description:
-        "Verifica se o e-mail possui conta associada e informa o fluxo de autenticação aplicável. Para contas inativas, retorna 403 com details `{ reason: \"ACCOUNT_INACTIVE\", inactivatedAt }`.",
+        "Verifica se o e-mail possui conta associada e informa o fluxo de autenticação aplicável. Para contas inativas, retorna 403 com details `{ reason: \"ACCOUNT_INACTIVE\", inactivatedAt }`. Quando o modo somente convidados estiver ativo, e-mails sem convite válido retornam 403 com details `{ reason: \"INVITE_ONLY\" | \"INVITE_EXPIRED\" }`.",
       security: csrfSecurity,
       requestBody: jsonRequestBody(identifyEmailSchema, "E-mail para identificação."),
       responses: {
@@ -228,7 +231,8 @@ export const authPaths: Record<string, OpenApiPathItem> = {
       operationId: "requestMfaChallenge",
       tags: ["Autenticação"],
       summary: "Solicita envio de código MFA",
-      description: "Gera e envia um novo código de verificação em duas etapas para o e-mail informado.",
+      description:
+        "Gera e envia um novo código de verificação em duas etapas para o e-mail informado. Em modo somente convidados, novos e-mails sem convite válido recebem 403 (`INVITE_ONLY` / `INVITE_EXPIRED`).",
       security: csrfSecurity,
       requestBody: jsonRequestBody(requestMfaSchema, "Dados do desafio MFA."),
       responses: {
@@ -248,12 +252,42 @@ export const authPaths: Record<string, OpenApiPathItem> = {
       operationId: "validateMfaChallenge",
       tags: ["Autenticação"],
       summary: "Valida código MFA e conclui autenticação",
-      description: "Confirma o código MFA de 6 dígitos e define os cookies de sessão.",
+      description:
+        "Confirma o código MFA de 6 dígitos e define os cookies de sessão. No fluxo de pré-cadastro em modo somente convidados, valida convite pendente (`INVITE_ONLY` / `INVITE_EXPIRED`).",
       security: csrfSecurity,
       requestBody: jsonRequestBody(validateMfaSchema, "Código MFA e finalidade."),
       responses: {
         200: successResponse("Código MFA validado com sucesso.", schemaRef("AuthUser")),
         ...standardErrorResponses([400, 401, 403, 429]),
+      },
+    },
+  },
+  "/api/v1/auth/invites": {
+    post: {
+      operationId: "sendAccessInvite",
+      tags: ["Autenticação"],
+      summary: "Envia convite de acesso exclusivo por e-mail (ADMIN)",
+      description:
+        "Restrito a administradores autenticados com token CSRF. Cria ou renova convite válido por 24 horas para o e-mail informado e envia link de acesso pelo Resend.",
+      security: authAndCsrfSecurity,
+      requestBody: jsonRequestBody(createAccessInviteSchema, "E-mail do convidado."),
+      responses: {
+        201: successResponse("Convite de acesso emitido e enviado com sucesso.", {
+          type: "object",
+          required: ["id", "email", "status", "expiresAt", "createdAt"],
+          properties: {
+            id: { type: "string", format: "uuid" },
+            email: { type: "string", format: "email" },
+            status: { type: "string", enum: ["PENDING", "USED", "REVOKED"] },
+            expiresAt: { type: "string", format: "date-time" },
+            createdAt: { type: "string", format: "date-time" },
+          },
+        }),
+        ...standardErrorResponses([400, 401, 403, 409]),
+        502: {
+          description: "Falha ao enviar o e-mail de convite pelo provedor.",
+          content: jsonContent(schemaRef("ErrorResponse")),
+        },
       },
     },
   },
