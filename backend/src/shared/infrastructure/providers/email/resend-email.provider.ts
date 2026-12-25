@@ -1,7 +1,7 @@
 import { Resend } from "resend";
 import { AppError, ErrorCode } from "../../../presentation/http/app-error.js";
 import type { EmailProvider } from "../../../application/contracts/email-provider.contract.js";
-import type { AccountReactivationEmail, FriendRequestEmail, MfaCodeEmail, PasswordChangedEmail, PasswordResetEmail } from "../../../application/interfaces/auth-emails.interfaces.js";
+import type { AccountDeletedEmail, AccountReactivationEmail, FriendRequestEmail, MfaCodeEmail, PasswordChangedEmail, PasswordResetEmail } from "../../../application/interfaces/auth-emails.interfaces.js";
 import { AuthEmailTemplates, type EmailInlineAttachment } from "./auth-email-templates.js";
 
 export class ResendEmailProvider implements EmailProvider {
@@ -59,6 +59,15 @@ export class ResendEmailProvider implements EmailProvider {
     await this.send({
       to: input.email,
       subject: "Novo convite de amizade — Minha Carteira",
+      ...content,
+    });
+  }
+
+  async sendAccountDeleted(input: AccountDeletedEmail): Promise<void> {
+    const content = await this.templates.accountDeleted(input.name);
+    await this.send({
+      to: input.email,
+      subject: "Conta excluída definitivamente — Minha Carteira",
       ...content,
     });
   }

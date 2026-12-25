@@ -17,6 +17,7 @@ type AuthEmailTemplateName =
   | "password-reset.html"
   | "password-changed.html"
   | "account-reactivation.html"
+  | "account-deleted.html"
   | "mfa-code.html"
   | "friend-request.html";
 
@@ -58,6 +59,17 @@ export class AuthEmailTemplates {
       preheader: "Confirme a reativação da sua conta.",
       variables: { REACTIVATION_URL: safeUrl },
       text: `Para reativar sua conta, acesse: ${safeUrl}\n\nSe você não solicitou essa alteração, ignore esta mensagem.`,
+    });
+  }
+
+  async accountDeleted(name: string): Promise<RenderedEmailTemplate> {
+    const safeName = name.trim() || "usuário";
+    return this.buildEmail({
+      templateName: "account-deleted.html",
+      title: "Conta excluída definitivamente — Minha Carteira",
+      preheader: "Sua conta inativa há mais de 30 dias foi excluída.",
+      variables: { USER_NAME: safeName },
+      text: `Olá, ${safeName}. Como sua conta no Minha Carteira permaneceu desativada por mais de 30 dias sem reativação, realizamos a exclusão definitiva dos seus dados.\n\nCaso deseje utilizar a plataforma novamente no futuro, será necessário criar uma nova conta.`,
     });
   }
 

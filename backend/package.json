@@ -12,6 +12,7 @@
     "prisma:seed": "prisma db seed",
     "prisma:reset": "tsx prisma/scripts/reset/reset.ts",
     "prisma:test-maintenance": "tsx --test test/prisma/*.test.ts",
+    "users:purge-inactive": "tsx prisma/scripts/users/purge-inactive.ts",
     "prisma:pull": "prisma db pull",
     "postinstall": "prisma skills sync || exit 0"
   },
