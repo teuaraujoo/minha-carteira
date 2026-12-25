@@ -338,3 +338,38 @@ test("RecurringTransaction e schemas Zod aceitam valores válidos com 2 casas de
     assert.equal(updateParsed.success, false, `Esperava falha no PATCH para amount=${invalidAmount}`);
   }
 });
+
+test("RecurringTransaction.advanceAfterOccurrence avança agenda ou encerra como CLOSED e bloqueia edições em CLOSED", () => {
+  const recurring = RecurringTransaction.create({
+    userId,
+    accountId,
+    name: "Parcelamento 2x",
+    amount: 300,
+    type: TransactionType.EXPENSE,
+    frequency: RecurringFrequency.MONTHLY,
+    startDate: "2026-12-01",
+    endDate: "2027-01-01",
+    now,
+  });
+
+  recurring.advanceAfterOccurrence("2027-01-01", new Date("2026-12-01T06:00:00.000Z"));
+  assert.equal(recurring.nextRunDate, "2027-01-01");
+  assert.equal(recurring.status, RecurringTransactionStatus.ACTIVE);
+
+  recurring.advanceAfterOccurrence(null, new Date("2027-01-01T06:00:00.000Z"));
+  assert.equal(recurring.status, RecurringTransactionStatus.CLOSED);
+  assert.equal(recurring.nextRunDate, "2027-01-01");
+
+  assert.throws(
+    () => recurring.updateDetails({ name: "Novo nome" }, new Date("2027-01-02T06:00:00.000Z")),
+    /encerrada/i,
+  );
+  assert.throws(
+    () => recurring.deactivate(new Date("2027-01-02T06:00:00.000Z")),
+    /encerrada/i,
+  );
+  assert.throws(
+    () => recurring.reactivate(new Date("2027-01-02T06:00:00.000Z")),
+    /encerrada/i,
+  );
+});

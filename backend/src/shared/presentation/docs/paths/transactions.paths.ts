@@ -34,7 +34,7 @@ export const transactionsPaths: Record<string, OpenApiPathItem> = {
     get: {
       operationId: "listTransactions",
       tags: ["Transações"],
-      summary: "Lista transações financeiras com filtros e paginação",
+      summary: "Lista transações financeiras com filtros, paginação e vínculo de recorrência",
       security: authSecurity,
       parameters: mergeQueryParams(
         zodObjectToQueryParams(listTransactionsQuerySchema, {

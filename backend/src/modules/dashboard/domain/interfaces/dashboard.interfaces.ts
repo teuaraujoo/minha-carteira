@@ -53,6 +53,8 @@ export interface DashboardTransactionItemRecord {
   categoryId: string | null;
   categoryName: string | null;
   categoryColor: string | null;
+  recurringTransactionId: string | null;
+  recurrenceOccurrenceDate: string | null;
 }
 
 export interface DashboardPendingData {

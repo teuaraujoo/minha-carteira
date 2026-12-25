@@ -178,6 +178,9 @@ export class RecurringTransaction {
     if (this.recurringDeletedAt !== null) {
       throw new TypeError("Uma recorrência excluída não pode ser alterada.");
     }
+    if (this.recurringStatus === RecurringTransactionStatus.CLOSED) {
+      throw new TypeError("Uma recorrência encerrada não pode ser editada.");
+    }
     const nextUpdatedAt = copyValidDate(updatedAt, "updatedAt");
     if (nextUpdatedAt < this.recurringCreatedAt) {
       throw new RangeError("updatedAt não pode ser anterior a createdAt.");
@@ -258,6 +261,9 @@ export class RecurringTransaction {
     if (this.recurringDeletedAt !== null) {
       throw new TypeError("Uma recorrência excluída não pode ser desativada.");
     }
+    if (this.recurringStatus === RecurringTransactionStatus.CLOSED) {
+      throw new TypeError("Uma recorrência encerrada não pode ser desativada.");
+    }
     if (this.recurringStatus === RecurringTransactionStatus.INACTIVE) {
       throw new TypeError("Esta recorrência já está inativa.");
     }
@@ -276,6 +282,9 @@ export class RecurringTransaction {
     if (this.recurringDeletedAt !== null) {
       throw new TypeError("Uma recorrência excluída não pode ser reativada.");
     }
+    if (this.recurringStatus === RecurringTransactionStatus.CLOSED) {
+      throw new TypeError("Uma recorrência encerrada não pode ser reativada.");
+    }
     if (this.recurringStatus === RecurringTransactionStatus.ACTIVE) {
       throw new TypeError("Esta recorrência já está ativa.");
     }
@@ -289,6 +298,31 @@ export class RecurringTransaction {
     this.recurringStatus = RecurringTransactionStatus.ACTIVE;
     this.recurringInactivatedAt = null;
     this.recurringUpdatedAt = nextReactivatedAt;
+  }
+
+  /** Avança nextRunDate após processar uma ocorrência ou encerra a regra ao atingir endDate. */
+  advanceAfterOccurrence(nextRunDate: string | null, updatedAt: Date = new Date()): void {
+    const nextUpdatedAt = copyValidDate(updatedAt, "updatedAt");
+    if (this.recurringDeletedAt !== null) {
+      throw new TypeError("Uma recorrência excluída não pode ser avançada.");
+    }
+    if (this.recurringStatus !== RecurringTransactionStatus.ACTIVE) {
+      throw new TypeError("Apenas recorrências ativas podem avançar ocorrências.");
+    }
+    if (nextUpdatedAt < this.recurringCreatedAt) {
+      throw new RangeError("updatedAt não pode ser anterior a createdAt.");
+    }
+
+    if (nextRunDate === null) {
+      this.recurringStatus = RecurringTransactionStatus.CLOSED;
+      this.recurringUpdatedAt = nextUpdatedAt;
+      return;
+    }
+
+    const validatedNextRunDate = validateRecurringCivilDate(nextRunDate, "próxima ocorrência");
+    assertDateOrderInvariants(this.recurringStartDate, this.recurringEndDate, validatedNextRunDate);
+    this.recurringNextRunDate = validatedNextRunDate;
+    this.recurringUpdatedAt = nextUpdatedAt;
   }
 
   /** Realiza a exclusão lógica da recorrência preenchendo deletedAt. */

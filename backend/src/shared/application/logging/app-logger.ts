@@ -72,6 +72,13 @@ export type LogEvent =
   | "recurring_transactions.deactivated"
   | "recurring_transactions.reactivated"
   | "recurring_transactions.deleted"
+  | "recurring_transactions.processed_now"
+  | "recurring_transactions.batch.started"
+  | "recurring_transactions.batch.completed"
+  | "recurring_transactions.rule.failed"
+  | "recurring_transactions.scheduler.started"
+  | "recurring_transactions.scheduler.failed"
+  | "recurring_transactions.process_due.manual_failed"
   | "notifications.emit-failed"
   | "notifications.time-eval-failed"
   | "notifications.preferences.updated";

@@ -1,4 +1,5 @@
 import { AUTH_COOKIE_NAMES } from "../../../modules/auth/presentation/security/auth-cookies.js";
+import { schemaRef } from "./openapi-helpers.js";
 import type { OpenApiDocument, OpenApiSchemaObject } from "./openapi-types.js";
 import { accountsPaths } from "./paths/accounts.paths.js";
 import { authPaths } from "./paths/auth.paths.js";
@@ -111,6 +112,8 @@ function buildComponentSchemas(): Record<string, OpenApiSchemaObject> {
         id: { type: "string", format: "uuid" },
         accountId: { type: "string", format: "uuid" },
         categoryId: nullableString(),
+        recurringTransactionId: nullableString(),
+        recurrenceOccurrenceDate: nullableString(),
         description: { type: "string" },
         amount: { type: "number" },
         type: { type: "string", enum: ["INCOME", "EXPENSE"] },
@@ -123,21 +126,32 @@ function buildComponentSchemas(): Record<string, OpenApiSchemaObject> {
     },
     RecurringTransaction: {
       type: "object",
-      required: ["id", "accountId", "description", "amount", "type", "frequency", "status"],
+      required: ["id", "accountId", "name", "amount", "type", "frequency", "interval", "startDate", "nextRunDate", "status"],
       properties: {
         id: { type: "string", format: "uuid" },
-        accountId: { type: "string", format: "uuid" },
+        accountId: nullableString(),
         categoryId: nullableString(),
-        description: { type: "string" },
+        name: { type: "string" },
+        description: nullableString(),
         amount: { type: "number" },
         type: { type: "string", enum: ["INCOME", "EXPENSE"] },
-        frequency: { type: "string" },
-        status: { type: "string" },
-        startDate: { type: "string", format: "date-time" },
+        frequency: { type: "string", enum: ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"] },
+        interval: { type: "integer", minimum: 1 },
+        status: { type: "string", enum: ["ACTIVE", "INACTIVE", "CLOSED"] },
+        startDate: { type: "string", format: "date" },
         endDate: nullableString(),
-        nextExecutionDate: nullableString(),
+        nextRunDate: { type: "string", format: "date" },
+        inactivatedAt: nullableString(),
         createdAt: { type: "string", format: "date-time" },
         updatedAt: { type: "string", format: "date-time" },
+      },
+    },
+    ProcessRecurringTransactionNowResult: {
+      type: "object",
+      required: ["recurringTransaction", "transaction"],
+      properties: {
+        recurringTransaction: schemaRef("RecurringTransaction"),
+        transaction: schemaRef("Transaction"),
       },
     },
     Budget: {

@@ -41,6 +41,8 @@ export class Transaction {
   private readonly transactionUserId: string;
   private readonly transactionAccountId: string;
   private readonly transactionCategoryId: string | null;
+  private readonly transactionRecurringTransactionId: string | null;
+  private readonly transactionRecurrenceOccurrenceDate: string | null;
   private readonly transactionDescription: string;
   private readonly transactionAmount: number;
   private readonly transactionType: TransactionType;
@@ -57,6 +59,14 @@ export class Transaction {
     this.transactionUserId = validateRequiredText(props.userId, "ID do usuário");
     this.transactionAccountId = validateRequiredText(props.accountId, "ID da conta");
     this.transactionCategoryId = normalizeOptionalText(props.categoryId, "ID da categoria");
+    this.transactionRecurringTransactionId = normalizeOptionalText(
+      props.recurringTransactionId,
+      "ID da recorrência",
+    );
+    this.transactionRecurrenceOccurrenceDate =
+      props.recurrenceOccurrenceDate === undefined || props.recurrenceOccurrenceDate === null
+        ? null
+        : validateTransactionDate(props.recurrenceOccurrenceDate);
     this.transactionDescription = validateDescription(props.description);
     this.transactionAmount = validatePositiveCurrencyAmount(props.amount);
     this.transactionType = validateEnumValue(props.type, TransactionType, "tipo da transação");
@@ -90,6 +100,8 @@ export class Transaction {
       userId: props.userId,
       accountId: props.accountId,
       categoryId: props.categoryId ?? null,
+      recurringTransactionId: props.recurringTransactionId ?? null,
+      recurrenceOccurrenceDate: props.recurrenceOccurrenceDate ?? null,
       description: props.description,
       amount: props.amount,
       type: props.type,
@@ -107,6 +119,8 @@ export class Transaction {
   get userId(): string { return this.transactionUserId; }
   get accountId(): string { return this.transactionAccountId; }
   get categoryId(): string | null { return this.transactionCategoryId; }
+  get recurringTransactionId(): string | null { return this.transactionRecurringTransactionId; }
+  get recurrenceOccurrenceDate(): string | null { return this.transactionRecurrenceOccurrenceDate; }
   get description(): string { return this.transactionDescription; }
   get amount(): number { return this.transactionAmount; }
   get type(): TransactionType { return this.transactionType; }
@@ -167,6 +181,8 @@ export class Transaction {
       userId: this.transactionUserId,
       accountId: this.transactionAccountId,
       categoryId: this.transactionCategoryId,
+      recurringTransactionId: this.transactionRecurringTransactionId,
+      recurrenceOccurrenceDate: this.transactionRecurrenceOccurrenceDate,
       description: this.transactionDescription,
       amount: this.transactionAmount,
       type: this.transactionType,
