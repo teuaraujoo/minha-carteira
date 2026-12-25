@@ -220,6 +220,7 @@ export async function apiRequest<TData, TMeta = undefined>(
     return fetch(url, {
       method,
       credentials: "include",
+      cache: "no-store",
       headers,
       ...(options.body !== undefined
         ? { body: isFormData ? (options.body as FormData) : JSON.stringify(options.body) }
