@@ -18,6 +18,8 @@ export interface UpdateUserProfileInput {
     userId: string;
     name?: string;
     phone?: string;
+    allowFriendRequests?: boolean;
+    allowGroupInvites?: boolean;
 }
 
 export interface UserProfileOutput {
@@ -29,6 +31,8 @@ export interface UserProfileOutput {
     role: string;
     capabilities: string[];
     status: string;
+    allowFriendRequests: boolean;
+    allowGroupInvites: boolean;
     createdAt: Date;
     updatedAt: Date;
     inactivatedAt: Date | null;

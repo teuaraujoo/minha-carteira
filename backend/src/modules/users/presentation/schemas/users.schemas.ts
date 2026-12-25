@@ -41,7 +41,16 @@ export const uploadProfileImageSchema = z.object({
 export const updateUserProfileSchema = z.object({
   name: z.string({ error: "Nome deve ser uma string." }).trim().min(5, "Nome deve possuir pelo menos 5 caracteres.").optional(),
   phone: z.string({ error: "Telefone deve ser uma string." }).trim().regex(/^\+55\d{2}9\d{8}$/, "Telefone deve seguir o formato de celular brasileiro +55, DDD e número com 9 dígitos.").optional(),
-}).strict().refine((input) => input.name !== undefined || input.phone !== undefined, "Informe ao menos um campo para atualizar.");
+  allowFriendRequests: z.boolean({ error: "A preferência de convites de amizade deve ser um booleano." }).optional(),
+  allowGroupInvites: z.boolean({ error: "A preferência de convites para grupos deve ser um booleano." }).optional(),
+}).strict().refine(
+  (input) =>
+    input.name !== undefined ||
+    input.phone !== undefined ||
+    input.allowFriendRequests !== undefined ||
+    input.allowGroupInvites !== undefined,
+  "Informe ao menos um campo para atualizar.",
+);
 
 export type CreateUserRequestDto = z.infer<typeof createUserSchema>;
 export type UploadProfileImageRequestDto = z.infer<typeof uploadProfileImageSchema>;

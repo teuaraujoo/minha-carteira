@@ -122,7 +122,12 @@ export class UserService {
     if (!user) throw new AppError({ status: 404, code: ErrorCode.NOT_FOUND, message: "Usuário não encontrado." });
 
     const profileImage = await this.storageProvider.getActiveFileUrl(StorageContextType.USER_PROFILE, userId);
-    return { ...user.toJSON(), profileImage };
+    return {
+      ...user.toJSON(),
+      allowFriendRequests: user.allowFriendRequests,
+      allowGroupInvites: user.allowGroupInvites,
+      profileImage,
+    };
   }
 
   async updateMyProfile(input: UpdateUserProfileInput): Promise<UserProfileOutput> {
@@ -140,6 +145,8 @@ export class UserService {
     user.updateProfile({
       ...(input.name !== undefined ? { name: input.name } : {}),
       ...(normalizedPhone !== undefined ? { phone: normalizedPhone } : {}),
+      ...(input.allowFriendRequests !== undefined ? { allowFriendRequests: input.allowFriendRequests } : {}),
+      ...(input.allowGroupInvites !== undefined ? { allowGroupInvites: input.allowGroupInvites } : {}),
     });
     await this.userRepository.save(user);
     return this.getMyProfile(input.userId);
