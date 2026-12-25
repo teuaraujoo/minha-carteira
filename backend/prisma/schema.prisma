@@ -145,6 +145,28 @@ enum RecurringTransactionStatus {
   INACTIVE
 }
 
+enum NotificationCategory {
+  SOCIAL
+  GOALS_GROUPS
+  FINANCE
+  SECURITY
+}
+
+enum NotificationType {
+  FRIEND_REQUEST_RECEIVED
+  FRIEND_REQUEST_ACCEPTED
+  GROUP_INVITE_RECEIVED
+  GROUP_CONTRIBUTION_RECEIVED
+  GOAL_DEADLINE_APPROACHING
+  GROUP_DEADLINE_APPROACHING
+  GOAL_COMPLETED
+  CONTRIBUTION_REVERSED
+  BUDGET_WARNING_80
+  BUDGET_EXCEEDED_100
+  TRANSACTION_PENDING_DUE
+  PASSWORD_CHANGED
+}
+
 model User {
   id                    String                 @id @default(uuid()) @db.Uuid
   username              String                 @unique
@@ -171,8 +193,10 @@ model User {
   receivedFriendships   Friendship[]           @relation("FriendshipAddressee")
   ownedGroups           Group[]                @relation("GroupOwner")
   groupMemberships      GroupMember[]          @relation("GroupMemberUser")
-  sentGroupInvites      GroupMember[]          @relation("GroupMemberInvitedBy")
-  groupContributions    GroupContribution[]
+  sentGroupInvites       GroupMember[]           @relation("GroupMemberInvitedBy")
+  groupContributions     GroupContribution[]
+  notifications          Notification[]
+  notificationPreference NotificationPreference?
 
   @@index([status, inactivatedAt])
   @@index([phone])
@@ -502,4 +526,42 @@ model RecurringTransaction {
   @@index([userId, deletedAt, nextRunDate])
   @@index([userId, accountId, deletedAt])
   @@map("recurring_transactions")
+}
+
+model Notification {
+  id             String               @id @default(uuid()) @db.Uuid
+  userId         String               @map("user_id") @db.Uuid
+  category       NotificationCategory
+  type           NotificationType
+  title          String               @db.VarChar(120)
+  message        String               @db.VarChar(400)
+  actionUrl      String?              @map("action_url") @db.VarChar(255)
+  actionType     String?              @map("action_type") @db.VarChar(40)
+  actionEntityId String?              @map("action_entity_id") @db.Uuid
+  actionResolved Boolean              @default(false) @map("action_resolved")
+  metadata       Json?
+  dedupeKey      String?              @map("dedupe_key") @db.VarChar(160)
+  readAt         DateTime?            @map("read_at")
+  createdAt      DateTime             @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, readAt])
+  @@index([userId, actionType, actionEntityId])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  userId             String   @id @map("user_id") @db.Uuid
+  socialEnabled      Boolean  @default(true) @map("social_enabled")
+  goalsGroupsEnabled Boolean  @default(true) @map("goals_groups_enabled")
+  financeEnabled     Boolean  @default(true) @map("finance_enabled")
+  securityEnabled    Boolean  @default(true) @map("security_enabled")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
 }

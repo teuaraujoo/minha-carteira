@@ -4,6 +4,12 @@ import type { AppLogger } from "../../../../shared/application/logging/app-logge
 import type { PaginationMeta } from "../../../../shared/application/contracts/pagination.contract.js";
 import { createPaginationMeta } from "../../../../shared/presentation/http/pagination.js";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
+import type { NotificationsService } from "../../../notifications/application/services/notifications.service.js";
+import {
+  NotificationActionType,
+  NotificationCategory,
+  NotificationType,
+} from "../../../notifications/domain/enums/notification.enums.js";
 import { FriendshipStatus } from "../../domain/enums/friendship.enums.js";
 import type {
   FriendshipWithUsers,
@@ -37,6 +43,7 @@ export class FriendshipsService {
   constructor(
     private readonly repository: IFriendshipRepository,
     private readonly emailNotifications?: FriendshipEmailNotificationDependencies,
+    private readonly notificationsService?: NotificationsService,
   ) {}
 
   async areFriends(userAId: string, userBId: string): Promise<boolean> {
@@ -122,6 +129,20 @@ export class FriendshipsService {
             status: FriendshipStatus.ACCEPTED,
             acceptedAt: new Date(),
           });
+          await this.notificationsService?.resolveAction({
+            userId: params.requesterId,
+            actionType: NotificationActionType.FRIEND_REQUEST,
+            actionEntityId: existing.id,
+          });
+          await this.notificationsService?.emit({
+            userId: params.addresseeId,
+            category: NotificationCategory.SOCIAL,
+            type: NotificationType.FRIEND_REQUEST_ACCEPTED,
+            title: "Solicitação de amizade aceita",
+            message: `${accepted.addressee.name} (@${accepted.addressee.username}) aceitou sua solicitação de amizade.`,
+            actionUrl: "/friends",
+            metadata: { friendshipId: accepted.friendship.id, friendId: accepted.addressee.id },
+          });
           return toFriendshipDto(accepted, params.requesterId);
         }
 
@@ -144,6 +165,17 @@ export class FriendshipsService {
     });
 
     await this.notifyFriendRequestSent(created);
+    await this.notificationsService?.emit({
+      userId: params.addresseeId,
+      category: NotificationCategory.SOCIAL,
+      type: NotificationType.FRIEND_REQUEST_RECEIVED,
+      title: "Novo convite de amizade",
+      message: `${created.requester.name} (@${created.requester.username}) enviou uma solicitação de amizade.`,
+      actionUrl: "/friends",
+      actionType: NotificationActionType.FRIEND_REQUEST,
+      actionEntityId: created.friendship.id,
+      metadata: { friendshipId: created.friendship.id, requesterId: created.requester.id },
+    });
 
     return toFriendshipDto(created, params.requesterId);
   }
@@ -306,6 +338,21 @@ export class FriendshipsService {
       acceptedAt: new Date(),
     });
 
+    await this.notificationsService?.resolveAction({
+      userId: params.userId,
+      actionType: NotificationActionType.FRIEND_REQUEST,
+      actionEntityId: friendship.id,
+    });
+    await this.notificationsService?.emit({
+      userId: friendship.requesterId,
+      category: NotificationCategory.SOCIAL,
+      type: NotificationType.FRIEND_REQUEST_ACCEPTED,
+      title: "Solicitação de amizade aceita",
+      message: `${updated.addressee.name} (@${updated.addressee.username}) aceitou sua solicitação de amizade.`,
+      actionUrl: "/friends",
+      metadata: { friendshipId: friendship.id, friendId: updated.addressee.id },
+    });
+
     return toFriendshipDto(updated, params.userId);
   }
 
@@ -339,6 +386,12 @@ export class FriendshipsService {
       id: friendship.id,
       status: FriendshipStatus.DECLINED,
       acceptedAt: null,
+    });
+
+    await this.notificationsService?.resolveAction({
+      userId: params.userId,
+      actionType: NotificationActionType.FRIEND_REQUEST,
+      actionEntityId: friendship.id,
     });
 
     return toFriendshipDto(updated, params.userId);

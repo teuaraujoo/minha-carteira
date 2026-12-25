@@ -3,6 +3,12 @@ import type { PaginationMeta } from "../../../../shared/application/contracts/pa
 import { createPaginationMeta } from "../../../../shared/presentation/http/pagination.js";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
 import type { FriendshipsService } from "../../../friendships/application/services/friendships.service.js";
+import type { NotificationsService } from "../../../notifications/application/services/notifications.service.js";
+import {
+  NotificationActionType,
+  NotificationCategory,
+  NotificationType,
+} from "../../../notifications/domain/enums/notification.enums.js";
 import { GroupMemberRole, GroupMemberStatus, GroupStatus } from "../../domain/enums/group.enums.js";
 import type {
   GroupListRecord,
@@ -88,6 +94,7 @@ export class GroupsService {
     private readonly groupMemberRepository: IGroupMemberRepository,
     private readonly groupContributionRepository: IGroupContributionRepository,
     private readonly friendshipsService: FriendshipsService,
+    private readonly notificationsService?: NotificationsService,
   ) {}
 
   private async validateAndDeduplicateInvitees(
@@ -136,6 +143,8 @@ export class GroupsService {
       inviteeMembers: uniqueInvitees.map((userId) => ({ id: randomUUID(), userId })),
     });
 
+    await this.notifyGroupInvites(created.group.id, created.group.name, uniqueInvitees);
+
     return toGroupSummaryDto(created);
   }
 
@@ -168,6 +177,8 @@ export class GroupsService {
       ...(params.targetDate !== undefined ? { targetDate: params.targetDate } : {}),
       inviteeMembers: uniqueInvitees.map((userId) => ({ id: randomUUID(), userId })),
     });
+
+    await this.notifyGroupInvites(created.group.id, created.group.name, uniqueInvitees);
 
     return toGroupSummaryDto(created);
   }
@@ -383,6 +394,8 @@ export class GroupsService {
       status: GroupMemberStatus.PENDING,
     });
 
+    await this.notifyGroupInvites(group.id, group.name, [params.userId]);
+
     return toGroupMemberDto(invited);
   }
 
@@ -403,6 +416,12 @@ export class GroupsService {
       leftAt: null,
     });
 
+    await this.notificationsService?.resolveAction({
+      userId: params.userId,
+      actionType: NotificationActionType.GROUP_INVITE,
+      actionEntityId: params.groupId,
+    });
+
     return toGroupMemberDto(updated);
   }
 
@@ -419,6 +438,12 @@ export class GroupsService {
     const updated = await this.groupMemberRepository.updateStatus({
       id: member.id,
       status: GroupMemberStatus.DECLINED,
+    });
+
+    await this.notificationsService?.resolveAction({
+      userId: params.userId,
+      actionType: NotificationActionType.GROUP_INVITE,
+      actionEntityId: params.groupId,
     });
 
     return toGroupMemberDto(updated);
@@ -549,10 +574,77 @@ export class GroupsService {
       contributedAt: params.contributedAt ?? new Date(),
     });
 
+    await this.notifyGroupContribution(
+      params.groupId,
+      group.name,
+      params.userId,
+      result.contribution.user.name,
+      params.amount,
+    );
+
     return {
       contribution: toContributionDto(result.contribution),
       groupAmount: result.updatedGroupAmount,
     };
+  }
+
+  private async notifyGroupInvites(
+    groupId: string,
+    groupName: string,
+    inviteeIds: string[],
+  ): Promise<void> {
+    if (!this.notificationsService || inviteeIds.length === 0) return;
+    await this.notificationsService.emitMany(
+      inviteeIds.map((inviteeId) => ({
+        userId: inviteeId,
+        category: NotificationCategory.SOCIAL,
+        type: NotificationType.GROUP_INVITE_RECEIVED,
+        title: "Convite para grupo",
+        message: `Você recebeu um convite para participar do grupo "${groupName}".`,
+        actionUrl: "/groups",
+        actionType: NotificationActionType.GROUP_INVITE,
+        actionEntityId: groupId,
+        metadata: { groupId, groupName },
+      })),
+    );
+  }
+
+  private async notifyGroupContribution(
+    groupId: string,
+    groupName: string,
+    contributorUserId: string,
+    contributorName: string,
+    amount: number,
+  ): Promise<void> {
+    if (!this.notificationsService) return;
+    try {
+      const members = await this.groupMemberRepository.listByGroup(groupId);
+      const recipients = members.filter(
+        (item) =>
+          item.member.userId !== contributorUserId &&
+          item.member.status === GroupMemberStatus.ACCEPTED,
+      );
+      if (recipients.length === 0) return;
+
+      const formattedAmount = new Intl.NumberFormat("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+      }).format(amount);
+
+      await this.notificationsService.emitMany(
+        recipients.map((recipient) => ({
+          userId: recipient.member.userId,
+          category: NotificationCategory.SOCIAL,
+          type: NotificationType.GROUP_CONTRIBUTION_RECEIVED,
+          title: `Novo aporte em "${groupName}"`,
+          message: `${contributorName} contribuiu com ${formattedAmount} no grupo "${groupName}".`,
+          actionUrl: `/groups/${groupId}`,
+          metadata: { groupId, contributorUserId, amount },
+        })),
+      );
+    } catch {
+      // Falhas ao listar destinatários não devem abortar a contribuição já persistida.
+    }
   }
 
   async listContributions(params: {

@@ -60,6 +60,11 @@ import {
   PrismaRecurringTransactionRepository,
   createRecurringTransactionsRouter,
 } from "../modules/recurring-transactions/index.js";
+import {
+  NotificationsService,
+  PrismaNotificationRepository,
+  createNotificationsRouter,
+} from "../modules/notifications/index.js";
 import { createPinoAppLogger } from "../shared/infrastructure/logging/pino-app-logger.js";
 import { createApp } from "./app.js";
 import { ResendEmailProvider } from "../shared/infrastructure/providers/email/resend-email.provider.js";
@@ -88,13 +93,22 @@ export function createCompositionRoot() {
     new Resend(requiredEnvironment("RESEND_API_KEY")),
     requiredEnvironment("RESEND_FROM_EMAIL"),
   );
+  const notificationRepository = new PrismaNotificationRepository(prisma);
+  const notificationsService = new NotificationsService(notificationRepository, logger);
+  const notificationsRouter = createNotificationsRouter(
+    notificationsService,
+    jwtProvider,
+    refreshTokenRepository,
+    userService,
+    allowedOrigins,
+  );
   const authService = new AuthService(refreshTokenRepository, tokenHasher, passwordHasher, userService, jwtProvider, prisma, challengRepository, {
     emailProvider,
     tokenGenerator: new CryptoTokenGenerator(),
     rateLimiter: new InMemoryPasswordResetRateLimiter(),
     frontendUrl: requiredFrontendUrl(),
     logger,
-  });
+  }, notificationsService);
   const authRouter = createAuthRouter(
     authService,
     tokenHasher,
@@ -133,6 +147,7 @@ export function createCompositionRoot() {
     accountsService,
     categoriesService,
     logger,
+    notificationsService,
   );
   const transactionsRouter = createTransactionsRouter(
     transactionsService,
@@ -143,7 +158,11 @@ export function createCompositionRoot() {
   );
   const goalRepository = new PrismaGoalRepository(prisma);
   const goalContributionRepository = new PrismaGoalContributionRepository(prisma);
-  const goalsService = new GoalsService(goalRepository, goalContributionRepository);
+  const goalsService = new GoalsService(
+    goalRepository,
+    goalContributionRepository,
+    notificationsService,
+  );
   const goalsRouter = createGoalsRouter(
     goalsService,
     jwtProvider,
@@ -169,11 +188,15 @@ export function createCompositionRoot() {
     userService,
   );
   const friendshipRepository = new PrismaFriendshipRepository(prisma);
-  const friendshipsService = new FriendshipsService(friendshipRepository, {
-    emailProvider,
-    frontendUrl: requiredFrontendUrl(),
-    logger,
-  });
+  const friendshipsService = new FriendshipsService(
+    friendshipRepository,
+    {
+      emailProvider,
+      frontendUrl: requiredFrontendUrl(),
+      logger,
+    },
+    notificationsService,
+  );
   const friendshipsRouter = createFriendshipsRouter(
     friendshipsService,
     jwtProvider,
@@ -189,6 +212,7 @@ export function createCompositionRoot() {
     groupMemberRepository,
     groupContributionRepository,
     friendshipsService,
+    notificationsService,
   );
   const groupsRouter = createGroupsRouter(
     groupsService,
@@ -224,6 +248,7 @@ export function createCompositionRoot() {
     friendshipsRouter,
     groupsRouter,
     recurringTransactionsRouter,
+    notificationsRouter,
     allowedOrigins,
     enableSwagger: isSwaggerEnabledForEnvironment(process.env.NODE_ENV),
   });

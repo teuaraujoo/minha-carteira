@@ -2,6 +2,11 @@ import { randomUUID } from "node:crypto";
 import type { PaginationMeta } from "../../../../shared/application/contracts/pagination.contract.js";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
 import { createPaginationMeta } from "../../../../shared/presentation/http/pagination.js";
+import type { NotificationsService } from "../../../notifications/application/services/notifications.service.js";
+import {
+  NotificationCategory,
+  NotificationType,
+} from "../../../notifications/domain/enums/notification.enums.js";
 import type { Goal } from "../../domain/entities/goal.entity.js";
 import { GoalStatus } from "../../domain/enums/goal.enums.js";
 import type {
@@ -59,6 +64,7 @@ export class GoalsService {
   constructor(
     private readonly goalRepository: IGoalRepository,
     private readonly goalContributionRepository: IGoalContributionRepository,
+    private readonly notificationsService?: NotificationsService,
   ) {}
 
   async createGoal(params: {
@@ -199,6 +205,18 @@ export class GoalsService {
       completedAt,
     });
 
+    if (existing.status !== GoalStatus.COMPLETED && updated.status === GoalStatus.COMPLETED) {
+      await this.notificationsService?.emit({
+        userId: params.userId,
+        category: NotificationCategory.GOALS_GROUPS,
+        type: NotificationType.GOAL_COMPLETED,
+        title: "Meta concluída!",
+        message: `Parabéns! Sua meta "${updated.name}" foi concluída.`,
+        actionUrl: `/goals/${updated.id}`,
+        metadata: { goalId: updated.id },
+      });
+    }
+
     return toGoalSummaryDto(updated);
   }
 
@@ -253,6 +271,18 @@ export class GoalsService {
       transactionDescription,
       contributedAt,
     });
+
+    if (result.updatedGoal.status === GoalStatus.COMPLETED) {
+      await this.notificationsService?.emit({
+        userId: params.userId,
+        category: NotificationCategory.GOALS_GROUPS,
+        type: NotificationType.GOAL_COMPLETED,
+        title: "Meta concluída!",
+        message: `Parabéns! Você atingiu o objetivo da meta "${result.updatedGoal.name}".`,
+        actionUrl: `/goals/${result.updatedGoal.id}`,
+        metadata: { goalId: result.updatedGoal.id },
+      });
+    }
 
     return {
       contribution: toContributionDto(result.contribution),
