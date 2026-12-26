@@ -41,6 +41,8 @@ model User {
   storedFiles            StoredFile[]
   transactions           Transaction[]
   onboarding             UserOnboarding?
+  sentAccessInvites      AccessInvite[]          @relation("AccessInviteInvitedBy")
+  usedAccessInvites      AccessInvite[]          @relation("AccessInviteUsedBy")
 
   @@index([status, inactivatedAt])
   @@index([phone])
@@ -593,4 +595,37 @@ model UserOnboarding {
   user                 User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_onboardings")
+}
+
+enum AccessInviteStatus {
+  PENDING
+  USED
+  REVOKED
+}
+
+model SystemSetting {
+  key       String   @id @db.VarChar(80)
+  value     String   @db.VarChar(255)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("system_settings")
+}
+
+model AccessInvite {
+  id              String             @id @default(uuid()) @db.Uuid
+  email           String             @db.VarChar(255)
+  status          AccessInviteStatus @default(PENDING)
+  invitedByUserId String?            @map("invited_by_user_id") @db.Uuid
+  usedByUserId    String?            @map("used_by_user_id") @db.Uuid
+  expiresAt       DateTime           @map("expires_at")
+  usedAt          DateTime?          @map("used_at")
+  revokedAt       DateTime?          @map("revoked_at")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+  invitedBy       User?              @relation("AccessInviteInvitedBy", fields: [invitedByUserId], references: [id], onDelete: SetNull)
+  usedBy          User?              @relation("AccessInviteUsedBy", fields: [usedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([email, status, expiresAt])
+  @@index([email], map: "uq_access_invites_pending_email", where: raw("(status = 'PENDING'::\"AccessInviteStatus\")"))
+  @@map("access_invites")
 }

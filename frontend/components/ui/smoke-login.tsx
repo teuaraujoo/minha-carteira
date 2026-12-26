@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { motion, useReducedMotion } from "motion/react";
-import { ArrowLeft, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { ArrowLeft, Clock, Eye, EyeOff, LoaderCircle, Lock } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
@@ -47,6 +47,7 @@ export type SmokeLoginProps = {
   headlineSubtext?: string;
   title?: string;
   subtitle?: string;
+  initialEmail?: string;
   /** Chamado com o e-mail validado do formulário. */
   onSubmit?: (values: SmokeLoginFormValues) => void | Promise<void>;
   onGoogleSignIn?: () => void | Promise<void>;
@@ -81,6 +82,7 @@ export function SmokeLogin({
   headlineSubtext = "Organize contas, categorias e metas em um só lugar.",
   title = "Bem-vindo de volta",
   subtitle = "Acesse sua conta para acompanhar suas finanças.",
+  initialEmail = "",
   onSubmit,
   onGoogleSignIn = () => wait(800),
   mfaHref = "/login/mfa",
@@ -93,6 +95,11 @@ export function SmokeLogin({
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState<null | "form" | "google">(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [accessRestriction, setAccessRestriction] = useState<{
+    reason: "INVITE_ONLY" | "INVITE_EXPIRED";
+    title: string;
+    message: string;
+  } | null>(null);
   const reduce = useReducedMotion();
 
   const emailId = useId();
@@ -110,7 +117,7 @@ export function SmokeLogin({
   } = useForm<SmokeLoginFormValues>({
     resolver: zodResolver(loginFormSchema),
     defaultValues: {
-      email: "",
+      email: initialEmail.trim().slice(0, 255),
       password: "",
     },
   });
@@ -122,11 +129,13 @@ export function SmokeLogin({
     setValue("password", "");
     setShowPassword(false);
     setErrorMessage(null);
+    setAccessRestriction(null);
   };
 
   const submitForm = handleSubmit(async (values) => {
     if (busy) return;
     setErrorMessage(null);
+    setAccessRestriction(null);
 
     if (step === "password" && (!values.password || values.password.length === 0)) {
       setError("password", {
@@ -175,9 +184,10 @@ export function SmokeLogin({
           error.details && typeof error.details === "object"
             ? (error.details as { reason?: unknown; inactivatedAt?: unknown })
             : null;
+        const reason = details?.reason;
         const isInactiveAccount =
-          details?.reason === "ACCOUNT_INACTIVE" ||
-          error.message.toLowerCase().includes("inativa");
+          reason === "ACCOUNT_INACTIVE" ||
+          (!reason && error.message.toLowerCase().includes("inativa"));
 
         if (isInactiveAccount) {
           const query = new URLSearchParams();
@@ -189,6 +199,24 @@ export function SmokeLogin({
             query.set("deactivatedAt", details.inactivatedAt);
           }
           router.push(`/reactivate-account?${query.toString()}`);
+          return;
+        }
+
+        if (reason === "INVITE_ONLY") {
+          setAccessRestriction({
+            reason: "INVITE_ONLY",
+            title: "Apenas convidados",
+            message: error.message,
+          });
+          return;
+        }
+
+        if (reason === "INVITE_EXPIRED") {
+          setAccessRestriction({
+            reason: "INVITE_EXPIRED",
+            title: "Convite expirado",
+            message: error.message,
+          });
           return;
         }
       }
@@ -345,6 +373,33 @@ export function SmokeLogin({
               )}
             </div>
           </motion.div>
+        )}
+
+        {accessRestriction && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-[14px] border border-[var(--error)]/40 bg-[color-mix(in_oklab,var(--error)_10%,transparent)] px-3.5 py-3 text-left text-[13px] leading-snug text-[var(--ink)]"
+          >
+            {accessRestriction.reason === "INVITE_ONLY" ? (
+              <Lock
+                className="mt-0.5 size-4 shrink-0 text-[var(--error)]"
+                aria-hidden="true"
+              />
+            ) : (
+              <Clock
+                className="mt-0.5 size-4 shrink-0 text-[var(--error)]"
+                aria-hidden="true"
+              />
+            )}
+            <div className="min-w-0 space-y-0.5">
+              <p className="font-semibold text-[var(--error)]">
+                {accessRestriction.title}
+              </p>
+              <p className="break-words text-[var(--ink)]/90">
+                {accessRestriction.message}
+              </p>
+            </div>
+          </div>
         )}
 
         {errorMessage && (

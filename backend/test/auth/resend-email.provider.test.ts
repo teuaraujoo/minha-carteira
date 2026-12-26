@@ -156,3 +156,23 @@ test("Resend envia e-mail de convite de amizade com remetente, link e conteúdo 
   assert.match(String(sent?.html), /https:\/\/carteira\.example\/friends/);
   assert.match(String(sent?.text), /Ana Paula/);
 });
+
+test("Resend envia e-mail de convite de acesso com link pré-preenchido e validade de 24 horas", async () => {
+  let sent: Record<string, unknown> | undefined;
+  const provider = new ResendEmailProvider(
+    createClient(async (input) => { sent = input; return { data: { id: "email-invite" }, error: null }; }),
+    "Minha Carteira <conta@example.com>",
+  );
+  await provider.sendAccessInvite({
+    email: "convidado@example.com",
+    loginUrl: "https://carteira.example/login?email=convidado%40example.com",
+    expiresInHours: 24,
+  });
+
+  assert.equal(sent?.to, "convidado@example.com");
+  assert.match(String(sent?.subject), /Você foi convidado para o Minha Carteira/);
+  assert.match(String(sent?.html), /24 horas/);
+  assert.match(String(sent?.html), /https:\/\/carteira\.example\/login\?email=convidado%40example\.com/);
+  assert.match(String(sent?.text), /24 horas/);
+  assert.match(String(sent?.text), /https:\/\/carteira\.example\/login\?email=convidado%40example\.com/);
+});

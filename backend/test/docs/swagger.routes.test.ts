@@ -86,7 +86,7 @@ test("isSwaggerEnabledForEnvironment permite apenas development e staging", () =
   assert.equal(isSwaggerEnabledForEnvironment("PRODUCTION"), false);
 });
 
-test("GET /api/docs/openapi.json expõe documento OpenAPI 3.1 completo com todas as 93 rotas e Cache-Control: no-store", async () => {
+test("GET /api/docs/openapi.json expõe documento OpenAPI 3.1 completo com todas as 94 rotas e Cache-Control: no-store", async () => {
   await withServer(buildTestApp(true), async (baseUrl) => {
     const response = await fetch(`${baseUrl}/api/docs/openapi.json`);
     assert.equal(response.status, 200);
@@ -120,7 +120,7 @@ test("GET /api/docs/openapi.json expõe documento OpenAPI 3.1 completo com todas
     );
 
     const operations = collectOperations(document);
-    assert.equal(operations.length, 93, `Esperado 93 operações OpenAPI, obtido ${operations.length}`);
+    assert.equal(operations.length, 94, `Esperado 94 operações OpenAPI, obtido ${operations.length}`);
 
     const operationIds = operations.map((op) => op.operationId);
     assert.equal(
@@ -166,6 +166,7 @@ test("GET /api/docs/openapi.json expõe documento OpenAPI 3.1 completo com todas
     );
 
     assert.ok(document.paths["/api/v1/transactions/{transactionId}/deletion-impact"]?.get);
+    assert.ok(document.paths["/api/v1/auth/invites"]?.post);
     assert.ok(document.paths["/api/v1/recurring-transactions/{recurringId}/process-now"]?.post);
 
     // Garante que nenhum nome de variável sensível vaze no documento
