@@ -533,9 +533,12 @@ export function SettingsView() {
               )}
             </CardContent>
           </Card>
+
+          {/* 4. Guia inicial (Tour e Checklist) */}
+          <SettingsOnboardingGuideCard />
         </div>
 
-        {/* Coluna direita: Aparência, notificações e zona de perigo */}
+        {/* Coluna direita: Aparência, notificações, convites e zona de perigo */}
         <div className="space-y-5">
           {/* 4. Aparência */}
           <Card size="sm">
@@ -602,10 +605,7 @@ export function SettingsView() {
             onProfileUpdated={applyUpdatedProfile}
           />
 
-          {/* 7. Guia inicial (Tour e Checklist) */}
-          <SettingsOnboardingGuideCard />
-
-          {/* 8. Zona de Perigo */}
+          {/* 7. Zona de Perigo */}
           <Card size="sm" className="border-destructive/40 bg-destructive/5">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-destructive">

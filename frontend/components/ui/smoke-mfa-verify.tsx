@@ -264,7 +264,7 @@ export function SmokeMfaVerify({
 
       if (result.isRegistered) {
         clearPendingAuthSession();
-        router.replace("/accounts");
+        router.replace("/");
       } else {
         clearPendingMfaChallenge();
         const targetEmail = email?.trim() || persistedEmail;
