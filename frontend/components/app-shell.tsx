@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   ArrowLeftRight,
   ChartPie,
@@ -20,7 +20,7 @@ import {
   X,
   Goal,
   Group,
-  Handshake 
+  Handshake ,
 } from "lucide-react";
 import { NotificationsBell } from "@/components/notifications/notifications-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -102,6 +102,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const { data: currentUser = null } = useCurrentUserQuery();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const collapsed = useSyncExternalStore(
@@ -137,8 +139,32 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [mobileOpen]);
 
+  useEffect(() => {
+    if (!userMenuOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setUserMenuOpen(false);
+      }
+    };
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handlePointerDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handlePointerDown);
+    };
+  }, [userMenuOpen]);
+
   const handleLogout = async () => {
     if (loggingOut) return;
+    setUserMenuOpen(false);
     setLoggingOut(true);
     try {
       await authService.logout();
@@ -348,14 +374,18 @@ export function AppShell({ children }: { children: ReactNode }) {
 
               <NotificationsBell />
 
-              <details className="group relative">
-                <summary
-                  className={cn(
-                    "flex size-11 cursor-pointer list-none items-center justify-center overflow-hidden rounded-full bg-secondary text-secondary-foreground md:size-9",
-                    "outline-none transition-colors hover:ring-2 hover:ring-ring",
-                    "motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden",
-                  )}
+              <div ref={userMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setUserMenuOpen((prev) => !prev)}
+                  aria-expanded={userMenuOpen}
+                  aria-haspopup="menu"
                   aria-label="Menu do usuário"
+                  className={cn(
+                    "flex size-11 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-secondary text-secondary-foreground md:size-9",
+                    "outline-none transition-colors hover:ring-2 hover:ring-ring",
+                    "motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring",
+                  )}
                 >
                   {currentUser?.profileImage?.url &&
                   currentUser.profileImage.url !== failedAvatarUrl ? (
@@ -372,50 +402,57 @@ export function AppShell({ children }: { children: ReactNode }) {
                   ) : (
                     <UserRound className="size-5" aria-hidden="true" />
                   )}
-                </summary>
-                <div
-                  className={cn(
-                    "absolute right-0 z-40 mt-2 w-56 rounded-xl border border-border",
-                    "bg-popover p-1.5 text-popover-foreground shadow-lg",
-                  )}
-                >
-                  {currentUser ? (
-                    <div className="mb-1 border-b border-border px-3 py-2">
-                      <p className="truncate text-sm font-medium text-foreground">
-                        {currentUser.name}
-                      </p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {currentUser.email}
-                      </p>
-                    </div>
-                  ) : null}
-                  <Link
-                    href="/settings"
+                </button>
+
+                {userMenuOpen ? (
+                  <div
+                    role="menu"
                     className={cn(
-                      "flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm outline-none transition-colors md:min-h-0",
-                      "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+                      "absolute right-0 z-40 mt-2 w-56 rounded-xl border border-border",
+                      "bg-popover p-1.5 text-popover-foreground shadow-lg",
                     )}
                   >
-                    <Settings className="size-4" aria-hidden="true" />
-                    Configurações
-                  </Link>
-                  <div className="my-1 border-t border-border" />
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    disabled={loggingOut}
-                    className={cn(
-                      "flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-destructive outline-none transition-colors md:min-h-0",
-                      "hover:bg-destructive/15 focus-visible:bg-destructive/15 focus-visible:ring-2 focus-visible:ring-destructive/40",
-                      "disabled:cursor-not-allowed disabled:opacity-75 motion-reduce:transition-none",
-                    )}
-                    aria-label="Sair da conta"
-                  >
-                    <LogOut className="size-4" aria-hidden="true" />
-                    {loggingOut ? "Saindo..." : "Sair"}
-                  </button>
-                </div>
-              </details>
+                    {currentUser ? (
+                      <div className="mb-1 border-b border-border px-3 py-2">
+                        <p className="truncate text-sm font-medium text-foreground">
+                          {currentUser.name}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {currentUser.email}
+                        </p>
+                      </div>
+                    ) : null}
+                    <Link
+                      href="/settings"
+                      role="menuitem"
+                      onClick={() => setUserMenuOpen(false)}
+                      className={cn(
+                        "flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm outline-none transition-colors md:min-h-0",
+                        "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+                      )}
+                    >
+                      <Settings className="size-4" aria-hidden="true" />
+                      Configurações
+                    </Link>
+                    <div className="my-1 border-t border-border" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleLogout}
+                      disabled={loggingOut}
+                      className={cn(
+                        "flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-destructive outline-none transition-colors md:min-h-0",
+                        "hover:bg-destructive/15 focus-visible:bg-destructive/15 focus-visible:ring-2 focus-visible:ring-destructive/40",
+                        "disabled:cursor-not-allowed disabled:opacity-75 motion-reduce:transition-none",
+                      )}
+                      aria-label="Sair da conta"
+                    >
+                      <LogOut className="size-4" aria-hidden="true" />
+                      {loggingOut ? "Saindo..." : "Sair"}
+                    </button>
+                  </div>
+                ) : null}
+              </div>
             </div>
           </header>
 
