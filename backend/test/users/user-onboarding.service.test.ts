@@ -79,6 +79,8 @@ test("UserOnboardingService exibe welcome e checklist 1/5 para usuário novo", a
   assert.equal(state.completedCount, 1);
   assert.equal(state.totalCount, 5);
   assert.equal(state.progressPercent, 20);
+  const firstAccountStep = state.steps.find((s) => s.key === OnboardingStepKey.FIRST_FINANCIAL_ACCOUNT);
+  assert.equal(firstAccountStep?.completed, false);
 });
 
 test("UserOnboardingService protege usuários antigos sem registro prévio e permite restoreChecklist sem reabrir welcome", async () => {
@@ -147,15 +149,17 @@ test("UserOnboardingService atualiza flags e preenche completedAt automaticament
   assert.equal(dismissed.tourCompletedAt, null);
 });
 
-test("PrismaUserOnboardingRepository consulta progresso com findFirst leve em paralelo", async () => {
+test("PrismaUserOnboardingRepository consulta progresso com findFirst leve em paralelo filtrando contas ativas", async () => {
   const findFirstCalls: string[] = [];
+  let accountWhere: Record<string, unknown> | undefined;
   const prismaMock = {
     userOnboarding: {
       findUnique: async () => null,
       upsert: async (args: { create: Record<string, unknown> }) => args.create,
     },
     account: {
-      findFirst: async () => {
+      findFirst: async (args: { where?: Record<string, unknown> }) => {
+        accountWhere = args?.where;
         findFirstCalls.push("account");
         return { id: "a1" };
       },
@@ -201,6 +205,7 @@ test("PrismaUserOnboardingRepository consulta progresso com findFirst leve em pa
   const repo = new PrismaUserOnboardingRepository(prismaMock);
   const counts = await repo.getUserProgressCounts(userId);
   assert.equal(findFirstCalls.length, 7);
+  assert.equal(accountWhere?.status, "ACTIVE");
   assert.deepEqual(counts, {
     accountsCount: 1,
     transactionsCount: 0,

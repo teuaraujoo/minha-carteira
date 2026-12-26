@@ -52,7 +52,10 @@ export class RecurringTransactionMapper {
     });
   }
 
-  static toDto(recurringTransaction: RecurringTransaction): RecurringTransactionResponseDto {
+  static toDto(
+    recurringTransaction: RecurringTransaction,
+    pendingOccurrenceDate: string | null = null,
+  ): RecurringTransactionResponseDto {
     return {
       id: recurringTransaction.id,
       accountId: recurringTransaction.accountId,
@@ -66,6 +69,7 @@ export class RecurringTransactionMapper {
       startDate: recurringTransaction.startDate,
       endDate: recurringTransaction.endDate,
       nextRunDate: recurringTransaction.nextRunDate,
+      pendingOccurrenceDate,
       status: recurringTransaction.status,
       inactivatedAt: recurringTransaction.inactivatedAt
         ? recurringTransaction.inactivatedAt.toISOString()
