@@ -29,6 +29,7 @@ export type LogEvent =
   | "users.profile-image.uploaded"
   | "users.account.deactivated"
   | "users.account.reactivated"
+  | "users.onboarding.updated"
   | "users.purge_inactive.started"
   | "users.purge_inactive.storage_deferred"
   | "users.purge_inactive.db_failed"

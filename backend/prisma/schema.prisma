@@ -40,6 +40,7 @@ model User {
   refreshTokens          RefreshToken[]
   storedFiles            StoredFile[]
   transactions           Transaction[]
+  onboarding             UserOnboarding?
   sentAccessInvites      AccessInvite[]          @relation("AccessInviteInvitedBy")
   usedAccessInvites      AccessInvite[]          @relation("AccessInviteUsedBy")
 
@@ -573,6 +574,27 @@ enum NotificationType {
   TRANSACTION_PENDING_DUE
   RECURRING_TRANSACTION_GENERATED
   PASSWORD_CHANGED
+}
+
+enum OnboardingGoal {
+  CONTROL_SPENDING
+  TRACK_FIXED_BILLS
+  SAVE_FOR_GOAL
+  SHARED_GROUPS
+}
+
+model UserOnboarding {
+  userId               String           @id @map("user_id") @db.Uuid
+  primaryGoals         OnboardingGoal[] @default([]) @map("primary_goals")
+  welcomeCompletedAt   DateTime?        @map("welcome_completed_at")
+  tourCompletedAt      DateTime?        @map("tour_completed_at")
+  checklistDismissedAt DateTime?        @map("checklist_dismissed_at")
+  completedAt          DateTime?        @map("completed_at")
+  createdAt            DateTime         @default(now()) @map("created_at")
+  updatedAt            DateTime         @updatedAt @map("updated_at")
+  user                 User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_onboardings")
 }
 
 enum AccessInviteStatus {

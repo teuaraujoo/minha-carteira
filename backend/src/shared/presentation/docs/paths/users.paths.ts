@@ -1,4 +1,7 @@
-import { updateUserProfileSchema } from "../../../../modules/users/presentation/schemas/users.schemas.js";
+import {
+  updateUserOnboardingSchema,
+  updateUserProfileSchema,
+} from "../../../../modules/users/presentation/schemas/users.schemas.js";
 import {
   authAndCsrfSecurity,
   authSecurity,
@@ -32,6 +35,40 @@ export const usersPaths: Record<string, OpenApiPathItem> = {
       responses: {
         200: successResponse("Perfil atualizado com sucesso.", schemaRef("UserProfile")),
         ...standardErrorResponses([400, 401, 403, 404]),
+      },
+    },
+  },
+  "/api/v1/users/me/onboarding": {
+    get: {
+      operationId: "getCurrentUserOnboarding",
+      tags: ["Usuários"],
+      summary: "Obtém o estado personalizado de onboarding e checklist do usuário",
+      description:
+        "Calcula em tempo real o progresso dos 5 passos do guia inicial com proteção para contas antigas (`isVeteranUser`).",
+      security: authSecurity,
+      responses: {
+        200: successResponse(
+          "Estado de onboarding retornado com sucesso.",
+          schemaRef("UserOnboarding"),
+        ),
+        ...standardErrorResponses([401]),
+      },
+    },
+    patch: {
+      operationId: "updateCurrentUserOnboarding",
+      tags: ["Usuários"],
+      summary: "Atualiza objetivos, conclusão de boas-vindas/tour ou visibilidade do checklist",
+      security: authAndCsrfSecurity,
+      requestBody: jsonRequestBody(
+        updateUserOnboardingSchema,
+        "Campos de atualização do onboarding do usuário.",
+      ),
+      responses: {
+        200: successResponse(
+          "Estado de onboarding atualizado com sucesso.",
+          schemaRef("UserOnboarding"),
+        ),
+        ...standardErrorResponses([400, 401, 403]),
       },
     },
   },

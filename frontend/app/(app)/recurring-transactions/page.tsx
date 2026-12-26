@@ -30,7 +30,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useAccountsQuery, useCategoriesQuery } from "@/hooks/use-app-queries";
+import {
+  invalidateOnboarding,
+  useAccountsQuery,
+  useCategoriesQuery,
+} from "@/hooks/use-app-queries";
 import {
   toggleHideValuesPreference,
   useHideValuesPreference,
@@ -134,7 +138,8 @@ export default function RecurringTransactionsPage() {
 
   const reloadRecurringTransactions = useCallback(() => {
     setRefreshTick((prev) => prev + 1);
-  }, []);
+    void invalidateOnboarding(queryClient);
+  }, [queryClient]);
 
   const invalidateRelatedCaches = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all });

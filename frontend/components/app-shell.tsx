@@ -27,7 +27,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useQueryClient } from "@tanstack/react-query";
-import { Toaster } from "react-hot-toast";
+import toast, { ToastBar, Toaster } from "react-hot-toast";
 import { WhatsappSupportCard } from "@/components/whatsapp-support-card";
 import { useCurrentUserQuery } from "@/hooks/use-app-queries";
 import { queryKeys } from "@/lib/query-keys";
@@ -36,13 +36,13 @@ import type { UserProfileDto } from "@/services/users.service";
 import { cn } from "@/lib/utils";
 
 const navigationItems = [
-  { label: "Visão Geral", href: "/", icon: LayoutDashboard },
+  { label: "Visão Geral", href: "/", icon: LayoutDashboard, targetId: "nav-home" },
   { label: "Transações", href: "/transactions", icon: ArrowLeftRight },
-  { label: "Contas", href: "/accounts", icon: Wallet },
+  { label: "Contas", href: "/accounts", icon: Wallet, targetId: "nav-accounts" },
   { label: "Categorias", href: "/categories", icon: Tags },
-  { label: "Recorrências", href: "/recurring-transactions", icon: Repeat },
+  { label: "Recorrências", href: "/recurring-transactions", icon: Repeat, targetId: "nav-recurring" },
   { label: "Orçamentos", href: "/budgets", icon: ChartPie },
-  { label: "Metas", href: "/goals", icon: Goal },
+  { label: "Metas", href: "/goals", icon: Goal, targetId: "nav-goals" },
   { label: "Grupos", href: "/groups", icon: Group },
   { label: "Amigos", href: "/friends", icon: Handshake },
   { label: "Configurações", href: "/settings", icon: Settings },
@@ -257,7 +257,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <nav aria-label="Navegação principal" className="flex flex-col gap-1 p-2">
-            {navigationItems.map(({ label, href, icon: Icon }) => {
+            {navigationItems.map(({ label, href, icon: Icon, targetId }) => {
               const active = activeItem?.href === href;
               return (
                 <Tooltip key={href} disabled={!collapsed}>
@@ -265,6 +265,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     render={
                       <Link
                         href={href}
+                        data-onboarding-target={targetId}
                         aria-current={active ? "page" : undefined}
                         onClick={() => setMobileOpen(false)}
                         className={cn(
@@ -437,7 +438,28 @@ export function AppShell({ children }: { children: ReactNode }) {
           className:
             "!rounded-xl !border !border-border !bg-popover !text-popover-foreground !shadow-lg !text-sm",
         }}
-      />
+      >
+        {(t) => (
+          <ToastBar toast={t}>
+            {({ icon, message }) => (
+              <div className="flex max-w-sm items-center gap-2">
+                {icon}
+                <div className="min-w-0 flex-1 break-words">{message}</div>
+                {t.type !== "loading" ? (
+                  <button
+                    type="button"
+                    onClick={() => toast.dismiss(t.id)}
+                    aria-label="Fechar aviso"
+                    className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    <X className="size-3.5" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+            )}
+          </ToastBar>
+        )}
+      </Toaster>
     </TooltipProvider>
   );
 }

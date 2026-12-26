@@ -144,6 +144,7 @@ export default function BudgetsPage() {
     setRefreshTick((prev) => prev + 1);
     setExtraBudgetedCategoryIds(null);
     void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.onboarding });
   }, [queryClient]);
 
   const canDeriveBudgetedIdsFromList =

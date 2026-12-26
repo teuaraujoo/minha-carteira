@@ -1,5 +1,6 @@
 import z from "zod";
 import { ALLOWED_IMAGE_TYPES, MAX_PROFILE_IMAGE_SIZE } from "../../../storage/application/constants/image.constants.js";
+import { OnboardingGoal } from "../../domain/enums/users.enums.js";
 
 export const createUserSchema = z
   .object({
@@ -52,6 +53,32 @@ export const updateUserProfileSchema = z.object({
   "Informe ao menos um campo para atualizar.",
 );
 
+export const updateUserOnboardingSchema = z
+  .object({
+    primaryGoals: z
+      .array(z.nativeEnum(OnboardingGoal, { error: "Objetivo de onboarding inválido." }))
+      .max(4, "Selecione no máximo 4 objetivos.")
+      .refine((goals) => new Set(goals).size === goals.length, "Objetivos não podem ser repetidos.")
+      .optional(),
+    markWelcomeCompleted: z.boolean({ error: "markWelcomeCompleted deve ser booleano." }).optional(),
+    markTourCompleted: z.boolean({ error: "markTourCompleted deve ser booleano." }).optional(),
+    dismissChecklist: z.boolean({ error: "dismissChecklist deve ser booleano." }).optional(),
+    restoreChecklist: z.boolean({ error: "restoreChecklist deve ser booleano." }).optional(),
+    resetTour: z.boolean({ error: "resetTour deve ser booleano." }).optional(),
+  })
+  .strict()
+  .refine(
+    (input) =>
+      input.primaryGoals !== undefined ||
+      input.markWelcomeCompleted !== undefined ||
+      input.markTourCompleted !== undefined ||
+      input.dismissChecklist !== undefined ||
+      input.restoreChecklist !== undefined ||
+      input.resetTour !== undefined,
+    "Informe ao menos um campo para atualizar o onboarding.",
+  );
+
 export type CreateUserRequestDto = z.infer<typeof createUserSchema>;
 export type UploadProfileImageRequestDto = z.infer<typeof uploadProfileImageSchema>;
 export type UpdateUserProfileRequestDto = z.infer<typeof updateUserProfileSchema>;
+export type UpdateUserOnboardingRequestDto = z.infer<typeof updateUserOnboardingSchema>;

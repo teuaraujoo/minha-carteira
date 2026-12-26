@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Check, CheckCircle2, Mail, PiggyBank, Plus, Users, X } from "lucide-react";
 import { GroupCard } from "@/components/groups/group-card";
@@ -10,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { invalidateOnboarding } from "@/hooks/use-app-queries";
 import { formatCurrencyBRL } from "@/lib/formatters";
 import { ApiClientError } from "@/services/api-client";
 import {
@@ -20,6 +22,7 @@ import {
 } from "@/services/groups.service";
 
 export default function GroupsPage() {
+  const queryClient = useQueryClient();
   const [groups, setGroups] = useState<GroupSummaryDto[]>([]);
   const [invites, setInvites] = useState<PendingGroupInviteDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -80,7 +83,7 @@ export default function GroupsPage() {
       await groupsService.createGroup(payload);
       toast.success("Grupo criado com sucesso!");
       setCreateOpen(false);
-      await reloadData();
+      await Promise.all([reloadData(), invalidateOnboarding(queryClient)]);
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao criar grupo.");
     } finally {
@@ -93,7 +96,7 @@ export default function GroupsPage() {
       setBusyInviteId(groupId);
       await groupsService.acceptInvite(groupId);
       toast.success("Convite aceito! Você agora faz parte do grupo.");
-      await reloadData();
+      await Promise.all([reloadData(), invalidateOnboarding(queryClient)]);
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao aceitar convite.");
     } finally {

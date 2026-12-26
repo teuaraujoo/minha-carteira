@@ -22,6 +22,7 @@ import { DashboardMonthlyFlowChart } from "@/components/dashboard/dashboard-mont
 import { DashboardPendingCard } from "@/components/dashboard/dashboard-pending-card";
 import { DashboardRecentTransactionsCard } from "@/components/dashboard/dashboard-recent-transactions-card";
 import { DashboardSkeleton } from "@/components/dashboard/dashboard-skeleton";
+import { OnboardingChecklistCard } from "@/components/onboarding/onboarding-checklist-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useDashboardQuery } from "@/hooks/use-app-queries";
@@ -88,6 +89,8 @@ export default function Home() {
       aria-label="Visão Geral Financeira"
       className="@container space-y-6 page-fade-in"
     >
+        <OnboardingChecklistCard />
+
         {/* Cabeçalho compacto com navegador de competência e toggle de privacidade */}
         <Card size="sm">
           <CardContent className="flex flex-col gap-3 @[640px]:flex-row @[640px]:items-center @[640px]:justify-between">
