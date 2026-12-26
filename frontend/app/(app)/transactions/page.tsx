@@ -272,7 +272,9 @@ export default function TransactionsPage() {
   const handleConfirmTransaction = async (tx: TransactionDto) => {
     try {
       await transactionsService.confirmTransaction(tx.id);
-      toast.success(`Receita "${tx.description}" confirmada.`);
+      toast.success(
+        `${tx.type === "INCOME" ? "Receita" : "Despesa"} "${tx.description}" confirmada.`,
+      );
       reloadTransactions();
     } catch (error) {
       toast.error(

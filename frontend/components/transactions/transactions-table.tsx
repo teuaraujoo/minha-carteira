@@ -121,7 +121,7 @@ export function TransactionsTable({
       <ul className="space-y-3 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0 xl:hidden">
         {transactions.map((tx) => {
           const isIncome = tx.type === "INCOME";
-          const isPendingIncome = isIncome && tx.status === "PENDING";
+          const isPending = tx.status === "PENDING";
           const statusMeta = TRANSACTION_STATUS_META[tx.status];
           const account = accountsById.get(tx.accountId);
           const category = tx.categoryId
@@ -222,13 +222,13 @@ export function TransactionsTable({
               </button>
 
               <div className="flex items-center justify-end gap-2 border-t border-border/70 px-3.5 py-2.5">
-                {isPendingIncome ? (
+                {isPending ? (
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
                     onClick={() => onConfirmTransaction(tx)}
-                    aria-label={`Confirmar receita ${tx.description}`}
+                    aria-label={`Confirmar ${isIncome ? "receita" : "despesa"} ${tx.description}`}
                     className="border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
                   >
                     <Check className="size-3.5" aria-hidden="true" />
@@ -323,7 +323,7 @@ export function TransactionsTable({
         <tbody className="divide-y divide-border/70">
           {transactions.map((tx) => {
             const isIncome = tx.type === "INCOME";
-            const isPendingIncome = isIncome && tx.status === "PENDING";
+            const isPending = tx.status === "PENDING";
             const statusMeta = TRANSACTION_STATUS_META[tx.status];
             const account = accountsById.get(tx.accountId);
             const category = tx.categoryId
@@ -448,7 +448,7 @@ export function TransactionsTable({
                       "md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100",
                     )}
                   >
-                    {isPendingIncome ? (
+                    {isPending ? (
                       <Button
                         type="button"
                         size="xs"
@@ -457,8 +457,8 @@ export function TransactionsTable({
                           event.stopPropagation();
                           onConfirmTransaction(tx);
                         }}
-                        aria-label={`Confirmar receita ${tx.description}`}
-                        title="Confirmar receita"
+                        aria-label={`Confirmar ${isIncome ? "receita" : "despesa"} ${tx.description}`}
+                        title={isIncome ? "Confirmar receita" : "Confirmar despesa"}
                         className="border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
                       >
                         <Check className="size-3.5" aria-hidden="true" />

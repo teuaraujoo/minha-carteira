@@ -65,7 +65,7 @@ export function TransactionDetailDialog({
   if (!transaction) return null;
 
   const isIncome = transaction.type === "INCOME";
-  const isPendingIncome = isIncome && transaction.status === "PENDING";
+  const isPending = transaction.status === "PENDING";
   const statusMeta = TRANSACTION_STATUS_META[transaction.status];
   const categoryName = category?.name ?? "Sem categoria";
   const categoryColor = category?.color ?? "#64748B";
@@ -223,7 +223,7 @@ export function TransactionDetailDialog({
 
         <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-between">
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            {isPendingIncome ? (
+            {isPending ? (
               <Button
                 type="button"
                 variant="outline"
@@ -231,7 +231,7 @@ export function TransactionDetailDialog({
                 className="w-full border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 sm:w-auto dark:text-emerald-300"
               >
                 <Check className="size-4" aria-hidden="true" />
-                Confirmar receita
+                {isIncome ? "Confirmar receita" : "Confirmar despesa"}
               </Button>
             ) : null}
             <Button
