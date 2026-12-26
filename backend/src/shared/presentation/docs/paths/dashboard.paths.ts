@@ -15,7 +15,7 @@ export const dashboardPaths: Record<string, OpenApiPathItem> = {
       tags: ["Dashboard"],
       summary: "Retorna visão consolidada do dashboard financeiro",
       description:
-        "Orquestra saldo consolidado, fluxo de caixa mensal, despesas por categoria, evolução de fluxo, alertas de orçamentos e transações recentes.",
+        "Orquestra saldo consolidado, fluxo de caixa mensal, despesas por categoria, evolução de fluxo, alertas de orçamentos, pendentes e transações recentes (com rastreabilidade de recorrência).",
       security: authSecurity,
       parameters: zodObjectToQueryParams(dashboardQuerySchema, {
         competence: "Competência alvo no formato YYYY-MM (padrão: mês atual).",

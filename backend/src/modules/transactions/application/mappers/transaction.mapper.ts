@@ -7,6 +7,8 @@ export interface TransactionRecord {
   userId: string;
   accountId: string;
   categoryId: string | null;
+  recurringTransactionId?: string | null | undefined;
+  recurrenceOccurrenceDate?: Date | string | null | undefined;
   description: string;
   amount: unknown;
   type: string;
@@ -27,6 +29,11 @@ export class TransactionMapper {
       userId: record.userId,
       accountId: record.accountId,
       categoryId: record.categoryId,
+      recurringTransactionId: record.recurringTransactionId ?? null,
+      recurrenceOccurrenceDate:
+        record.recurrenceOccurrenceDate === undefined || record.recurrenceOccurrenceDate === null
+          ? null
+          : toCivilDateString(record.recurrenceOccurrenceDate),
       description: record.description,
       amount: decimalToPositiveNumber(record.amount),
       type: record.type as TransactionType,
@@ -45,6 +52,8 @@ export class TransactionMapper {
       id: transaction.id,
       accountId: transaction.accountId,
       categoryId: transaction.categoryId,
+      recurringTransactionId: transaction.recurringTransactionId,
+      recurrenceOccurrenceDate: transaction.recurrenceOccurrenceDate,
       description: transaction.description,
       amount: transaction.amount,
       type: transaction.type,

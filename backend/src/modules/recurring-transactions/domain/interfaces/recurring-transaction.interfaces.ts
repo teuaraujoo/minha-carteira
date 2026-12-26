@@ -79,6 +79,7 @@ export interface RecurringTransactionPaginationQuery extends RecurringTransactio
 export interface RecurringTransactionListSummary {
   activeCount: number;
   inactiveCount: number;
+  closedCount: number;
   totalActiveIncome: number;
   totalActiveExpense: number;
 }

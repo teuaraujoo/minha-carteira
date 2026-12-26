@@ -33,6 +33,7 @@ import {
 import { AccountFormDialog } from "@/components/accounts/account-form-dialog";
 import { AccountMetricCard } from "@/components/accounts/account-metric-card";
 import { AccountWalletCard } from "@/components/accounts/account-wallet-card";
+import { RecurringOriginBadge } from "@/components/transactions/recurring-origin-badge";
 import { TransactionFormDialog } from "@/components/transactions/transaction-form-dialog";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import { Badge } from "@/components/ui/badge";
@@ -788,9 +789,16 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
                             )}
                           </span>
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-medium text-foreground">
-                              {tx.description}
-                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p className="truncate text-sm font-medium text-foreground">
+                                {tx.description}
+                              </p>
+                              <RecurringOriginBadge
+                                compact
+                                recurringTransactionId={tx.recurringTransactionId}
+                                recurrenceOccurrenceDate={tx.recurrenceOccurrenceDate}
+                              />
+                            </div>
                             <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                               <span
                                 className="inline-flex size-4 shrink-0 items-center justify-center rounded text-white"
@@ -875,7 +883,14 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
                                 <ArrowDownLeft className="size-3.5" aria-hidden="true" />
                               )}
                             </span>
-                            <span>{tx.description}</span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span>{tx.description}</span>
+                              <RecurringOriginBadge
+                                compact
+                                recurringTransactionId={tx.recurringTransactionId}
+                                recurrenceOccurrenceDate={tx.recurrenceOccurrenceDate}
+                              />
+                            </div>
                           </div>
                         </td>
                         <td className="py-3 pr-3 text-muted-foreground">

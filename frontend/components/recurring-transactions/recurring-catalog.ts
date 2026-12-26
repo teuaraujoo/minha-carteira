@@ -45,7 +45,7 @@ const FREQUENCY_UNIT_BY_VALUE = new Map<RecurringFrequency, FrequencyUnitOption>
 
 export const RECURRING_STATUS_META: Record<
   RecurringTransactionStatus,
-  { label: string; badgeVariant: "success" | "warning" }
+  { label: string; badgeVariant: "success" | "warning" | "muted" }
 > = {
   ACTIVE: {
     label: "Ativa",
@@ -54,6 +54,10 @@ export const RECURRING_STATUS_META: Record<
   INACTIVE: {
     label: "Inativa",
     badgeVariant: "warning",
+  },
+  CLOSED: {
+    label: "Encerrada",
+    badgeVariant: "muted",
   },
 };
 
@@ -144,4 +148,74 @@ export function extractCivilDateDay(dateString: string): number | null {
   if (!match) return null;
   const day = Number.parseInt(match[3], 10);
   return Number.isFinite(day) ? day : null;
+}
+
+function getDaysInCivilMonth(year: number, month1Based: number): number {
+  return new Date(Date.UTC(year, month1Based, 0)).getUTCDate();
+}
+
+function formatUtcCivilKey(date: Date): string {
+  const year = String(date.getUTCFullYear()).padStart(4, "0");
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(date.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Calcula prévia da próxima data de ocorrência preservando a âncora civil de `startDate`,
+ * espelhando a lógica de agenda do backend.
+ */
+export function previewNextOccurrenceDate(params: {
+  frequency: RecurringFrequency;
+  interval: number;
+  startDate: string;
+  currentOccurrenceDate: string;
+}): string {
+  const startMatch = ISO_CIVIL_DATE_PATTERN.exec(params.startDate.trim());
+  const currentMatch = ISO_CIVIL_DATE_PATTERN.exec(
+    params.currentOccurrenceDate.trim(),
+  );
+  if (!startMatch || !currentMatch) {
+    return params.currentOccurrenceDate;
+  }
+
+  const startMonth = Number.parseInt(startMatch[2], 10);
+  const startDay = Number.parseInt(startMatch[3], 10);
+  const currentYear = Number.parseInt(currentMatch[1], 10);
+  const currentMonth = Number.parseInt(currentMatch[2], 10);
+  const currentDay = Number.parseInt(currentMatch[3], 10);
+  const step = Math.max(1, Math.trunc(params.interval));
+
+  switch (params.frequency) {
+    case "DAILY": {
+      return formatUtcCivilKey(
+        new Date(Date.UTC(currentYear, currentMonth - 1, currentDay + step)),
+      );
+    }
+    case "WEEKLY": {
+      return formatUtcCivilKey(
+        new Date(
+          Date.UTC(currentYear, currentMonth - 1, currentDay + step * 7),
+        ),
+      );
+    }
+    case "MONTHLY": {
+      const totalMonths = currentYear * 12 + (currentMonth - 1) + step;
+      const targetYear = Math.floor(totalMonths / 12);
+      const targetMonth = (totalMonths % 12) + 1;
+      const clampedDay = Math.min(
+        startDay,
+        getDaysInCivilMonth(targetYear, targetMonth),
+      );
+      return `${String(targetYear).padStart(4, "0")}-${String(targetMonth).padStart(2, "0")}-${String(clampedDay).padStart(2, "0")}`;
+    }
+    case "YEARLY": {
+      const targetYear = currentYear + step;
+      const clampedDay = Math.min(
+        startDay,
+        getDaysInCivilMonth(targetYear, startMonth),
+      );
+      return `${String(targetYear).padStart(4, "0")}-${String(startMonth).padStart(2, "0")}-${String(clampedDay).padStart(2, "0")}`;
+    }
+  }
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 
 import { PENDING_DUE_STATE_META } from "@/components/dashboard/dashboard-catalog";
+import { RecurringOriginBadge } from "@/components/transactions/recurring-origin-badge";
 import { formatTransactionDate } from "@/components/transactions/transaction-catalog";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -108,6 +109,11 @@ export function DashboardPendingCard({
                         <Badge variant={dueMeta.badgeVariant}>
                           {dueMeta.label}
                         </Badge>
+                        <RecurringOriginBadge
+                          compact
+                          recurringTransactionId={item.recurringTransactionId}
+                          recurrenceOccurrenceDate={item.recurrenceOccurrenceDate}
+                        />
                       </div>
                       <p className="truncate text-xs text-muted-foreground">
                         {formatTransactionDate(item.transactionDate)} ·{" "}

@@ -138,6 +138,8 @@ test("DashboardService orquestra repositório e BudgetsService em paralelo com i
         categoryId: "cat-1",
         categoryName: "Moradia",
         categoryColor: "#015363",
+        recurringTransactionId: null,
+        recurrenceOccurrenceDate: null,
       },
       {
         id: "tx-p2",
@@ -151,6 +153,8 @@ test("DashboardService orquestra repositório e BudgetsService em paralelo com i
         categoryId: null,
         categoryName: null,
         categoryColor: null,
+        recurringTransactionId: null,
+        recurrenceOccurrenceDate: null,
       },
       {
         id: "tx-p3",
@@ -164,6 +168,8 @@ test("DashboardService orquestra repositório e BudgetsService em paralelo com i
         categoryId: "cat-2",
         categoryName: "Saúde",
         categoryColor: "#16A34A",
+        recurringTransactionId: null,
+        recurrenceOccurrenceDate: null,
       },
     ],
   });
@@ -181,6 +187,8 @@ test("DashboardService orquestra repositório e BudgetsService em paralelo com i
       categoryId: "cat-3",
       categoryName: "Alimentação",
       categoryColor: "#00C7C4",
+      recurringTransactionId: null,
+      recurrenceOccurrenceDate: null,
     },
   ]);
 
@@ -393,6 +401,8 @@ test("PrismaDashboardRepository filtra por userId, deletedAt null e usa Prisma.s
             transactionDate: new Date("2026-12-05T00:00:00.000Z"),
             accountId: "acc-1",
             categoryId: null,
+            recurringTransactionId: null,
+            recurrenceOccurrenceDate: null,
             account: { name: "Principal" },
             category: null,
           },

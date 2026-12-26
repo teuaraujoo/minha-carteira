@@ -15,6 +15,7 @@ import {
   Check,
   CheckCheck,
   Loader2,
+  Repeat,
   ShieldCheck,
   Trash2,
   Trophy,
@@ -83,6 +84,11 @@ function resolveNotificationVisual(notification: NotificationDto): {
       return {
         Icon: Users,
         badgeClass: "bg-[#00C7C4]/15 text-[#015363] dark:text-[#00C7C4]",
+      };
+    case "RECURRING_TRANSACTION_GENERATED":
+      return {
+        Icon: Repeat,
+        badgeClass: "bg-primary/15 text-primary",
       };
     case "PASSWORD_CHANGED":
       return {

@@ -6,8 +6,11 @@ import { Eye, EyeOff, Plus, RotateCcw, Search } from "lucide-react";
 import toast from "react-hot-toast";
 
 import { AccountMetricCard } from "@/components/accounts/account-metric-card";
+import { useNotifications } from "@/components/notifications/notifications-provider";
+import { RecurringProcessNowDialog } from "@/components/recurring-transactions/recurring-process-now-dialog";
 import { RecurringTransactionFormDialog } from "@/components/recurring-transactions/recurring-transaction-form-dialog";
 import { RecurringTransactionsGrid } from "@/components/recurring-transactions/recurring-transactions-grid";
+import { queryKeys } from "@/lib/query-keys";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -73,6 +76,7 @@ const PAGE_SIZE = 50;
 export default function RecurringTransactionsPage() {
   const hideValues = useHideValuesPreference();
   const queryClient = useQueryClient();
+  const { fetchNotifications } = useNotifications();
 
   const { accounts } = useAccountsQuery();
   const { categories } = useCategoriesQuery();
@@ -87,6 +91,7 @@ export default function RecurringTransactionsPage() {
     totalPages: 1,
     activeCount: 0,
     inactiveCount: 0,
+    closedCount: 0,
     totalActiveIncome: 0,
     totalActiveExpense: 0,
   });
@@ -114,6 +119,8 @@ export default function RecurringTransactionsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [recurringToEdit, setRecurringToEdit] =
     useState<RecurringTransactionDto | null>(null);
+  const [recurringToProcessNow, setRecurringToProcessNow] =
+    useState<RecurringTransactionDto | null>(null);
   const [pendingStatusId, setPendingStatusId] = useState<string | null>(null);
   const [recurringToDelete, setRecurringToDelete] =
     useState<RecurringTransactionDto | null>(null);
@@ -133,6 +140,36 @@ export default function RecurringTransactionsPage() {
     setRefreshTick((prev) => prev + 1);
     void invalidateOnboarding(queryClient);
   }, [queryClient]);
+
+  const invalidateRelatedCaches = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all });
+    void fetchNotifications(true, true);
+  }, [queryClient, fetchNotifications]);
+
+  const handleSavedRecurring = useCallback(() => {
+    invalidateRelatedCaches();
+    reloadRecurringTransactions();
+  }, [invalidateRelatedCaches, reloadRecurringTransactions]);
+
+  const handleProcessedNow = useCallback(() => {
+    invalidateRelatedCaches();
+    if (
+      statusFilter === "ACTIVE" &&
+      recurringTransactions.length <= 1 &&
+      page > 1
+    ) {
+      setPage((prev) => Math.max(1, prev - 1));
+    } else {
+      reloadRecurringTransactions();
+    }
+  }, [
+    invalidateRelatedCaches,
+    page,
+    recurringTransactions.length,
+    reloadRecurringTransactions,
+    statusFilter,
+  ]);
 
   useEffect(() => {
     let active = true;
@@ -316,6 +353,12 @@ export default function RecurringTransactionsPage() {
                       {meta.inactiveCount === 1 ? "inativa" : "inativas"}
                     </Badge>
                   ) : null}
+                  {meta.closedCount > 0 ? (
+                    <Badge variant="outline">
+                      {meta.closedCount}{" "}
+                      {meta.closedCount === 1 ? "encerrada" : "encerradas"}
+                    </Badge>
+                  ) : null}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -352,6 +395,7 @@ export default function RecurringTransactionsPage() {
                     [
                       { key: "ACTIVE", label: "Ativas" },
                       { key: "INACTIVE", label: "Inativas" },
+                      { key: "CLOSED", label: "Encerradas" },
                       { key: "ALL", label: "Todas" },
                     ] as const
                   ).map((option) => {
@@ -562,9 +606,11 @@ export default function RecurringTransactionsPage() {
           hasActiveFilters={hasActiveFilters}
           isLoading={isLoading}
           pendingStatusId={pendingStatusId}
+          pendingProcessNowId={recurringToProcessNow?.id ?? null}
           onCreateClick={openCreateDialog}
           onEditRecurring={openEditDialog}
           onToggleStatus={handleToggleStatus}
+          onProcessNow={setRecurringToProcessNow}
           onRequestDelete={setRecurringToDelete}
           onClearFilters={clearFilters}
         />
@@ -614,7 +660,30 @@ export default function RecurringTransactionsPage() {
           recurringToEdit={recurringToEdit}
           accounts={accounts}
           categories={categories}
-          onSaved={reloadRecurringTransactions}
+          onSaved={handleSavedRecurring}
+        />
+
+        {/* Modal de confirmação para processamento manual imediato */}
+        <RecurringProcessNowDialog
+          open={Boolean(recurringToProcessNow)}
+          onOpenChange={(nextOpen) => {
+            if (!nextOpen) {
+              setRecurringToProcessNow(null);
+            }
+          }}
+          recurring={recurringToProcessNow}
+          account={
+            recurringToProcessNow?.accountId
+              ? accountsById.get(recurringToProcessNow.accountId)
+              : undefined
+          }
+          category={
+            recurringToProcessNow?.categoryId
+              ? categoriesById.get(recurringToProcessNow.categoryId)
+              : undefined
+          }
+          hideValues={hideValues}
+          onProcessed={handleProcessedNow}
         />
 
         {/* Modal de confirmação para exclusão lógica */}
