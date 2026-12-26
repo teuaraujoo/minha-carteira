@@ -31,6 +31,7 @@ export function createRecurringTransactionsRouter(
   router.patch("/:recurringId", requireCsrf, controller.update);
   router.patch("/:recurringId/deactivate", requireCsrf, controller.deactivate);
   router.patch("/:recurringId/reactivate", requireCsrf, controller.reactivate);
+  router.post("/:recurringId/process-now", requireCsrf, controller.processNow);
   router.delete("/:recurringId", requireCsrf, controller.delete);
 
   return router;

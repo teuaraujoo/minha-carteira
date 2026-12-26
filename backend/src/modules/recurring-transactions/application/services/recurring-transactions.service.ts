@@ -5,15 +5,23 @@ import { AccountStatus } from "../../../accounts/domain/enums/account.enums.js";
 import type { AccountsService } from "../../../accounts/application/services/accounts.service.js";
 import { CategoryStatus } from "../../../categories/domain/enums/category.enums.js";
 import type { CategoriesService } from "../../../categories/application/services/categories.service.js";
+import type { NotificationsService } from "../../../notifications/application/services/notifications.service.js";
+import { TransactionMapper } from "../../../transactions/application/mappers/transaction.mapper.js";
 import { RecurringTransaction } from "../../domain/entities/recurring-transaction.entity.js";
 import {
   RecurringTransactionSortBy,
   RecurringTransactionStatus,
   RecurringTransactionStatusFilter,
   SortOrder,
+  TransactionType,
 } from "../../domain/enums/recurring-transaction.enums.js";
+import type { IRecurringProcessingRepository } from "../../domain/interfaces/recurring-processing.interfaces.js";
 import type { IRecurringTransactionRepository } from "../../domain/interfaces/recurring-transaction-repository.interface.js";
 import type { RecurringTransactionPaginationQuery } from "../../domain/interfaces/recurring-transaction.interfaces.js";
+import {
+  civilDateKeyToUtcDate,
+  getSaoPauloCivilDateKey,
+} from "../../domain/services/recurrence-schedule.calculator.js";
 import type {
   ChangeRecurringTransactionStatusInputDto,
   CreateRecurringTransactionDto,
@@ -21,10 +29,13 @@ import type {
   GetRecurringTransactionByIdInputDto,
   ListRecurringTransactionsQueryDto,
   PaginatedRecurringTransactionsResponseDto,
+  ProcessRecurringTransactionNowInputDto,
+  ProcessRecurringTransactionNowResponseDto,
   RecurringTransactionResponseDto,
   UpdateRecurringTransactionDto,
 } from "../dto/recurring-transaction.dto.js";
 import { RecurringTransactionMapper } from "../mappers/recurring-transaction.mapper.js";
+import { MAX_OCCURRENCES_PER_RULE_PER_RUN } from "./process-due-recurring-transactions.service.js";
 
 export class RecurringTransactionsService {
   constructor(
@@ -32,6 +43,8 @@ export class RecurringTransactionsService {
     private readonly accountsService: AccountsService,
     private readonly categoriesService: CategoriesService,
     private readonly logger: AppLogger,
+    private readonly processingRepository?: IRecurringProcessingRepository,
+    private readonly notificationsService?: NotificationsService,
   ) {}
 
   /** Cria uma regra de transação recorrente validando conta ativa e categoria acessível ativa. */
@@ -58,6 +71,49 @@ export class RecurringTransactionsService {
         operation: "createRecurringTransaction",
       },
     });
+
+    const now = new Date();
+    const todayDate = getSaoPauloCivilDateKey(now);
+    if (this.processingRepository && created.nextRunDate <= todayDate) {
+      try {
+        const outcome = await this.processingRepository.processSingleRule({
+          recurringId: created.id,
+          asOfDate: todayDate,
+          maxOccurrences: MAX_OCCURRENCES_PER_RULE_PER_RUN,
+          now,
+        });
+        if (outcome.occurrenceDatesGenerated.length > 0 && this.notificationsService) {
+          await this.notificationsService.notifyRecurringTransactionGenerated({
+            userId: input.userId,
+            recurringTransactionId: created.id,
+            recurringName: created.name,
+            occurrenceDate:
+              outcome.lastOccurrenceDate ??
+              outcome.occurrenceDatesGenerated[outcome.occurrenceDatesGenerated.length - 1]!,
+            count: outcome.occurrenceDatesGenerated.length,
+            totalAmount: Number((outcome.amount * outcome.occurrenceDatesGenerated.length).toFixed(2)),
+            type: outcome.type,
+          });
+        }
+        const refreshed = await this.recurringTransactionRepository.findByIdAndUserId(
+          created.id,
+          input.userId,
+        );
+        return RecurringTransactionMapper.toDto(refreshed ?? created);
+      } catch (error) {
+        this.logger.warn({
+          event: "recurring_transactions.rule.failed",
+          module: "recurring-transactions",
+          message: "Falha best-effort ao processar imediatamente a recorrência recém-criada.",
+          context: {
+            userId: input.userId,
+            recurringTransactionId: created.id,
+            operation: "createRecurringTransactionImmediateProcess",
+          },
+          error,
+        });
+      }
+    }
 
     return RecurringTransactionMapper.toDto(created);
   }
@@ -136,6 +192,13 @@ export class RecurringTransactionsService {
     }
 
     const recurring = await this.findOwnedOrThrow(input.recurringId, input.userId);
+    if (recurring.status === RecurringTransactionStatus.CLOSED) {
+      throw new AppError({
+        status: 409,
+        code: ErrorCode.CONFLICT,
+        message: "Uma recorrência encerrada não pode ser editada.",
+      });
+    }
     const previousAccountId = recurring.accountId;
     const previousCategoryId = recurring.categoryId;
 
@@ -265,6 +328,71 @@ export class RecurringTransactionsService {
     });
 
     return RecurringTransactionMapper.toDto(updated);
+  }
+
+  /** Processa manualmente a próxima ocorrência ativa gerando transação já confirmada. */
+  async processNow(
+    input: ProcessRecurringTransactionNowInputDto,
+  ): Promise<ProcessRecurringTransactionNowResponseDto> {
+    if (!this.processingRepository) {
+      throw new AppError({
+        status: 500,
+        code: ErrorCode.INTERNAL_ERROR,
+        message: "Serviço de processamento de recorrências indisponível.",
+      });
+    }
+
+    const now = new Date();
+    const todayDate = getSaoPauloCivilDateKey(now);
+    const result = await this.processingRepository.processRuleNow({
+      recurringId: input.recurringId,
+      userId: input.userId,
+      todayDate,
+      now,
+    });
+
+    if (
+      result.transaction.type === TransactionType.EXPENSE &&
+      result.usedCategoryId !== null &&
+      this.notificationsService
+    ) {
+      try {
+        await this.notificationsService.checkBudgetThresholdsForExpense({
+          userId: input.userId,
+          categoryId: result.usedCategoryId,
+          transactionDate: civilDateKeyToUtcDate(todayDate),
+        });
+      } catch (error) {
+        this.logger.warn({
+          event: "notifications.emit-failed",
+          module: "notifications",
+          message: "Falha best-effort ao verificar alertas de orçamento após processamento manual.",
+          context: {
+            userId: input.userId,
+            recurringTransactionId: input.recurringId,
+            operation: "processNow",
+          },
+          error,
+        });
+      }
+    }
+
+    this.logger.info({
+      event: "recurring_transactions.processed_now",
+      module: "recurring-transactions",
+      message: "Ocorrência recorrente processada manualmente.",
+      context: {
+        userId: input.userId,
+        recurringTransactionId: result.recurringTransaction.id,
+        transactionId: result.transaction.id,
+        operation: "processNow",
+      },
+    });
+
+    return {
+      recurringTransaction: RecurringTransactionMapper.toDto(result.recurringTransaction),
+      transaction: TransactionMapper.toDto(result.transaction),
+    };
   }
 
   /** Executa exclusão lógica da regra recorrente mantendo rastreabilidade histórica. */

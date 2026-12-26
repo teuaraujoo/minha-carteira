@@ -120,7 +120,7 @@ export class PrismaRecurringTransactionRepository implements IRecurringTransacti
       status: PrismaRecurringTransactionStatus.ACTIVE,
     };
 
-    const [records, total, activeCount, inactiveCount, activeIncomeAgg, activeExpenseAgg] =
+    const [records, total, activeCount, inactiveCount, closedCount, activeIncomeAgg, activeExpenseAgg] =
       await Promise.all([
         this.prisma.recurringTransaction.findMany({
           where,
@@ -135,6 +135,13 @@ export class PrismaRecurringTransactionRepository implements IRecurringTransacti
             userId: query.userId,
             deletedAt: null,
             status: PrismaRecurringTransactionStatus.INACTIVE,
+          },
+        }),
+        this.prisma.recurringTransaction.count({
+          where: {
+            userId: query.userId,
+            deletedAt: null,
+            status: PrismaRecurringTransactionStatus.CLOSED,
           },
         }),
         this.prisma.recurringTransaction.aggregate({
@@ -155,6 +162,7 @@ export class PrismaRecurringTransactionRepository implements IRecurringTransacti
       summary: {
         activeCount,
         inactiveCount,
+        closedCount,
         totalActiveIncome: decimalToNumber(activeIncomeAgg._sum.amount),
         totalActiveExpense: decimalToNumber(activeExpenseAgg._sum.amount),
       },

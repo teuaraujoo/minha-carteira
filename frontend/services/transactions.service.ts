@@ -31,6 +31,8 @@ export interface TransactionDto {
   id: string;
   accountId: string;
   categoryId: string | null;
+  recurringTransactionId: string | null;
+  recurrenceOccurrenceDate: string | null;
   description: string;
   amount: number;
   type: TransactionKind;

@@ -14,6 +14,7 @@ export type RecurringFrequency = (typeof RecurringFrequency)[keyof typeof Recurr
 export const RecurringTransactionStatus = {
   ACTIVE: "ACTIVE",
   INACTIVE: "INACTIVE",
+  CLOSED: "CLOSED",
 } as const;
 
 export type RecurringTransactionStatus =
@@ -22,6 +23,7 @@ export type RecurringTransactionStatus =
 export const RecurringTransactionStatusFilter = {
   ACTIVE: "ACTIVE",
   INACTIVE: "INACTIVE",
+  CLOSED: "CLOSED",
   ALL: "ALL",
 } as const;
 

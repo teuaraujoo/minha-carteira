@@ -11,6 +11,8 @@ export interface TransactionProps {
   userId: string;
   accountId: string;
   categoryId: string | null;
+  recurringTransactionId?: string | null | undefined;
+  recurrenceOccurrenceDate?: string | null | undefined;
   description: string;
   amount: number;
   type: TransactionType;
@@ -28,6 +30,8 @@ export interface CreateTransactionProps {
   userId: string;
   accountId: string;
   categoryId?: string | null | undefined;
+  recurringTransactionId?: string | null | undefined;
+  recurrenceOccurrenceDate?: string | null | undefined;
   description: string;
   amount: number;
   type: TransactionType;

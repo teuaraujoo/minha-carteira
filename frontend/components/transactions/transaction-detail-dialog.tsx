@@ -10,6 +10,7 @@ import {
   Check,
   FileText,
   Landmark,
+  Repeat,
   Trash2,
 } from "lucide-react";
 
@@ -17,6 +18,7 @@ import {
   formatDisplayCurrency,
   resolveCategoryIcon,
 } from "@/components/accounts/account-catalog";
+import { RecurringOriginBadge } from "@/components/transactions/recurring-origin-badge";
 import { TRANSACTION_STATUS_META } from "@/components/transactions/transaction-catalog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -95,6 +97,10 @@ export function TransactionDetailDialog({
               {isIncome ? "Receita (Entrada)" : "Despesa (Saída)"}
             </Badge>
             <Badge variant={statusMeta.badgeVariant}>{statusMeta.label}</Badge>
+            <RecurringOriginBadge
+              recurringTransactionId={transaction.recurringTransactionId}
+              recurrenceOccurrenceDate={transaction.recurrenceOccurrenceDate}
+            />
           </div>
 
           <DialogTitle className="pt-1 text-xl break-words">
@@ -175,6 +181,25 @@ export function TransactionDetailDialog({
                 <span>{formatLongTransactionDate(transaction.transactionDate)}</span>
               </div>
             </div>
+
+            {transaction.recurringTransactionId ? (
+              <div className="rounded-xl border border-border/80 bg-background/60 p-3 sm:col-span-2">
+                <p className="text-xs font-medium text-muted-foreground">
+                  Origem recorrente
+                </p>
+                <div className="mt-1.5 flex items-center gap-2 text-sm font-medium text-foreground">
+                  <Repeat
+                    className="size-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {transaction.recurrenceOccurrenceDate
+                      ? `Ocorrência prevista em ${formatLongTransactionDate(transaction.recurrenceOccurrenceDate)}`
+                      : "Gerado por regra recorrente"}
+                  </span>
+                </div>
+              </div>
+            ) : null}
           </div>
 
           {/* Observação (notes) */}
