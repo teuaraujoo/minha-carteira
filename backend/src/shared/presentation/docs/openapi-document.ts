@@ -201,6 +201,7 @@ function buildComponentSchemas(): Record<string, OpenApiSchemaObject> {
         startDate: { type: "string", format: "date" },
         endDate: nullableString(),
         nextRunDate: { type: "string", format: "date" },
+        pendingOccurrenceDate: nullableString(),
         inactivatedAt: nullableString(),
         createdAt: { type: "string", format: "date-time" },
         updatedAt: { type: "string", format: "date-time" },

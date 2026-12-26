@@ -99,7 +99,9 @@ export class RecurringTransactionsService {
           created.id,
           input.userId,
         );
-        return RecurringTransactionMapper.toDto(refreshed ?? created);
+        const finalEntity = refreshed ?? created;
+        const pendingDate = await this.resolvePendingOccurrenceDate(input.userId, finalEntity.id);
+        return RecurringTransactionMapper.toDto(finalEntity, pendingDate);
       } catch (error) {
         this.logger.warn({
           event: "recurring_transactions.rule.failed",
@@ -148,9 +150,15 @@ export class RecurringTransactionsService {
       { page: input.page, pageSize: input.pageSize, offset: input.offset },
       result.total,
     );
+    const pendingDatesByRuleId = await this.resolvePendingOccurrenceDatesMap(
+      input.userId,
+      result.items.map((item) => item.id),
+    );
 
     return {
-      items: result.items.map(RecurringTransactionMapper.toDto),
+      items: result.items.map((item) =>
+        RecurringTransactionMapper.toDto(item, pendingDatesByRuleId.get(item.id) ?? null),
+      ),
       meta: {
         ...pagination,
         ...result.summary,
@@ -163,7 +171,8 @@ export class RecurringTransactionsService {
     input: GetRecurringTransactionByIdInputDto,
   ): Promise<RecurringTransactionResponseDto> {
     const recurring = await this.findOwnedOrThrow(input.recurringId, input.userId);
-    return RecurringTransactionMapper.toDto(recurring);
+    const pendingDate = await this.resolvePendingOccurrenceDate(input.userId, recurring.id);
+    return RecurringTransactionMapper.toDto(recurring, pendingDate);
   }
 
   /** Atualiza os dados de uma regra recorrente não excluída, revalidando vínculos quando alterados. */
@@ -389,8 +398,16 @@ export class RecurringTransactionsService {
       },
     });
 
+    const pendingDate = await this.resolvePendingOccurrenceDate(
+      input.userId,
+      result.recurringTransaction.id,
+    );
+
     return {
-      recurringTransaction: RecurringTransactionMapper.toDto(result.recurringTransaction),
+      recurringTransaction: RecurringTransactionMapper.toDto(
+        result.recurringTransaction,
+        pendingDate,
+      ),
       transaction: TransactionMapper.toDto(result.transaction),
     };
   }
@@ -422,6 +439,27 @@ export class RecurringTransactionsService {
         operation: "deleteRecurringTransaction",
       },
     });
+  }
+
+  private async resolvePendingOccurrenceDate(
+    userId: string,
+    recurringId: string,
+  ): Promise<string | null> {
+    const map = await this.resolvePendingOccurrenceDatesMap(userId, [recurringId]);
+    return map.get(recurringId) ?? null;
+  }
+
+  private async resolvePendingOccurrenceDatesMap(
+    userId: string,
+    recurringIds: string[],
+  ): Promise<Map<string, string>> {
+    if (
+      !this.processingRepository?.findPendingOccurrenceDatesByRuleIds ||
+      recurringIds.length === 0
+    ) {
+      return new Map();
+    }
+    return this.processingRepository.findPendingOccurrenceDatesByRuleIds(userId, recurringIds);
   }
 
   private async findOwnedOrThrow(

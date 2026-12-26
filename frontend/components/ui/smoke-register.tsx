@@ -233,7 +233,7 @@ export function SmokeRegister({
       });
 
       clearPendingAuthSession();
-      router.replace("/accounts");
+      router.replace("/");
     } catch (error) {
       setStatusMessage(
         error instanceof ApiClientError

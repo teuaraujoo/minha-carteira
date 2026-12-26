@@ -76,4 +76,9 @@ export interface IRecurringProcessingRepository {
     todayDate: string;
     now: Date;
   }): Promise<ProcessRuleNowResult>;
+
+  findPendingOccurrenceDatesByRuleIds?(
+    userId: string,
+    recurringIds: string[],
+  ): Promise<Map<string, string>>;
 }

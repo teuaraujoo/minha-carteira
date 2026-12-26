@@ -344,10 +344,18 @@ test("PrismaRecurringProcessingRepository.processRuleNow cria transação CONFIR
           })) as never,
         },
         transaction: {
-          findFirst: (async () => existingTx) as never,
+          findFirst: (async (args: { where?: Record<string, unknown> }) => {
+            if (args?.where?.status === "PENDING") {
+              return null;
+            }
+            return existingTx;
+          }) as never,
           create: (async (args: { data: Record<string, unknown> }) => {
             createdTransactions.push(args.data);
             return args.data;
+          }) as never,
+          update: (async () => {
+            throw new Error("update não deveria ser chamado sem pendente");
           }) as never,
         },
         account: {
@@ -390,4 +398,112 @@ test("PrismaRecurringProcessingRepository.processRuleNow cria transação CONFIR
     repo.processRuleNow({ recurringId: ruleRecord.id, userId: "user-1", todayDate: "2026-12-25", now }),
     (err: unknown) => err instanceof AppError && err.status === 409,
   );
+});
+
+test("PrismaRecurringProcessingRepository.processRuleNow confirma transação PENDING existente sem criar duplicata nem avançar nextRunDate", async () => {
+  const accountUpdates: Array<Record<string, unknown>> = [];
+  const updatedTransactions: Array<Record<string, unknown>> = [];
+  let createdCount = 0;
+  let updatedRuleCount = 0;
+
+  const ruleRecord = {
+    id: "22222222-2222-4222-8222-222222222222",
+    userId: "user-1",
+    accountId: "acc-1",
+    categoryId: "cat-1",
+    name: "Academia",
+    description: "Plano semanal",
+    amount: "120.00",
+    type: "EXPENSE",
+    frequency: RecurringFrequency.WEEKLY,
+    interval: 1,
+    startDate: new Date("2026-12-26T00:00:00.000Z"),
+    endDate: new Date("2027-01-26T00:00:00.000Z"),
+    nextRunDate: new Date("2027-01-02T00:00:00.000Z"),
+    status: RecurringTransactionStatus.ACTIVE,
+    inactivatedAt: null,
+    deletedAt: null,
+    createdAt: new Date("2026-12-26T10:00:00.000Z"),
+    updatedAt: new Date("2026-12-26T10:00:00.000Z"),
+    account: { id: "acc-1", status: "ACTIVE" },
+    category: { id: "cat-1", status: "ACTIVE" },
+  };
+
+  const pendingTx = {
+    id: "33333333-3333-4333-8333-333333333333",
+    userId: "user-1",
+    accountId: "acc-1",
+    categoryId: "cat-1",
+    recurringTransactionId: ruleRecord.id,
+    recurrenceOccurrenceDate: new Date("2026-12-26T00:00:00.000Z"),
+    description: "Academia",
+    amount: "120.00",
+    type: "EXPENSE",
+    status: "PENDING",
+    transactionDate: new Date("2026-12-26T00:00:00.000Z"),
+    notes: "Plano semanal",
+    confirmedAt: null,
+    createdAt: new Date("2026-12-26T10:00:00.000Z"),
+    updatedAt: new Date("2026-12-26T10:00:00.000Z"),
+    deletedAt: null,
+    account: { id: "acc-1", status: "ACTIVE" },
+  };
+
+  const prismaClient: PrismaRecurringProcessingClient = {
+    $queryRaw: (async () => []) as unknown as PrismaRecurringProcessingClient["$queryRaw"],
+    async $transaction<T>(fn: (tx: Parameters<PrismaRecurringProcessingClient["$transaction"]>[0] extends (a: infer A) => unknown ? A : never) => Promise<T>): Promise<T> {
+      return fn({
+        $queryRaw: (async () => [{ id: ruleRecord.id }]) as unknown as PrismaRecurringProcessingClient["$queryRaw"],
+        recurringTransaction: {
+          findUnique: (async () => ruleRecord) as never,
+          findFirst: (async () => ruleRecord) as never,
+          update: (async () => {
+            updatedRuleCount += 1;
+            return ruleRecord;
+          }) as never,
+        },
+        transaction: {
+          findFirst: (async (args: { where?: Record<string, unknown> }) => {
+            if (args?.where?.status === "PENDING") {
+              return pendingTx;
+            }
+            return null;
+          }) as never,
+          create: (async () => {
+            createdCount += 1;
+            throw new Error("não deve criar nova transação quando existe PENDING");
+          }) as never,
+          update: (async (args: { data: Record<string, unknown> }) => {
+            updatedTransactions.push(args.data);
+            return { ...pendingTx, ...args.data };
+          }) as never,
+        },
+        account: {
+          update: (async (args: { data: Record<string, unknown> }) => {
+            accountUpdates.push(args.data);
+            return {};
+          }) as never,
+        },
+      });
+    },
+  };
+
+  const repo = new PrismaRecurringProcessingRepository(prismaClient);
+  const now = new Date("2026-12-26T18:00:00.000Z");
+  const outcome = await repo.processRuleNow({
+    recurringId: ruleRecord.id,
+    userId: "user-1",
+    todayDate: "2026-12-26",
+    now,
+  });
+
+  assert.equal(createdCount, 0);
+  assert.equal(updatedRuleCount, 0);
+  assert.equal(updatedTransactions.length, 1);
+  assert.equal(outcome.transaction.id, pendingTx.id);
+  assert.equal(outcome.transaction.status, "CONFIRMED");
+  assert.equal(outcome.transaction.transactionDate, "2026-12-26");
+  assert.equal(outcome.processedOccurrenceDate, "2026-12-26");
+  assert.equal(outcome.recurringTransaction.nextRunDate, "2027-01-02");
+  assert.deepEqual(accountUpdates[0]?.currentBalance, { decrement: "120.00" });
 });

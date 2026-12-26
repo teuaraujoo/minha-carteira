@@ -54,6 +54,9 @@ export function RecurringProcessNowDialog({
 
   const isIncome = recurring.type === "INCOME";
   const accountActive = Boolean(account && account.status === "ACTIVE");
+  const pendingOccurrenceDate = recurring.pendingOccurrenceDate ?? null;
+  const hasPendingOccurrence = pendingOccurrenceDate !== null;
+  const targetOccurrenceDate = pendingOccurrenceDate ?? recurring.nextRunDate;
   const candidateNext = previewNextOccurrenceDate({
     frequency: recurring.frequency,
     interval: recurring.interval,
@@ -61,7 +64,9 @@ export function RecurringProcessNowDialog({
     currentOccurrenceDate: recurring.nextRunDate,
   });
   const willCloseRule =
-    recurring.endDate !== null && candidateNext > recurring.endDate;
+    !hasPendingOccurrence &&
+    recurring.endDate !== null &&
+    candidateNext > recurring.endDate;
 
   const handleConfirm = async () => {
     if (isSubmitting || !accountActive) return;
@@ -69,7 +74,9 @@ export function RecurringProcessNowDialog({
     try {
       const result = await recurringTransactionsService.processNow(recurring.id);
       toast.success(
-        `Ocorrência de "${recurring.name}" confirmada e saldo atualizado.`,
+        hasPendingOccurrence
+          ? `Ocorrência pendente de "${recurring.name}" confirmada e saldo atualizado.`
+          : `Ocorrência de "${recurring.name}" confirmada e saldo atualizado.`,
       );
       onOpenChange(false);
       onProcessed(result);
@@ -105,12 +112,25 @@ export function RecurringProcessNowDialog({
             </Badge>
           </div>
           <DialogTitle className="pt-1">
-            Processar ocorrência agora?
+            {hasPendingOccurrence
+              ? "Confirmar ocorrência pendente agora?"
+              : "Processar ocorrência agora?"}
           </DialogTitle>
           <DialogDescription>
-            Confirme para lançar imediatamente a ocorrência atual de{" "}
-            <strong className="text-foreground">{recurring.name}</strong> com
-            impacto direto no saldo da conta.
+            {hasPendingOccurrence ? (
+              <>
+                A ocorrência pendente de{" "}
+                <strong className="text-foreground">{recurring.name}</strong> será
+                efetivada como confirmada hoje com impacto imediato no saldo, sem
+                gerar duplicidade.
+              </>
+            ) : (
+              <>
+                Confirme para lançar imediatamente a ocorrência atual de{" "}
+                <strong className="text-foreground">{recurring.name}</strong> com
+                impacto direto no saldo da conta.
+              </>
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -146,10 +166,12 @@ export function RecurringProcessNowDialog({
 
             <div className="min-w-0">
               <dt className="text-[11px] font-medium text-muted-foreground">
-                Ocorrência processada
+                {hasPendingOccurrence
+                  ? "Ocorrência pendente"
+                  : "Ocorrência processada"}
               </dt>
               <dd className="mt-0.5 text-xs font-semibold text-foreground tabular-nums">
-                {formatCivilDate(recurring.nextRunDate)}
+                {formatCivilDate(targetOccurrenceDate)}
               </dd>
             </div>
 
@@ -170,9 +192,11 @@ export function RecurringProcessNowDialog({
                 Agenda após processamento
               </dt>
               <dd className="mt-0.5 text-xs font-semibold text-primary">
-                {willCloseRule
-                  ? "Regra atingirá a data final e será marcada como Encerrada."
-                  : `Próxima ocorrência passará para ${formatCivilDate(candidateNext)}.`}
+                {hasPendingOccurrence
+                  ? `A transação pendente será confirmada e a próxima ocorrência permanece em ${formatCivilDate(recurring.nextRunDate)}.`
+                  : willCloseRule
+                    ? "Regra atingirá a data final e será marcada como Encerrada."
+                    : `Próxima ocorrência passará para ${formatCivilDate(candidateNext)}.`}
               </dd>
             </div>
           </dl>
@@ -183,9 +207,19 @@ export function RecurringProcessNowDialog({
               aria-hidden="true"
             />
             <p className="leading-relaxed">
-              A transação será registrada com a data de hoje e status{" "}
-              <strong className="text-foreground">Confirmada</strong>,
-              atualizando imediatamente o saldo da conta vinculada.
+              {hasPendingOccurrence ? (
+                <>
+                  A transação pendente será atualizada para a data de hoje com
+                  status <strong className="text-foreground">Confirmada</strong>,
+                  atualizando imediatamente o saldo da conta vinculada.
+                </>
+              ) : (
+                <>
+                  A transação será registrada com a data de hoje e status{" "}
+                  <strong className="text-foreground">Confirmada</strong>,
+                  atualizando imediatamente o saldo da conta vinculada.
+                </>
+              )}
             </p>
           </div>
 

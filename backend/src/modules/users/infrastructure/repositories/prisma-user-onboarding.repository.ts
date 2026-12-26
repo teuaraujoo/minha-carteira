@@ -1,5 +1,6 @@
 import type { PrismaClient } from "../../../../../generated/prisma/client.js";
 import {
+  AccountStatus as PrismaAccountStatus,
   FriendshipStatus as PrismaFriendshipStatus,
   GroupMemberStatus as PrismaGroupMemberStatus,
   OnboardingGoal as PrismaOnboardingGoal,
@@ -81,7 +82,10 @@ export class PrismaUserOnboardingRepository implements IUserOnboardingRepository
       groupMemberRow,
       friendshipRow,
     ] = await Promise.all([
-      this.prisma.account.findFirst({ where: { userId }, select: { id: true } }),
+      this.prisma.account.findFirst({
+        where: { userId, status: PrismaAccountStatus.ACTIVE },
+        select: { id: true },
+      }),
       this.prisma.transaction.findFirst({
         where: { userId, deletedAt: null },
         select: { id: true },

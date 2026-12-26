@@ -93,6 +93,7 @@ export interface RecurringTransactionResponseDto {
   startDate: string;
   endDate: string | null;
   nextRunDate: string;
+  pendingOccurrenceDate: string | null;
   status: RecurringTransactionStatus;
   inactivatedAt: string | null;
   createdAt: string;

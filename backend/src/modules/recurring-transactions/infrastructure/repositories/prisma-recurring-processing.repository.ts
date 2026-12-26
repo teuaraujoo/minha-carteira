@@ -38,13 +38,14 @@ export interface PrismaRecurringProcessingScope {
     PrismaClient["recurringTransaction"],
     "findUnique" | "findFirst" | "update"
   >;
-  transaction: Pick<PrismaClient["transaction"], "findFirst" | "create">;
+  transaction: Pick<PrismaClient["transaction"], "findFirst" | "create" | "update">;
   account: Pick<PrismaClient["account"], "update">;
   $queryRaw: PrismaClient["$queryRaw"];
 }
 
 export interface PrismaRecurringProcessingClient {
   $queryRaw: PrismaClient["$queryRaw"];
+  transaction?: Pick<PrismaClient["transaction"], "findMany">;
   $transaction<T>(fn: (tx: PrismaRecurringProcessingScope) => Promise<T>): Promise<T>;
 }
 
@@ -314,6 +315,72 @@ export class PrismaRecurringProcessingRepository implements IRecurringProcessing
           throw conflictError("A conta vinculada à recorrência está inativa.");
         }
 
+        // Se já houver uma transação PENDING não excluída desta recorrência (ex.: gerada na criação ou no cron),
+        // confirma essa ocorrência pendente em vez de criar uma nova transação duplicada na mesma data.
+        const existingPendingTx = await tx.transaction.findFirst({
+          where: {
+            recurringTransactionId: rule.id,
+            userId: params.userId,
+            status: PrismaTransactionStatus.PENDING,
+            deletedAt: null,
+          },
+          include: {
+            account: { select: { id: true, status: true } },
+          },
+          orderBy: [
+            { recurrenceOccurrenceDate: "asc" },
+            { transactionDate: "asc" },
+            { createdAt: "asc" },
+          ],
+        });
+
+        if (existingPendingTx) {
+          if (!existingPendingTx.account || existingPendingTx.account.status !== "ACTIVE") {
+            throw conflictError("A conta vinculada à ocorrência pendente está inativa.");
+          }
+
+          const pendingAmountFixed = decimalToNumber(existingPendingTx.amount).toFixed(2);
+          const pendingType = existingPendingTx.type as TransactionType;
+
+          const confirmedTxRecord = await tx.transaction.update({
+            where: { id: existingPendingTx.id },
+            data: {
+              status: PrismaTransactionStatus.CONFIRMED,
+              confirmedAt: params.now,
+              transactionDate: civilDateKeyToUtcDate(params.todayDate),
+              updatedAt: params.now,
+            },
+          });
+
+          await tx.account.update({
+            where: {
+              id: existingPendingTx.accountId,
+              userId: params.userId,
+              status: PrismaAccountStatus.ACTIVE,
+            },
+            data: {
+              currentBalance:
+                pendingType === TransactionType.INCOME
+                  ? { increment: pendingAmountFixed }
+                  : { decrement: pendingAmountFixed },
+              updatedAt: params.now,
+            },
+          });
+
+          const resolvedOccurrenceDate = formatUtcCivilDateKey(
+            existingPendingTx.recurrenceOccurrenceDate ?? existingPendingTx.transactionDate,
+          );
+
+          return {
+            recurringTransaction: RecurringTransactionMapper.toEntity(
+              rule as RecurringTransactionRecord,
+            ),
+            transaction: TransactionMapper.toEntity(confirmedTxRecord as TransactionRecord),
+            usedCategoryId: confirmedTxRecord.categoryId,
+            processedOccurrenceDate: resolvedOccurrenceDate,
+          };
+        }
+
         const occurrenceDateKey = formatUtcCivilDateKey(rule.nextRunDate);
         const occurrenceUtcDate = civilDateKeyToUtcDate(occurrenceDateKey);
 
@@ -412,6 +479,45 @@ export class PrismaRecurringProcessingRepository implements IRecurringProcessing
       }
       throw error;
     }
+  }
+
+  async findPendingOccurrenceDatesByRuleIds(
+    userId: string,
+    recurringIds: string[],
+  ): Promise<Map<string, string>> {
+    const result = new Map<string, string>();
+    if (!this.prisma.transaction || recurringIds.length === 0) {
+      return result;
+    }
+
+    const rows = await this.prisma.transaction.findMany({
+      where: {
+        userId,
+        recurringTransactionId: { in: recurringIds },
+        status: PrismaTransactionStatus.PENDING,
+        deletedAt: null,
+      },
+      select: {
+        recurringTransactionId: true,
+        recurrenceOccurrenceDate: true,
+        transactionDate: true,
+      },
+      orderBy: [
+        { recurrenceOccurrenceDate: "asc" },
+        { transactionDate: "asc" },
+        { createdAt: "asc" },
+      ],
+    });
+
+    for (const row of rows) {
+      if (!row.recurringTransactionId || result.has(row.recurringTransactionId)) {
+        continue;
+      }
+      const dateSource = row.recurrenceOccurrenceDate ?? row.transactionDate;
+      result.set(row.recurringTransactionId, formatUtcCivilDateKey(dateSource));
+    }
+
+    return result;
   }
 }
 

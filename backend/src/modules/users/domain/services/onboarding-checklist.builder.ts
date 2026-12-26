@@ -112,7 +112,7 @@ export function buildPersonalizedOnboardingChecklist(
   const steps: OnboardingStepItem[] = [
     {
       key: OnboardingStepKey.ACCOUNT_REGISTERED,
-      title: "Criar sua conta no Minha Carteira",
+      title: "Criar seu cadastro no Minha Carteira",
       description: "Seu acesso seguro já está ativo para organizar suas finanças.",
       actionLabel: "Ver configurações",
       actionHref: "/settings",

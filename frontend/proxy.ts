@@ -304,7 +304,7 @@ export async function proxy(request: NextRequest) {
   if (state.kind === "authenticated") {
     if (AUTH_ENTRY_ROUTES.has(pathname)) {
       return applyResponseCookies(
-        NextResponse.redirect(new URL("/accounts", request.url)),
+        NextResponse.redirect(new URL("/", request.url)),
         state.setCookies,
       );
     }
