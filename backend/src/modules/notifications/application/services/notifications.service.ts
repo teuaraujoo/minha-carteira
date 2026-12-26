@@ -44,6 +44,12 @@ function formatMoneyBrl(value: number): string {
   return brlFormatter.format(value);
 }
 
+function formatCivilDateBr(civilDate: string): string {
+  const [year, month, day] = civilDate.split("-");
+  if (!year || !month || !day) return civilDate;
+  return `${day}/${month}/${year}`;
+}
+
 function sanitizeInternalActionUrl(url: string | null | undefined): string | null {
   if (typeof url !== "string") return null;
   const trimmed = url.trim();
@@ -280,6 +286,40 @@ export class NotificationsService {
         error,
       });
     }
+  }
+
+  /** Emite notificação in-app informando a geração automática de lançamentos recorrentes. */
+  async notifyRecurringTransactionGenerated(params: {
+    userId: string;
+    recurringTransactionId: string;
+    recurringName: string;
+    occurrenceDate: string;
+    count: number;
+    totalAmount: number;
+    type: string;
+  }): Promise<void> {
+    const formattedDate = formatCivilDateBr(params.occurrenceDate);
+    const formattedAmount = formatMoneyBrl(params.totalAmount);
+    const isSingle = params.count === 1;
+
+    await this.emit({
+      userId: params.userId,
+      category: NotificationCategory.FINANCE,
+      type: NotificationType.RECURRING_TRANSACTION_GENERATED,
+      title: isSingle ? "Lançamento recorrente gerado" : "Lançamentos recorrentes gerados",
+      message: isSingle
+        ? `"${params.recurringName}" (${formattedDate}) foi lançado como pendente no valor de ${formattedAmount}.`
+        : `${params.count} ocorrências de "${params.recurringName}" (até ${formattedDate}) foram lançadas como pendentes (${formattedAmount}).`,
+      actionUrl: "/transactions",
+      dedupeKey: `recurring-generated:${params.recurringTransactionId}:${params.occurrenceDate}`,
+      metadata: {
+        recurringTransactionId: params.recurringTransactionId,
+        occurrenceDate: params.occurrenceDate,
+        count: params.count,
+        totalAmount: params.totalAmount,
+        type: params.type,
+      },
+    });
   }
 
   async evaluateTimeBasedNotifications(userId: string, now: Date = new Date()): Promise<void> {

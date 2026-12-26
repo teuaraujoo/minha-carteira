@@ -160,31 +160,36 @@ model Category {
 }
 
 model Transaction {
-  id                String             @id @default(uuid()) @db.Uuid
-  userId            String             @map("user_id") @db.Uuid
-  accountId         String             @map("account_id") @db.Uuid
-  categoryId        String?            @map("category_id") @db.Uuid
-  description       String             @db.VarChar(120)
-  amount            Decimal            @db.Decimal(14, 2)
-  type              TransactionType
-  status            TransactionStatus  @default(CONFIRMED)
-  transactionDate   DateTime           @map("transaction_date") @db.Date
-  notes             String?            @db.VarChar(500)
-  confirmedAt       DateTime?          @map("confirmed_at")
-  createdAt         DateTime           @default(now()) @map("created_at")
-  updatedAt         DateTime           @updatedAt @map("updated_at")
-  deletedAt         DateTime?          @map("deleted_at")
-  goalContribution  GoalContribution?
-  groupContribution GroupContribution?
-  account           Account            @relation(fields: [accountId], references: [id])
-  category          Category?          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                       String                @id @default(uuid()) @db.Uuid
+  userId                   String                @map("user_id") @db.Uuid
+  accountId                String                @map("account_id") @db.Uuid
+  categoryId               String?               @map("category_id") @db.Uuid
+  recurringTransactionId   String?               @map("recurring_transaction_id") @db.Uuid
+  recurrenceOccurrenceDate DateTime?             @map("recurrence_occurrence_date") @db.Date
+  description              String                @db.VarChar(120)
+  amount                   Decimal               @db.Decimal(14, 2)
+  type                     TransactionType
+  status                   TransactionStatus     @default(CONFIRMED)
+  transactionDate          DateTime              @map("transaction_date") @db.Date
+  notes                    String?               @db.VarChar(500)
+  confirmedAt              DateTime?             @map("confirmed_at")
+  createdAt                DateTime              @default(now()) @map("created_at")
+  updatedAt                DateTime              @updatedAt @map("updated_at")
+  deletedAt                DateTime?             @map("deleted_at")
+  goalContribution         GoalContribution?
+  groupContribution        GroupContribution?
+  account                  Account               @relation(fields: [accountId], references: [id])
+  category                 Category?             @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  recurringTransaction     RecurringTransaction? @relation(fields: [recurringTransactionId], references: [id], onDelete: SetNull)
+  user                     User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([recurringTransactionId, recurrenceOccurrenceDate], map: "uq_transactions_recurring_occurrence")
   @@index([userId, deletedAt, transactionDate])
   @@index([userId, accountId, deletedAt])
   @@index([userId, categoryId, deletedAt])
   @@index([userId, status, deletedAt])
   @@index([userId, type, deletedAt])
+  @@index([userId, recurringTransactionId, deletedAt])
   @@map("transactions")
 }
 
@@ -361,6 +366,7 @@ model RecurringTransaction {
   account       Account?                   @relation(fields: [accountId], references: [id])
   category      Category?                  @relation(fields: [categoryId], references: [id])
   user          User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions  Transaction[]
 
   @@index([userId, deletedAt, status])
   @@index([userId, deletedAt, nextRunDate])
@@ -541,6 +547,7 @@ enum RecurringFrequency {
 enum RecurringTransactionStatus {
   ACTIVE
   INACTIVE
+  CLOSED
 }
 
 enum NotificationCategory {
@@ -562,5 +569,6 @@ enum NotificationType {
   BUDGET_WARNING_80
   BUDGET_EXCEEDED_100
   TRANSACTION_PENDING_DUE
+  RECURRING_TRANSACTION_GENERATED
   PASSWORD_CHANGED
 }

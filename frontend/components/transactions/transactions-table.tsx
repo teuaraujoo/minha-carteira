@@ -19,6 +19,7 @@ import {
   formatTransactionDate,
   TRANSACTION_STATUS_META,
 } from "@/components/transactions/transaction-catalog";
+import { RecurringOriginBadge } from "@/components/transactions/recurring-origin-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -208,6 +209,12 @@ export function TransactionsTable({
                     {statusMeta.label}
                   </Badge>
 
+                  <RecurringOriginBadge
+                    compact
+                    recurringTransactionId={tx.recurringTransactionId}
+                    recurrenceOccurrenceDate={tx.recurrenceOccurrenceDate}
+                  />
+
                   <span className="ml-auto tabular-nums">
                     {formatTransactionDate(tx.transactionDate)}
                   </span>
@@ -362,7 +369,14 @@ export function TransactionsTable({
                     </span>
 
                     <div className="min-w-0">
-                      <p className="font-medium text-foreground">{tx.description}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-medium text-foreground">{tx.description}</p>
+                        <RecurringOriginBadge
+                          compact
+                          recurringTransactionId={tx.recurringTransactionId}
+                          recurrenceOccurrenceDate={tx.recurrenceOccurrenceDate}
+                        />
+                      </div>
                       {tx.notes ? (
                         <p
                           title={tx.notes}

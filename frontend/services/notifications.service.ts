@@ -16,6 +16,7 @@ export type NotificationType =
   | "BUDGET_WARNING_80"
   | "BUDGET_EXCEEDED_100"
   | "TRANSACTION_PENDING_DUE"
+  | "RECURRING_TRANSACTION_GENERATED"
   | "PASSWORD_CHANGED";
 
 export type NotificationActionType = "FRIEND_REQUEST" | "GROUP_INVITE";

@@ -1,3 +1,4 @@
+import type { TransactionResponseDto } from "../../../transactions/application/dto/transaction.dto.js";
 import type { PaginationMeta } from "../../../../shared/application/contracts/pagination.contract.js";
 import type {
   RecurringFrequency,
@@ -67,6 +68,16 @@ export interface ChangeRecurringTransactionStatusInputDto {
 export interface DeleteRecurringTransactionInputDto {
   userId: string;
   recurringId: string;
+}
+
+export interface ProcessRecurringTransactionNowInputDto {
+  userId: string;
+  recurringId: string;
+}
+
+export interface ProcessRecurringTransactionNowResponseDto {
+  recurringTransaction: RecurringTransactionResponseDto;
+  transaction: TransactionResponseDto;
 }
 
 export interface RecurringTransactionResponseDto {

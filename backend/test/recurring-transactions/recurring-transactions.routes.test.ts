@@ -34,10 +34,13 @@ import {
   RecurringTransactionStatus,
   SortOrder,
   TransactionType,
+  type IRecurringProcessingRepository,
   type IRecurringTransactionRepository,
   type PaginatedRecurringTransactionsResult,
   type RecurringTransactionPaginationQuery,
 } from "../../src/modules/recurring-transactions/index.js";
+import { Transaction } from "../../src/modules/transactions/domain/entities/transaction.entity.js";
+import { TransactionStatus } from "../../src/modules/transactions/domain/enums/transaction.enums.js";
 import type { UserService } from "../../src/modules/users/application/services/users.service.js";
 import { UserStatus } from "../../src/modules/users/domain/enums/users.enums.js";
 import { noopLogger } from "../../src/shared/application/logging/app-logger.js";
@@ -204,6 +207,7 @@ class HttpMemoryRecurringTransactionRepository implements IRecurringTransactionR
 
     const activeItems = owned.filter((i) => i.status === RecurringTransactionStatus.ACTIVE);
     const inactiveItems = owned.filter((i) => i.status === RecurringTransactionStatus.INACTIVE);
+    const closedItems = owned.filter((i) => i.status === RecurringTransactionStatus.CLOSED);
 
     return {
       items: sorted.slice(query.offset, query.offset + query.pageSize),
@@ -211,6 +215,7 @@ class HttpMemoryRecurringTransactionRepository implements IRecurringTransactionR
       summary: {
         activeCount: activeItems.length,
         inactiveCount: inactiveItems.length,
+        closedCount: closedItems.length,
         totalActiveIncome: Number(
           activeItems
             .filter((i) => i.type === TransactionType.INCOME)
@@ -626,5 +631,168 @@ test("fluxo completo HTTP de /api/v1/recurring-transactions: CRUD, filtros, stat
       }),
     });
     assert.equal(threeDecimalsRes.status, 400);
+
+    // Filtro status=CLOSED aceito na query sem erro de validação
+    const closedListRes = await fetch(`${baseUrl}?status=CLOSED`, {
+      headers: { Cookie: ownerCookie },
+    });
+    assert.equal(closedListRes.status, 200);
   });
+});
+
+test("POST /api/v1/recurring-transactions/:recurringId/process-now exige CSRF/auth e retorna 201", async () => {
+  const accountRepo = new HttpMemoryAccountRepository();
+  const categoryRepo = new HttpMemoryCategoryRepository();
+  const recurringRepo = new HttpMemoryRecurringTransactionRepository();
+  const seedRule = RecurringTransaction.create({
+    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    userId: ownerId,
+    accountId: activeAccountId,
+    categoryId: activeCategoryId,
+    name: "Seguro residencial",
+    amount: 199.9,
+    type: TransactionType.EXPENSE,
+    frequency: RecurringFrequency.MONTHLY,
+    startDate: "2026-12-20",
+  });
+  await recurringRepo.create(seedRule);
+
+  const processingRepo: IRecurringProcessingRepository = {
+    findDueRuleBatch: async () => [],
+    processSingleRule: async () => {
+      throw new Error("not used");
+    },
+    processRuleNow: async ({ recurringId, userId, todayDate, now }) => {
+      const rule = await recurringRepo.findByIdAndUserId(recurringId, userId);
+      if (!rule) {
+        throw new AppError({
+          status: 404,
+          code: ErrorCode.NOT_FOUND,
+          message: "Recorrência não encontrada.",
+        });
+      }
+      rule.advanceAfterOccurrence("2027-01-20", now);
+      return {
+        recurringTransaction: rule,
+        transaction: Transaction.create({
+          userId,
+          accountId: activeAccountId,
+          categoryId: activeCategoryId,
+          recurringTransactionId: rule.id,
+          recurrenceOccurrenceDate: "2026-12-20",
+          description: rule.name,
+          amount: rule.amount,
+          type: rule.type,
+          status: TransactionStatus.CONFIRMED,
+          transactionDate: todayDate,
+          now,
+        }),
+        usedCategoryId: activeCategoryId,
+        processedOccurrenceDate: "2026-12-20",
+      };
+    },
+  };
+
+  const accountsService = new AccountsService(accountRepo, noopLogger);
+  const categoriesService = new CategoriesService(categoryRepo, noopLogger);
+  const service = new RecurringTransactionsService(
+    recurringRepo,
+    accountsService,
+    categoriesService,
+    noopLogger,
+    processingRepo,
+  );
+
+  const jwtProvider = new JsonWebTokenProvider(
+    "jwt-secret-para-testes-http-recorrencia-12345",
+    "minha-carteira-api",
+  );
+  const refreshRepo: IRefreshTokenRepository = {
+    save: async () => undefined,
+    findActiveById: async (sessionId) => {
+      if (sessionId === ownerSessionId) return { id: ownerSessionId, userId: ownerId } as never;
+      if (sessionId === otherSessionId) return { id: otherSessionId, userId: otherUserId } as never;
+      return null;
+    },
+    registerUse: async () => undefined,
+    revoke: async () => undefined,
+    revokeAllFromUser: async () => undefined,
+  };
+  const userService = {
+    findActiveUserById: async (userId: string) => ({
+      id: userId,
+      role: "USER",
+      capabilities: [],
+      status: UserStatus.ACTIVE,
+    }),
+  } as unknown as UserService;
+
+  const app = createApp({
+    logger: noopLogger,
+    authRouter: Router(),
+    usersRouter: Router(),
+    recurringTransactionsRouter: createRecurringTransactionsRouter(
+      service,
+      jwtProvider,
+      refreshRepo,
+      userService,
+      [origin],
+    ),
+    allowedOrigins: [origin],
+  });
+
+  const server = app.listen(0, "127.0.0.1");
+  try {
+    await new Promise<void>((resolve) => server.once("listening", resolve));
+    const { port } = server.address() as AddressInfo;
+    const baseUrl = `http://127.0.0.1:${port}/api/v1/recurring-transactions`;
+
+    const ownerAccessToken = await jwtProvider.signAccessToken({
+      userId: ownerId,
+      sessionId: ownerSessionId,
+    });
+    const csrfToken = createCsrfToken();
+    const ownerCookie = `${AUTH_COOKIE_NAMES.access}=${ownerAccessToken}; ${AUTH_COOKIE_NAMES.csrf}=${csrfToken}`;
+
+    const unauthRes = await fetch(`${baseUrl}/${seedRule.id}/process-now`, { method: "POST" });
+    assert.equal(unauthRes.status, 401);
+
+    const noCsrfRes = await fetch(`${baseUrl}/${seedRule.id}/process-now`, {
+      method: "POST",
+      headers: { Origin: origin, Cookie: ownerCookie },
+    });
+    assert.equal(noCsrfRes.status, 403);
+
+    const okRes = await fetch(`${baseUrl}/${seedRule.id}/process-now`, {
+      method: "POST",
+      headers: { Origin: origin, Cookie: ownerCookie, "x-csrf-token": csrfToken },
+    });
+    assert.equal(okRes.status, 201);
+    const body = (await okRes.json()) as {
+      data: {
+        recurringTransaction: { nextRunDate: string };
+        transaction: { status: string; recurringTransactionId: string; recurrenceOccurrenceDate: string };
+      };
+    };
+    assert.equal(body.data.recurringTransaction.nextRunDate, "2027-01-20");
+    assert.equal(body.data.transaction.status, "CONFIRMED");
+    assert.equal(body.data.transaction.recurringTransactionId, seedRule.id);
+    assert.equal(body.data.transaction.recurrenceOccurrenceDate, "2026-12-20");
+
+    const otherToken = await jwtProvider.signAccessToken({
+      userId: otherUserId,
+      sessionId: otherSessionId,
+    });
+    const otherCookie = `${AUTH_COOKIE_NAMES.access}=${otherToken}; ${AUTH_COOKIE_NAMES.csrf}=${csrfToken}`;
+    const notFoundRes = await fetch(`${baseUrl}/${seedRule.id}/process-now`, {
+      method: "POST",
+      headers: { Origin: origin, Cookie: otherCookie, "x-csrf-token": csrfToken },
+    });
+    assert.equal(notFoundRes.status, 404);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve, reject) =>
+      server.close((err) => (err ? reject(err) : resolve())),
+    );
+  }
 });

@@ -61,8 +61,13 @@ import {
   createGroupsRouter,
 } from "../modules/groups/index.js";
 import {
-  RecurringTransactionsService,
+  InProcessBoundedDispatcher,
+  PrismaRecurringProcessingRepository,
   PrismaRecurringTransactionRepository,
+  ProcessDueRecurringTransactionsService,
+  RECURRING_BATCH_CONCURRENCY,
+  RecurringTransactionsScheduler,
+  RecurringTransactionsService,
   createRecurringTransactionsRouter,
 } from "../modules/recurring-transactions/index.js";
 import {
@@ -227,10 +232,23 @@ export function createCompositionRoot() {
     allowedOrigins,
   );
   const recurringTransactionRepository = new PrismaRecurringTransactionRepository(prisma);
+  const recurringProcessingRepository = new PrismaRecurringProcessingRepository(prisma);
   const recurringTransactionsService = new RecurringTransactionsService(
     recurringTransactionRepository,
     accountsService,
     categoriesService,
+    logger,
+    recurringProcessingRepository,
+    notificationsService,
+  );
+  const processDueRecurringTransactionsService = new ProcessDueRecurringTransactionsService(
+    recurringProcessingRepository,
+    new InProcessBoundedDispatcher(RECURRING_BATCH_CONCURRENCY),
+    logger,
+    notificationsService,
+  );
+  const recurringTransactionsScheduler = new RecurringTransactionsScheduler(
+    processDueRecurringTransactionsService,
     logger,
   );
   const recurringTransactionsRouter = createRecurringTransactionsRouter(
@@ -270,7 +288,12 @@ export function createCompositionRoot() {
     logger,
   );
 
-  return { app, logger, inactiveAccountsPurgeScheduler };
+  return {
+    app,
+    logger,
+    inactiveAccountsPurgeScheduler,
+    recurringTransactionsScheduler,
+  };
 }
 
 function requiredEnvironment(name: string): string {

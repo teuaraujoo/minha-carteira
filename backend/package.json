@@ -13,6 +13,7 @@
     "prisma:reset": "tsx prisma/scripts/reset/reset.ts",
     "prisma:test-maintenance": "tsx --test test/prisma/*.test.ts",
     "users:purge-inactive": "tsx prisma/scripts/users/purge-inactive.ts",
+    "recurring:process": "tsx prisma/scripts/recurring-transactions/process-due.ts",
     "prisma:pull": "prisma db pull",
     "postinstall": "prisma skills sync || exit 0"
   },
