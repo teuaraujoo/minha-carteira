@@ -1,7 +1,15 @@
 import { Resend } from "resend";
 import { AppError, ErrorCode } from "../../../presentation/http/app-error.js";
 import type { EmailProvider } from "../../../application/contracts/email-provider.contract.js";
-import type { AccountDeletedEmail, AccountReactivationEmail, FriendRequestEmail, MfaCodeEmail, PasswordChangedEmail, PasswordResetEmail } from "../../../application/interfaces/auth-emails.interfaces.js";
+import type {
+  AccessInviteEmail,
+  AccountDeletedEmail,
+  AccountReactivationEmail,
+  FriendRequestEmail,
+  MfaCodeEmail,
+  PasswordChangedEmail,
+  PasswordResetEmail,
+} from "../../../application/interfaces/auth-emails.interfaces.js";
 import { AuthEmailTemplates, type EmailInlineAttachment } from "./auth-email-templates.js";
 
 export class ResendEmailProvider implements EmailProvider {
@@ -68,6 +76,18 @@ export class ResendEmailProvider implements EmailProvider {
     await this.send({
       to: input.email,
       subject: "Conta excluída definitivamente — Minha Carteira",
+      ...content,
+    });
+  }
+
+  async sendAccessInvite(input: AccessInviteEmail): Promise<void> {
+    const content = await this.templates.accessInvite({
+      loginUrl: input.loginUrl,
+      expiresInHours: input.expiresInHours,
+    });
+    await this.send({
+      to: input.email,
+      subject: "Você foi convidado para o Minha Carteira",
       ...content,
     });
   }
