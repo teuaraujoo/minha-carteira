@@ -31,6 +31,11 @@ function applyThemeToDocument(scheme: ThemeScheme, storedValue: ThemeScheme | nu
   if (meta) {
     meta.setAttribute("content", storedValue ?? "light");
   }
+
+  const themeColor = scheme === "dark" ? "#07111E" : "#F8FAFC";
+  document.querySelectorAll('meta[name="theme-color"]').forEach((element) => {
+    element.setAttribute("content", themeColor);
+  });
 }
 
 export function ThemeToggle() {

@@ -205,7 +205,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <aside
           id="app-navigation"
           className={cn(
-            "fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col overflow-x-hidden overflow-y-auto border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl transition-transform duration-200 ease-out motion-reduce:transition-none",
+            "pt-safe pb-safe fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col overflow-x-hidden overflow-y-auto border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl transition-transform duration-200 ease-out motion-reduce:transition-none",
             "md:sticky md:top-0 md:z-auto md:h-dvh md:max-w-none md:shrink-0 md:translate-x-0 md:shadow-none md:transition-[width]",
             mobileOpen
               ? "translate-x-0 visible"
@@ -325,8 +325,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
 
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-card px-4 md:px-8">
-            <div className="flex min-w-0 items-center gap-2">
+          <header className="pt-safe sticky top-0 z-30 border-b border-border bg-card">
+            <div className="flex h-16 items-center justify-between gap-3 px-4 md:px-8">
+              <div className="flex min-w-0 items-center gap-2">
               <Button
                 variant="ghost"
                 size="icon"
@@ -454,12 +455,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                 ) : null}
               </div>
             </div>
+            </div>
           </header>
 
           <main
             id="main-content"
             tabIndex={-1}
-            className="min-w-0 p-4 pt-4 outline-none md:px-8 md:pb-8 md:pt-6"
+            className="min-w-0 p-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] outline-none md:px-8 md:pb-[calc(2rem+env(safe-area-inset-bottom,0px))] md:pt-6"
           >
             {/* A chave por rota reinicia o fade-in apenas no conteúdo, sem piscar barra lateral ou cabeçalho */}
             <div key={pathname} className="page-fade-in">
@@ -470,6 +472,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
       <Toaster
         position="top-right"
+        containerStyle={{
+          top: "calc(1rem + env(safe-area-inset-top, 0px))",
+        }}
         toastOptions={{
           duration: 3500,
           className:

@@ -7,6 +7,7 @@ export const PUBLIC_ROUTES: readonly string[] = [
   "/forgot-password",
   "/reset-password",
   "/reactivate-account",
+  "/offline",
 ];
 
 const AUTH_ENTRY_ROUTES = new Set(["/login", "/login/mfa", "/register"]);
@@ -346,6 +347,6 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     "/api/v1/:path*",
-    "/((?!api/|_next/static|_next/image|favicon.ico|icon.png|logo.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map)$).*)",
+    "/((?!api/|_next/static|_next/image|favicon.ico|icon.png|logo.png|manifest\\.webmanifest|sw\\.js|apple-icon\\.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|webmanifest)$).*)",
   ],
 };
