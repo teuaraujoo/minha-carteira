@@ -2,6 +2,7 @@ import { AUTH_COOKIE_NAMES } from "../../../modules/auth/presentation/security/a
 import { schemaRef } from "./openapi-helpers.js";
 import type { OpenApiDocument, OpenApiSchemaObject } from "./openapi-types.js";
 import { accountsPaths } from "./paths/accounts.paths.js";
+import { adminPaths } from "./paths/admin.paths.js";
 import { authPaths } from "./paths/auth.paths.js";
 import { budgetsPaths } from "./paths/budgets.paths.js";
 import { categoriesPaths } from "./paths/categories.paths.js";
@@ -409,6 +410,228 @@ function buildComponentSchemas(): Record<string, OpenApiSchemaObject> {
         updatedAt: { type: "string", format: "date-time" },
       },
     },
+    AdminUserSummary: {
+      type: "object",
+      required: ["id", "username", "name", "email"],
+      properties: {
+        id: { type: "string", format: "uuid" },
+        username: { type: "string" },
+        name: { type: "string" },
+        email: { type: "string", format: "email" },
+      },
+    },
+    AdminOverview: {
+      type: "object",
+      required: ["users", "access", "health", "categories"],
+      properties: {
+        users: {
+          type: "object",
+          required: ["total", "active", "inactiveSelf", "suspendedByAdmin", "newLast7Days", "newLast30Days", "onboardingCompletedCount"],
+          properties: {
+            total: { type: "integer" },
+            active: { type: "integer" },
+            inactiveSelf: { type: "integer" },
+            suspendedByAdmin: { type: "integer" },
+            newLast7Days: { type: "integer" },
+            newLast30Days: { type: "integer" },
+            onboardingCompletedCount: { type: "integer" },
+          },
+        },
+        access: {
+          type: "object",
+          required: ["inviteOnlyEnabled", "pendingInvites", "usedInvites", "expiredPendingInvites"],
+          properties: {
+            inviteOnlyEnabled: { type: "boolean" },
+            pendingInvites: { type: "integer" },
+            usedInvites: { type: "integer" },
+            expiredPendingInvites: { type: "integer" },
+          },
+        },
+        health: {
+          type: "object",
+          required: ["openFailuresTotal", "openFailuresLast24h", "openFailuresBySource", "failingRecurringRulesCount", "activeRecurringRulesCount"],
+          properties: {
+            openFailuresTotal: { type: "integer" },
+            openFailuresLast24h: { type: "integer" },
+            openFailuresBySource: {
+              type: "object",
+              properties: {
+                EMAIL: { type: "integer" },
+                NOTIFICATION: { type: "integer" },
+                RECURRING_PROCESSING: { type: "integer" },
+                ACCOUNT_PURGE: { type: "integer" },
+              },
+            },
+            failingRecurringRulesCount: { type: "integer" },
+            activeRecurringRulesCount: { type: "integer" },
+          },
+        },
+        categories: {
+          type: "object",
+          required: ["defaultTotal", "defaultActive"],
+          properties: {
+            defaultTotal: { type: "integer" },
+            defaultActive: { type: "integer" },
+          },
+        },
+      },
+    },
+    AdminSettings: {
+      type: "object",
+      required: ["inviteOnlyEnabled", "updatedAt"],
+      properties: {
+        inviteOnlyEnabled: { type: "boolean" },
+        updatedAt: nullableString(),
+      },
+    },
+    AdminCreatedInvite: {
+      type: "object",
+      required: ["id", "email", "status", "expiresAt", "createdAt"],
+      properties: {
+        id: { type: "string", format: "uuid" },
+        email: { type: "string", format: "email" },
+        status: { type: "string", enum: ["PENDING", "USED", "REVOKED"] },
+        expiresAt: { type: "string", format: "date-time" },
+        createdAt: { type: "string", format: "date-time" },
+      },
+    },
+    AdminInvite: {
+      type: "object",
+      required: ["id", "email", "status", "effectiveStatus", "expiresAt", "createdAt", "updatedAt"],
+      properties: {
+        id: { type: "string", format: "uuid" },
+        email: { type: "string", format: "email" },
+        status: { type: "string" },
+        effectiveStatus: { type: "string", enum: ["PENDING", "USED", "REVOKED", "EXPIRED"] },
+        expiresAt: { type: "string", format: "date-time" },
+        usedAt: nullableString(),
+        revokedAt: nullableString(),
+        createdAt: { type: "string", format: "date-time" },
+        updatedAt: { type: "string", format: "date-time" },
+        invitedBy: { anyOf: [schemaRef("AdminUserSummary"), { type: "null" }] },
+        usedBy: { anyOf: [schemaRef("AdminUserSummary"), { type: "null" }] },
+      },
+    },
+    AdminUserListItem: {
+      type: "object",
+      required: ["id", "username", "name", "email", "phone", "role", "status", "capabilities", "createdAt", "updatedAt"],
+      properties: {
+        id: { type: "string", format: "uuid" },
+        username: { type: "string" },
+        name: { type: "string" },
+        email: { type: "string", format: "email" },
+        phone: { type: "string" },
+        role: { type: "string", enum: ["USER", "ADMIN"] },
+        status: { type: "string", enum: ["ACTIVE", "INACTIVE"] },
+        capabilities: { type: "array", items: { type: "string" } },
+        deactivatedByType: nullableString(),
+        deactivationReason: nullableString(),
+        inactivatedAt: nullableString(),
+        createdAt: { type: "string", format: "date-time" },
+        updatedAt: { type: "string", format: "date-time" },
+      },
+    },
+    AdminUserDetail: {
+      type: "object",
+      required: ["id", "username", "name", "email", "phone", "role", "status", "capabilities", "activeSessionsCount", "counts", "createdAt", "updatedAt"],
+      properties: {
+        id: { type: "string", format: "uuid" },
+        username: { type: "string" },
+        name: { type: "string" },
+        email: { type: "string", format: "email" },
+        phone: { type: "string" },
+        role: { type: "string", enum: ["USER", "ADMIN"] },
+        status: { type: "string", enum: ["ACTIVE", "INACTIVE"] },
+        capabilities: { type: "array", items: { type: "string" } },
+        deactivatedByType: nullableString(),
+        deactivationReason: nullableString(),
+        inactivatedAt: nullableString(),
+        createdAt: { type: "string", format: "date-time" },
+        updatedAt: { type: "string", format: "date-time" },
+        deactivatedBy: { anyOf: [schemaRef("AdminUserSummary"), { type: "null" }] },
+        onboardingCompletedAt: nullableString(),
+        activeSessionsCount: { type: "integer" },
+        counts: {
+          type: "object",
+          required: ["accounts", "transactions", "recurringTransactions"],
+          properties: {
+            accounts: { type: "integer" },
+            transactions: { type: "integer" },
+            recurringTransactions: { type: "integer" },
+          },
+        },
+      },
+    },
+    AdminOperationalFailure: {
+      type: "object",
+      required: ["id", "source", "severity", "operation", "errorMessage", "createdAt"],
+      properties: {
+        id: { type: "string", format: "uuid" },
+        source: { type: "string", enum: ["EMAIL", "NOTIFICATION", "RECURRING_PROCESSING", "ACCOUNT_PURGE"] },
+        severity: { type: "string", enum: ["WARNING", "ERROR"] },
+        operation: { type: "string" },
+        userId: nullableString(),
+        entityType: nullableString(),
+        entityId: nullableString(),
+        errorCode: nullableString(),
+        errorMessage: { type: "string" },
+        metadata: { type: ["object", "null"] },
+        resolvedAt: nullableString(),
+        resolvedByUserId: nullableString(),
+        resolutionNote: nullableString(),
+        createdAt: { type: "string", format: "date-time" },
+        user: { anyOf: [schemaRef("AdminUserSummary"), { type: "null" }] },
+        resolvedBy: { anyOf: [schemaRef("AdminUserSummary"), { type: "null" }] },
+      },
+    },
+    AdminRecurringHealth: {
+      type: "object",
+      required: ["id", "name", "frequency", "interval", "status", "nextRunDate", "consecutiveFailures", "user"],
+      properties: {
+        id: { type: "string", format: "uuid" },
+        name: { type: "string" },
+        frequency: { type: "string" },
+        interval: { type: "integer" },
+        status: { type: "string" },
+        nextRunDate: { type: "string", format: "date" },
+        lastProcessedAt: nullableString(),
+        lastErrorAt: nullableString(),
+        lastErrorMessage: nullableString(),
+        consecutiveFailures: { type: "integer" },
+        user: schemaRef("AdminUserSummary"),
+      },
+    },
+    AdminDefaultCategory: {
+      type: "object",
+      required: ["id", "name", "isDefault", "status", "transactionsCount", "createdAt", "updatedAt"],
+      properties: {
+        id: { type: "string", format: "uuid" },
+        name: { type: "string" },
+        color: nullableString(),
+        icon: nullableString(),
+        isDefault: { type: "boolean" },
+        status: { type: "string", enum: ["ACTIVE", "INACTIVE"] },
+        transactionsCount: { type: "integer" },
+        createdAt: { type: "string", format: "date-time" },
+        updatedAt: { type: "string", format: "date-time" },
+      },
+    },
+    AdminAuditLog: {
+      type: "object",
+      required: ["id", "action", "targetType", "createdAt"],
+      properties: {
+        id: { type: "string", format: "uuid" },
+        actorUserId: nullableString(),
+        action: { type: "string" },
+        targetType: { type: "string" },
+        targetId: nullableString(),
+        reason: nullableString(),
+        metadata: { type: ["object", "null"] },
+        ipAddress: nullableString(),
+        createdAt: { type: "string", format: "date-time" },
+        actor: { anyOf: [schemaRef("AdminUserSummary"), { type: "null" }] },
+      },
+    },
   };
 }
 
@@ -442,6 +665,7 @@ export function buildOpenApiDocument(): OpenApiDocument {
       { name: "Amizades", description: "Rede de amizades e solicitações entre usuários." },
       { name: "Grupos", description: "Grupos financeiros compartilhados, convites, membros e contribuições." },
       { name: "Notificações", description: "Central de notificações in-app e preferências por categoria." },
+      { name: "Admin", description: "Operação administrativa, observabilidade de falhas, convites, usuários e categorias padrão." },
     ],
     paths: {
       ...systemPaths,
@@ -457,6 +681,7 @@ export function buildOpenApiDocument(): OpenApiDocument {
       ...friendshipsPaths,
       ...groupsPaths,
       ...notificationsPaths,
+      ...adminPaths,
     },
     components: {
       securitySchemes: {

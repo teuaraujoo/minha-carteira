@@ -77,6 +77,13 @@ import {
   PrismaNotificationRepository,
   createNotificationsRouter,
 } from "../modules/notifications/index.js";
+import {
+  AdminAuditService,
+  AdminService,
+  PrismaAdminRepository,
+  createAdminRouter,
+} from "../modules/admin/index.js";
+import { JobExecutionLock } from "../shared/application/concurrency/job-execution-lock.js";
 import { createPinoAppLogger } from "../shared/infrastructure/logging/pino-app-logger.js";
 import { PrismaOperationalFailureRecorder } from "../shared/infrastructure/observability/prisma-operational-failure.recorder.js";
 import { createApp } from "./app.js";
@@ -252,6 +259,8 @@ export function createCompositionRoot() {
     recurringProcessingRepository,
     notificationsService,
   );
+  const recurringJobLock = new JobExecutionLock();
+  const purgeJobLock = new JobExecutionLock();
   const processDueRecurringTransactionsService = new ProcessDueRecurringTransactionsService(
     recurringProcessingRepository,
     new InProcessBoundedDispatcher(RECURRING_BATCH_CONCURRENCY),
@@ -262,9 +271,42 @@ export function createCompositionRoot() {
   const recurringTransactionsScheduler = new RecurringTransactionsScheduler(
     processDueRecurringTransactionsService,
     logger,
+    recurringJobLock,
   );
   const recurringTransactionsRouter = createRecurringTransactionsRouter(
     recurringTransactionsService,
+    jwtProvider,
+    refreshTokenRepository,
+    userService,
+    allowedOrigins,
+  );
+  const inactiveAccountPurgeRepository = new PrismaInactiveAccountPurgeRepository(prisma);
+  const purgeInactiveAccountsService = new PurgeInactiveAccountsService(
+    inactiveAccountPurgeRepository,
+    storageService,
+    emailProvider,
+    logger,
+    failureRecorder,
+  );
+  const inactiveAccountsPurgeScheduler = new InactiveAccountsPurgeScheduler(
+    purgeInactiveAccountsService,
+    logger,
+    purgeJobLock,
+  );
+  const adminRepository = new PrismaAdminRepository(prisma);
+  const adminAuditService = new AdminAuditService(adminRepository, logger);
+  const adminService = new AdminService({
+    repository: adminRepository,
+    auditService: adminAuditService,
+    authService,
+    processDueRecurringService: processDueRecurringTransactionsService,
+    purgeInactiveAccountsService,
+    recurringJobLock,
+    purgeJobLock,
+    logger,
+  });
+  const adminRouter = createAdminRouter(
+    adminService,
     jwtProvider,
     refreshTokenRepository,
     userService,
@@ -284,22 +326,10 @@ export function createCompositionRoot() {
     groupsRouter,
     recurringTransactionsRouter,
     notificationsRouter,
+    adminRouter,
     allowedOrigins,
     enableSwagger: isSwaggerEnabledForEnvironment(process.env.NODE_ENV),
   });
-
-  const inactiveAccountPurgeRepository = new PrismaInactiveAccountPurgeRepository(prisma);
-  const purgeInactiveAccountsService = new PurgeInactiveAccountsService(
-    inactiveAccountPurgeRepository,
-    storageService,
-    emailProvider,
-    logger,
-    failureRecorder,
-  );
-  const inactiveAccountsPurgeScheduler = new InactiveAccountsPurgeScheduler(
-    purgeInactiveAccountsService,
-    logger,
-  );
 
   return {
     app,

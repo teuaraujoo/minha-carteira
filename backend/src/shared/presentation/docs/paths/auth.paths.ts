@@ -198,10 +198,18 @@ export const authPaths: Record<string, OpenApiPathItem> = {
       operationId: "getAuthenticatedAuthUser",
       tags: ["Autenticação"],
       summary: "Retorna contexto básico do usuário autenticado",
-      description: "Consulta dados de sessão do usuário autenticado pelos cookies da requisição.",
+      description: "Consulta identificadores da sessão e papel (`role`) do usuário autenticado pelos cookies da requisição.",
       security: authSecurity,
       responses: {
-        200: successResponse("Sessão autenticada válida.", schemaRef("AuthUser")),
+        200: successResponse("Sessão autenticada válida.", {
+          type: "object",
+          required: ["userId", "sessionId", "role"],
+          properties: {
+            userId: { type: "string", format: "uuid" },
+            sessionId: { type: "string", format: "uuid" },
+            role: { type: "string", enum: ["USER", "ADMIN"] },
+          },
+        }),
         ...standardErrorResponses([401, 429]),
       },
     },

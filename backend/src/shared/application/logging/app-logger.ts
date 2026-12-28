@@ -2,6 +2,7 @@ export const LOG_MODULES = [
   "http",
   "server",
   "database",
+  "admin",
   "auth",
   "accounts",
   "categories",
@@ -86,7 +87,9 @@ export type LogEvent =
   | "notifications.emit-failed"
   | "notifications.time-eval-failed"
   | "notifications.preferences.updated"
-  | "observability.failure_record.failed";
+  | "observability.failure_record.failed"
+  | "admin.audit.write_failed"
+  | "admin.action.executed";
 
 export interface ApprovedLogContext {
   operation?: string;

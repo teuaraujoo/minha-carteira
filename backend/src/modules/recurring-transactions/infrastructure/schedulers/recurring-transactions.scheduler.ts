@@ -1,3 +1,4 @@
+import { JobExecutionLock } from "../../../../shared/application/concurrency/job-execution-lock.js";
 import type { AppLogger } from "../../../../shared/application/logging/app-logger.js";
 import type { ProcessDueRecurringTransactionsService } from "../../application/services/process-due-recurring-transactions.service.js";
 import { SAO_PAULO_TIMEZONE } from "../../domain/services/recurrence-schedule.calculator.js";
@@ -34,12 +35,12 @@ export function getSaoPauloDailyClockParts(now: Date): {
 /** Agendador diário às 03h (America/Sao_Paulo) para varredura de recorrências vencidas. */
 export class RecurringTransactionsScheduler {
   private timer: ReturnType<typeof setInterval> | null = null;
-  private isRunning = false;
   private lastRunDateKey: string | null = null;
 
   constructor(
     private readonly processDueService: Pick<ProcessDueRecurringTransactionsService, "execute">,
     private readonly logger: AppLogger,
+    private readonly executionLock: JobExecutionLock = new JobExecutionLock(),
   ) {}
 
   start(): void {
@@ -64,14 +65,14 @@ export class RecurringTransactionsScheduler {
   }
 
   async runIfDue(now: Date = new Date()): Promise<boolean> {
-    if (this.isRunning) return false;
+    if (this.executionLock.isRunning) return false;
 
     const { dateKey, hour } = getSaoPauloDailyClockParts(now);
     if (hour !== SCHEDULE_HOUR || this.lastRunDateKey === dateKey) {
       return false;
     }
 
-    this.isRunning = true;
+    if (!this.executionLock.tryAcquire()) return false;
     this.lastRunDateKey = dateKey;
     try {
       await this.processDueService.execute(now);
@@ -85,7 +86,7 @@ export class RecurringTransactionsScheduler {
       });
       return false;
     } finally {
-      this.isRunning = false;
+      this.executionLock.release();
     }
   }
 }
