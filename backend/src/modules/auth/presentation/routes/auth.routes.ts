@@ -197,7 +197,7 @@ export function createAuthRouter(
   router.get("/me", authenticate, (request, response) => {
     const context = request.auth;
     if (!context) throw new AppError({ status: 401, code: ErrorCode.UNAUTHORIZED, message: "Autenticação obrigatória." });
-    sendSuccess(response, { userId: context.userId, sessionId: context.sessionId });
+    sendSuccess(response, { userId: context.userId, sessionId: context.sessionId, role: context.role });
   });
 
   router.get("/onboarding", async (request, response) => {

@@ -5,6 +5,7 @@ export type {
   PasswordChangedEmail,
   PasswordResetEmail,
 } from "../../../../shared/application/interfaces/auth-emails.interfaces.js";
+import type { UserRoles } from "../../../users/domain/enums/users.enums.js";
 
 export interface TokenSubject {
   userId: string;
@@ -53,6 +54,7 @@ export interface RefreshSessionOutput { accessToken: string; }
 export interface AuthenticatedContext {
   userId: string;
   sessionId: string;
+  role: UserRoles;
 }
 
 export interface TokenGenerator {
