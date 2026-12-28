@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { motion, useReducedMotion } from "motion/react";
-import { ArrowLeft, Clock, Eye, EyeOff, LoaderCircle, Lock } from "lucide-react";
+import { ArrowLeft, Clock, Eye, EyeOff, LoaderCircle, Lock, ShieldAlert } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
@@ -96,7 +96,7 @@ export function SmokeLogin({
   const [busy, setBusy] = useState<null | "form" | "google">(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [accessRestriction, setAccessRestriction] = useState<{
-    reason: "INVITE_ONLY" | "INVITE_EXPIRED";
+    reason: "INVITE_ONLY" | "INVITE_EXPIRED" | "ACCOUNT_SUSPENDED_BY_ADMIN";
     title: string;
     message: string;
   } | null>(null);
@@ -185,6 +185,17 @@ export function SmokeLogin({
             ? (error.details as { reason?: unknown; inactivatedAt?: unknown })
             : null;
         const reason = details?.reason;
+        if (reason === "ACCOUNT_SUSPENDED_BY_ADMIN") {
+          setAccessRestriction({
+            reason: "ACCOUNT_SUSPENDED_BY_ADMIN",
+            title: "Conta suspensa pela administração",
+            message:
+              error.message ||
+              "Sua conta foi suspensa pela administração. Entre em contato com o suporte.",
+          });
+          return;
+        }
+
         const isInactiveAccount =
           reason === "ACCOUNT_INACTIVE" ||
           (!reason && error.message.toLowerCase().includes("inativa"));
@@ -380,7 +391,12 @@ export function SmokeLogin({
             role="alert"
             className="flex items-start gap-2.5 rounded-[14px] border border-[var(--error)]/40 bg-[color-mix(in_oklab,var(--error)_10%,transparent)] px-3.5 py-3 text-left text-[13px] leading-snug text-[var(--ink)]"
           >
-            {accessRestriction.reason === "INVITE_ONLY" ? (
+            {accessRestriction.reason === "ACCOUNT_SUSPENDED_BY_ADMIN" ? (
+              <ShieldAlert
+                className="mt-0.5 size-4 shrink-0 text-[var(--error)]"
+                aria-hidden="true"
+              />
+            ) : accessRestriction.reason === "INVITE_ONLY" ? (
               <Lock
                 className="mt-0.5 size-4 shrink-0 text-[var(--error)]"
                 aria-hidden="true"
@@ -398,6 +414,11 @@ export function SmokeLogin({
               <p className="break-words text-[var(--ink)]/90">
                 {accessRestriction.message}
               </p>
+              {accessRestriction.reason === "ACCOUNT_SUSPENDED_BY_ADMIN" ? (
+                <p className="pt-0.5 text-[12px] text-[var(--muted)]">
+                  A reativação automática está bloqueada para contas suspensas. Fale com nossa equipe de suporte.
+                </p>
+              ) : null}
             </div>
           </div>
         )}

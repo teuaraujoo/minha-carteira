@@ -20,7 +20,7 @@ const AUTH_COOKIE_NAMES = {
 } as const;
 
 type UserAuthState =
-  | { kind: "authenticated"; setCookies: string[] }
+  | { kind: "authenticated"; role: string | null; setCookies: string[] }
   | { kind: "onboarding"; email: string; setCookies: string[]; clearSessionCookies?: boolean }
   | { kind: "anonymous"; setCookies: string[]; clearSessionCookies?: boolean };
 
@@ -100,6 +100,44 @@ function stripCookieFromHeader(cookieHeader: string, name: string): string {
     .join("; ");
 }
 
+function mergeSetCookiesIntoCookieHeader(
+  cookieHeader: string,
+  setCookies: readonly string[],
+): string {
+  let merged = cookieHeader;
+  for (const rawSetCookie of setCookies) {
+    const firstSegment = rawSetCookie.split(";")[0]?.trim();
+    if (!firstSegment) continue;
+    const eqIndex = firstSegment.indexOf("=");
+    if (eqIndex <= 0) continue;
+    const name = firstSegment.slice(0, eqIndex).trim();
+    const cleaned = stripCookieFromHeader(merged, name);
+    merged = cleaned ? `${cleaned}; ${firstSegment}` : firstSegment;
+  }
+  return merged;
+}
+
+async function fetchAuthMeRole(
+  backendUrl: string,
+  cookieHeader: string,
+): Promise<{ ok: true; role: string | null } | { ok: false; status: number }> {
+  const meResponse = await fetch(`${backendUrl}/api/v1/auth/me`, {
+    method: "GET",
+    headers: { cookie: cookieHeader },
+    cache: "no-store",
+  });
+  if (!meResponse.ok) {
+    return { ok: false, status: meResponse.status };
+  }
+  try {
+    const payload = (await meResponse.json()) as { data?: { role?: unknown } };
+    const role = typeof payload.data?.role === "string" ? payload.data.role : null;
+    return { ok: true, role };
+  } catch {
+    return { ok: true, role: null };
+  }
+}
+
 type RefreshAttemptResult =
   | { status: "ok"; setCookies: string[] }
   | { status: "rejected" }
@@ -166,6 +204,7 @@ async function tryRefreshSession(
 
 async function resolveUserAuthState(
   request: NextRequest,
+  requireRoleCheck: boolean,
 ): Promise<UserAuthState> {
   const accessCookie = request.cookies.get(AUTH_COOKIE_NAMES.access)?.value;
   const refreshCookie = request.cookies.get(AUTH_COOKIE_NAMES.refresh)?.value;
@@ -184,15 +223,11 @@ async function resolveUserAuthState(
 
   if (accessCookie) {
     try {
-      const meResponse = await fetch(`${backendUrl}/api/v1/auth/me`, {
-        method: "GET",
-        headers: { cookie: rawCookieHeader },
-        cache: "no-store",
-      });
-      if (meResponse.ok) {
-        return { kind: "authenticated", setCookies: [] };
+      const meResult = await fetchAuthMeRole(backendUrl, rawCookieHeader);
+      if (meResult.ok) {
+        return { kind: "authenticated", role: meResult.role, setCookies: [] };
       }
-      if (meResponse.status === 401 || meResponse.status === 403) {
+      if (meResult.status === 401 || meResult.status === 403) {
         sessionRejectedByBackend = true;
       }
     } catch {
@@ -208,7 +243,22 @@ async function resolveUserAuthState(
       csrfCookie,
     );
     if (refreshResult.status === "ok") {
-      return { kind: "authenticated", setCookies: refreshResult.setCookies };
+      let role: string | null = null;
+      if (requireRoleCheck) {
+        try {
+          const updatedCookieHeader = mergeSetCookiesIntoCookieHeader(
+            rawCookieHeader,
+            refreshResult.setCookies,
+          );
+          const meResult = await fetchAuthMeRole(backendUrl, updatedCookieHeader);
+          if (meResult.ok) {
+            role = meResult.role;
+          }
+        } catch {
+          role = null;
+        }
+      }
+      return { kind: "authenticated", role, setCookies: refreshResult.setCookies };
     }
     sessionRejectedByBackend = refreshResult.status === "rejected";
   }
@@ -285,10 +335,12 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
+
   // Evita chamadas redundantes a GET /api/v1/auth/me em prefetches de <Link> e navegações
   // client-side RSC quando já há access token com margem de validade; carregamentos de
-  // documento, rotas de auth e tokens ausentes/expirando continuam validando no backend.
-  if (!AUTH_ENTRY_ROUTES.has(pathname)) {
+  // documento, rotas de auth, rotas /admin/* e tokens ausentes/expirando continuam validando no backend.
+  if (!AUTH_ENTRY_ROUTES.has(pathname) && !isAdminRoute) {
     const isPrefetch =
       request.headers.get("next-router-prefetch") === "1" ||
       request.headers.get("purpose") === "prefetch";
@@ -300,10 +352,16 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  const state = await resolveUserAuthState(request);
+  const state = await resolveUserAuthState(request, isAdminRoute);
 
   if (state.kind === "authenticated") {
     if (AUTH_ENTRY_ROUTES.has(pathname)) {
+      return applyResponseCookies(
+        NextResponse.redirect(new URL("/", request.url)),
+        state.setCookies,
+      );
+    }
+    if (isAdminRoute && state.role !== "ADMIN") {
       return applyResponseCookies(
         NextResponse.redirect(new URL("/", request.url)),
         state.setCookies,

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
+  Activity,
+  AlertTriangle,
   ArrowLeftRight,
   ChartPie,
   LayoutDashboard,
@@ -13,29 +15,46 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Repeat,
+  ScrollText,
   Settings,
+  ShieldCheck,
   Tags,
+  Ticket,
   UserRound,
+  Users,
   Wallet,
   X,
   Goal,
   Group,
-  Handshake ,
+  Handshake,
+  type LucideIcon,
 } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AdminModeToggle } from "@/components/admin/admin-mode-toggle";
 import { NotificationsBell } from "@/components/notifications/notifications-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useQueryClient } from "@tanstack/react-query";
 import toast, { ToastBar, Toaster } from "react-hot-toast";
 import { WhatsappSupportCard } from "@/components/whatsapp-support-card";
+import { useAdminOverviewQuery } from "@/hooks/use-admin-queries";
 import { useCurrentUserQuery } from "@/hooks/use-app-queries";
 import { queryKeys } from "@/lib/query-keys";
 import { authService } from "@/services/auth.service";
 import type { UserProfileDto } from "@/services/users.service";
 import { cn } from "@/lib/utils";
 
-const navigationItems = [
+interface NavigationItem {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  targetId?: string;
+  badgeKey?: "openFailures";
+}
+
+const navigationItems: NavigationItem[] = [
   { label: "Visão Geral", href: "/", icon: LayoutDashboard, targetId: "nav-home" },
   { label: "Transações", href: "/transactions", icon: ArrowLeftRight },
   { label: "Contas", href: "/accounts", icon: Wallet, targetId: "nav-accounts" },
@@ -48,6 +67,16 @@ const navigationItems = [
   { label: "Configurações", href: "/settings", icon: Settings },
 ];
 
+const adminNavigationItems: NavigationItem[] = [
+  { label: "Visão Geral", href: "/admin", icon: LayoutDashboard },
+  { label: "Usuários", href: "/admin/users", icon: Users },
+  { label: "Lançamento & Convites", href: "/admin/invites", icon: Ticket },
+  { label: "Central de Falhas", href: "/admin/failures", icon: AlertTriangle, badgeKey: "openFailures" },
+  { label: "Recorrências & Jobs", href: "/admin/jobs", icon: Activity },
+  { label: "Categorias Padrão", href: "/admin/categories", icon: Tags },
+  { label: "Auditoria", href: "/admin/audit", icon: ScrollText },
+];
+
 const pageTitles: Record<string, string> = {
   "/accounts": "Contas",
   "/budgets": "Orçamentos",
@@ -55,6 +84,13 @@ const pageTitles: Record<string, string> = {
   "/goals": "Metas",
   "/friends": "Amigos",
   "/groups": "Grupos",
+  "/admin": "Visão Geral Administrativa",
+  "/admin/users": "Usuários",
+  "/admin/invites": "Lançamento & Convites",
+  "/admin/failures": "Central de Falhas",
+  "/admin/jobs": "Recorrências & Jobs",
+  "/admin/categories": "Categorias Padrão",
+  "/admin/audit": "Auditoria",
 };
 
 const SIDEBAR_COLLAPSED_KEY = "mc-sidebar-collapsed";
@@ -99,8 +135,18 @@ function subscribeSidebarCollapsed(listener: () => void): () => void {
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const prefersReducedMotion = useReducedMotion();
   const queryClient = useQueryClient();
   const { data: currentUser = null } = useCurrentUserQuery();
+  const isAdminUser = currentUser?.role === "ADMIN";
+  const isAdminRoute = pathname === "/admin" || pathname?.startsWith("/admin/") || false;
+  const isAdminMode = Boolean(isAdminUser && isAdminRoute);
+  const { data: adminOverview } = useAdminOverviewQuery(isAdminMode);
+  const openFailuresTotal = adminOverview?.health.openFailuresTotal ?? 0;
+
+  const lastUserRouteRef = useRef<string>("/");
+  const lastAdminRouteRef = useRef<string>("/admin");
+
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement | null>(null);
@@ -111,6 +157,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     readSidebarCollapsed,
     () => false,
   );
+
+  useEffect(() => {
+    if (!pathname) return;
+    if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+      lastAdminRouteRef.current = pathname;
+      return;
+    }
+    lastUserRouteRef.current = pathname;
+  }, [pathname]);
 
   useEffect(() => {
     const handleProfileUpdated = (event: Event) => {
@@ -174,12 +229,28 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   };
 
-  const activeItem = navigationItems.find(({ href }) =>
-    href === "/"
+  const handleToggleAdminMode = () => {
+    if (!isAdminUser) return;
+    setMobileOpen(false);
+    setUserMenuOpen(false);
+    if (isAdminMode) {
+      router.push(lastUserRouteRef.current || "/");
+      return;
+    }
+    router.push(lastAdminRouteRef.current || "/admin");
+  };
+
+  const activeItems = isAdminMode ? adminNavigationItems : navigationItems;
+  const activeItem = activeItems.find(({ href }) =>
+    href === "/" || href === "/admin"
       ? pathname === href
       : pathname === href || pathname?.startsWith(href + "/"),
   );
   const pageTitle = activeItem?.label ?? pageTitles[pathname ?? ""] ?? "Minha Carteira";
+  const fadeTransition = {
+    duration: prefersReducedMotion ? 0 : 0.18,
+    ease: "easeOut" as const,
+  };
 
   return (
     <TooltipProvider>
@@ -282,46 +353,86 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
           </div>
 
-          <nav aria-label="Navegação principal" className="flex flex-col gap-1 p-2">
-            {navigationItems.map(({ label, href, icon: Icon, targetId }) => {
-              const active = activeItem?.href === href;
-              return (
-                <Tooltip key={href} disabled={!collapsed}>
-                  <TooltipTrigger
-                    render={
-                      <Link
-                        href={href}
-                        data-onboarding-target={targetId}
-                        aria-current={active ? "page" : undefined}
-                        onClick={() => setMobileOpen(false)}
-                        className={cn(
-                          "flex min-h-11 items-center rounded-lg px-3.5 text-sm font-medium outline-none transition-colors md:min-h-9",
-                          "motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-                          active
-                            ? "bg-sidebar-primary text-sidebar-primary-foreground"
-                            : "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                          collapsed ? "gap-2 md:gap-0" : "gap-2.5",
-                        )}
-                      >
-                        <Icon className="size-4 shrink-0" aria-hidden="true" />
-                        <span
-                          className={cn(
-                            "overflow-hidden whitespace-nowrap transition-[opacity,max-width] duration-200 motion-reduce:transition-none",
-                            collapsed ? "md:max-w-0 md:opacity-0" : "md:max-w-44 md:opacity-100",
-                          )}
-                        >
-                          {label}
-                        </span>
-                      </Link>
-                    }
-                  />
-                  <TooltipContent side="right">{label}</TooltipContent>
-                </Tooltip>
-              );
-            })}
+          {isAdminUser ? (
+            <div className={cn("border-b border-sidebar-border px-3 py-2.5", collapsed && "md:px-2")}>
+              <AdminModeToggle
+                isAdminMode={isAdminMode}
+                onToggle={handleToggleAdminMode}
+                collapsed={collapsed}
+              />
+            </div>
+          ) : null}
+
+          <nav aria-label="Navegação principal" className="flex-1 p-2">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={isAdminMode ? "admin-nav" : "user-nav"}
+                initial={prefersReducedMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+                transition={fadeTransition}
+                className="flex flex-col gap-1"
+              >
+                {activeItems.map(({ label, href, icon: Icon, targetId, badgeKey }) => {
+                  const active = activeItem?.href === href;
+                  const badgeCount =
+                    badgeKey === "openFailures" && openFailuresTotal > 0
+                      ? openFailuresTotal
+                      : 0;
+                  return (
+                    <Tooltip key={href} disabled={!collapsed}>
+                      <TooltipTrigger
+                        render={
+                          <Link
+                            href={href}
+                            data-onboarding-target={targetId}
+                            aria-current={active ? "page" : undefined}
+                            onClick={() => setMobileOpen(false)}
+                            className={cn(
+                              "flex min-h-11 items-center rounded-lg px-3.5 text-sm font-medium outline-none transition-colors md:min-h-9",
+                              "motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+                              active
+                                ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                                : "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                              collapsed ? "gap-2 md:gap-0 md:justify-center" : "gap-2.5",
+                            )}
+                          >
+                            <Icon className="size-4 shrink-0" aria-hidden="true" />
+                            <span
+                              className={cn(
+                                "flex flex-1 items-center justify-between gap-2 overflow-hidden whitespace-nowrap transition-[opacity,max-width] duration-200 motion-reduce:transition-none",
+                                collapsed ? "md:max-w-0 md:opacity-0" : "md:max-w-44 md:opacity-100",
+                              )}
+                            >
+                              <span className="truncate">{label}</span>
+                              {badgeCount > 0 ? (
+                                <span
+                                  aria-label={`${badgeCount} falhas em aberto`}
+                                  className={cn(
+                                    "inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
+                                    active
+                                      ? "bg-primary-foreground/20 text-primary-foreground"
+                                      : "bg-destructive/15 text-destructive",
+                                  )}
+                                >
+                                  {badgeCount > 99 ? "99+" : badgeCount}
+                                </span>
+                              ) : null}
+                            </span>
+                          </Link>
+                        }
+                      />
+                      <TooltipContent side="right">
+                        {badgeCount > 0 ? `${label} (${badgeCount})` : label}
+                      </TooltipContent>
+                    </Tooltip>
+                  );
+                })}
+              </motion.div>
+            </AnimatePresence>
           </nav>
 
-          <WhatsappSupportCard collapsed={collapsed} />
+          {!isAdminMode ? <WhatsappSupportCard collapsed={collapsed} /> : null}
         </aside>
 
         <div className="min-w-0 flex-1">
@@ -365,9 +476,29 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </TooltipContent>
               </Tooltip>
 
-              <h1 className="truncate text-lg font-semibold tracking-tight md:text-xl">
-                {pageTitle}
-              </h1>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={isAdminMode ? "admin-title" : "user-title"}
+                  initial={prefersReducedMotion ? false : { opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+                  transition={fadeTransition}
+                  className="flex min-w-0 items-center gap-2"
+                >
+                  <h1 className="truncate text-lg font-semibold tracking-tight md:text-xl">
+                    {pageTitle}
+                  </h1>
+                  {isAdminMode ? (
+                    <Badge
+                      variant="outline"
+                      className="hidden shrink-0 gap-1 border-primary/30 bg-primary/10 text-primary sm:inline-flex"
+                    >
+                      <ShieldCheck className="size-3" aria-hidden="true" />
+                      Modo Admin
+                    </Badge>
+                  ) : null}
+                </motion.div>
+              </AnimatePresence>
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
@@ -463,10 +594,20 @@ export function AppShell({ children }: { children: ReactNode }) {
             tabIndex={-1}
             className="min-w-0 p-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] outline-none md:px-8 md:pb-[calc(2rem+env(safe-area-inset-bottom,0px))] md:pt-6"
           >
-            {/* A chave por rota reinicia o fade-in apenas no conteúdo, sem piscar barra lateral ou cabeçalho */}
-            <div key={pathname} className="page-fade-in">
-              {children}
-            </div>
+            {/* A chave por modo + rota realiza fade suave na troca Carteira ⇄ Admin sem piscar o shell */}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={isAdminMode ? "admin-mode" : "user-mode"}
+                initial={prefersReducedMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+                transition={fadeTransition}
+              >
+                <div key={pathname} className="page-fade-in">
+                  {children}
+                </div>
+              </motion.div>
+            </AnimatePresence>
           </main>
         </div>
       </div>

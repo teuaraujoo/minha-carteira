@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { OnboardingSpotlightTour } from "@/components/onboarding/onboarding-spotlight-tour";
@@ -26,9 +27,11 @@ interface OnboardingContextValue {
 const OnboardingContext = createContext<OnboardingContextValue | null>(null);
 
 export function OnboardingProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const isAdminRoute = pathname === "/admin" || pathname?.startsWith("/admin/");
   const queryClient = useQueryClient();
   const { data: currentUser } = useCurrentUserQuery();
-  const { data: onboarding } = useOnboardingQuery();
+  const { data: onboarding } = useOnboardingQuery(!isAdminRoute);
 
   const [welcomeDismissedInSession, setWelcomeDismissedInSession] =
     useState(false);
@@ -37,8 +40,9 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   const [tourStepIndex, setTourStepIndex] = useState(0);
 
   const welcomeOpen =
-    manualWelcomeOpen ||
-    (Boolean(onboarding?.shouldShowWelcome) && !welcomeDismissedInSession);
+    !isAdminRoute &&
+    (manualWelcomeOpen ||
+      (Boolean(onboarding?.shouldShowWelcome) && !welcomeDismissedInSession));
 
   const startTour = useCallback(() => {
     setTourStepIndex(0);
@@ -70,7 +74,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     <OnboardingContext.Provider value={{ startTour, openWelcomeModal }}>
       {children}
 
-      {onboarding ? (
+      {!isAdminRoute && onboarding ? (
         <OnboardingWelcomeModal
           key={onboarding.welcomeCompletedAt ?? "pending-welcome"}
           open={welcomeOpen}
@@ -85,7 +89,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
       ) : null}
 
       <OnboardingSpotlightTour
-        open={tourOpen}
+        open={!isAdminRoute && tourOpen}
         stepIndex={tourStepIndex}
         onStepChange={setTourStepIndex}
         onClose={handleCloseTour}
