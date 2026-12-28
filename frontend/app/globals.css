@@ -169,3 +169,12 @@
     animation: page-fade-in 450ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 }
+
+/* Suporte a áreas seguras (notch e barra de gestos) no modo standalone/mobile */
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}

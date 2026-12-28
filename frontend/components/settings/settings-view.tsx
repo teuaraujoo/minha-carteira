@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useOnboarding } from "@/components/onboarding/onboarding-provider";
 import { DeactivateAccountDialog } from "@/components/settings/deactivate-account-dialog";
+import { InstallAppCard } from "@/components/settings/install-app-card";
 import { InvitePreferencesCard } from "@/components/settings/invite-preferences-card";
 import { NotificationPreferencesCard } from "@/components/settings/notification-preferences-card";
 import { Badge } from "@/components/ui/badge";
@@ -80,6 +81,10 @@ function applyThemePreference(nextTheme: ThemeScheme): void {
   if (meta) {
     meta.setAttribute("content", nextTheme);
   }
+  const themeColor = nextTheme === "dark" ? "#07111E" : "#F8FAFC";
+  document.querySelectorAll('meta[name="theme-color"]').forEach((element) => {
+    element.setAttribute("content", themeColor);
+  });
   window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
 }
 
@@ -536,6 +541,9 @@ export function SettingsView() {
 
           {/* 4. Guia inicial (Tour e Checklist) */}
           <SettingsOnboardingGuideCard />
+
+          {/* 5. Instalar aplicativo (PWA) */}
+          <InstallAppCard />
         </div>
 
         {/* Coluna direita: Aparência, notificações, convites e zona de perigo */}
