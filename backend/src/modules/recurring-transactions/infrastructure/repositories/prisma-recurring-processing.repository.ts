@@ -6,6 +6,9 @@ import {
   TransactionStatus as PrismaTransactionStatus,
   TransactionType as PrismaTransactionType,
 } from "../../../../../generated/prisma/enums.js";
+import {
+  sanitizeOperationalErrorMessage,
+} from "../../../../shared/application/observability/operational-failure-recorder.js";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
 import {
   TransactionMapper,
@@ -46,6 +49,7 @@ export interface PrismaRecurringProcessingScope {
 export interface PrismaRecurringProcessingClient {
   $queryRaw: PrismaClient["$queryRaw"];
   transaction?: Pick<PrismaClient["transaction"], "findMany">;
+  recurringTransaction?: Pick<PrismaClient["recurringTransaction"], "updateMany">;
   $transaction<T>(fn: (tx: PrismaRecurringProcessingScope) => Promise<T>): Promise<T>;
 }
 
@@ -238,6 +242,10 @@ export class PrismaRecurringProcessingRepository implements IRecurringProcessing
             status: closedAfterRun
               ? PrismaRecurringTransactionStatus.CLOSED
               : PrismaRecurringTransactionStatus.ACTIVE,
+            lastProcessedAt: params.now,
+            consecutiveFailures: 0,
+            lastErrorAt: null,
+            lastErrorMessage: null,
             updatedAt: params.now,
           },
         });
@@ -455,6 +463,10 @@ export class PrismaRecurringProcessingRepository implements IRecurringProcessing
             status: closedAfterRun
               ? PrismaRecurringTransactionStatus.CLOSED
               : PrismaRecurringTransactionStatus.ACTIVE,
+            lastProcessedAt: params.now,
+            consecutiveFailures: 0,
+            lastErrorAt: null,
+            lastErrorMessage: null,
             updatedAt: params.now,
           },
         });
@@ -518,6 +530,29 @@ export class PrismaRecurringProcessingRepository implements IRecurringProcessing
     }
 
     return result;
+  }
+
+  async recordRuleFailure(params: {
+    recurringId: string;
+    errorMessage: string;
+    at: Date;
+  }): Promise<void> {
+    if (!this.prisma.recurringTransaction) {
+      return;
+    }
+
+    await this.prisma.recurringTransaction.updateMany({
+      where: {
+        id: params.recurringId,
+        deletedAt: null,
+      },
+      data: {
+        consecutiveFailures: { increment: 1 },
+        lastErrorAt: params.at,
+        lastErrorMessage: sanitizeOperationalErrorMessage(params.errorMessage),
+        updatedAt: params.at,
+      },
+    });
   }
 }
 

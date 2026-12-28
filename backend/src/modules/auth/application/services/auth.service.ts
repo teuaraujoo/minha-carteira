@@ -39,7 +39,7 @@ import { PrismaChallengeRepository } from "../../infrastructure/repositories/cha
 import { randomInt, randomUUID } from "node:crypto";
 import type { RegisterUserInput, RegisterUserOutput } from "../../../users/index.js";
 import type { UserService } from "../../../users/application/services/users.service.js";
-import { UserRoles, UserStatus } from "../../../users/domain/enums/users.enums.js";
+import { UserDeactivationSource, UserRoles, UserStatus } from "../../../users/domain/enums/users.enums.js";
 import type { NotificationsService } from "../../../notifications/application/services/notifications.service.js";
 import {
   NotificationCategory,
@@ -249,7 +249,7 @@ export class AuthService {
     if (!dependencies.rateLimiter.consume(normalizedEmail, metadata.ipAddress ?? "desconhecido", now)) return;
 
     const recipient = await this.userService.findInactiveAccountReactivationRecipient(normalizedEmail);
-    if (!recipient) return;
+    if (!recipient || recipient.deactivatedByType === UserDeactivationSource.ADMIN) return;
 
     const challengeId = randomUUID();
     const secret = dependencies.tokenGenerator.generate();
@@ -328,6 +328,24 @@ export class AuthService {
       throw invalidAccountReactivationToken();
     }
 
+    const deactivationSource =
+      typeof this.userService.findDeactivationSourceById === "function"
+        ? await this.userService.findDeactivationSourceById(subjectId)
+        : (
+            await this.prisma.user?.findUnique({
+              where: { id: subjectId },
+              select: { deactivatedByType: true },
+            })
+          )?.deactivatedByType ?? null;
+    if (deactivationSource === UserDeactivationSource.ADMIN) {
+      throw new AppError({
+        status: 403,
+        code: ErrorCode.FORBIDDEN,
+        message: "Sua conta foi suspensa pela administração. Entre em contato com o suporte.",
+        details: { reason: "ACCOUNT_SUSPENDED_BY_ADMIN" },
+      });
+    }
+
     const consumedMetadata: ChallengeMetadata = {
       issued: challenge.metadata.issued,
       consumed: snapshotMetadata(input.metadata),
@@ -393,13 +411,25 @@ export class AuthService {
     const normalizedEmail = input.email.trim().toLowerCase();
     const existingUser = await this.userService.findAuthStatusByEmail(normalizedEmail);
     if (existingUser && existingUser.status !== UserStatus.ACTIVE) {
+      const inactivatedAt = existingUser.inactivatedAt ? existingUser.inactivatedAt.toISOString() : null;
+      if (existingUser.deactivatedByType === UserDeactivationSource.ADMIN) {
+        throw new AppError({
+          status: 403,
+          code: ErrorCode.FORBIDDEN,
+          message: "Sua conta foi suspensa pela administração. Entre em contato com o suporte.",
+          details: {
+            reason: "ACCOUNT_SUSPENDED_BY_ADMIN",
+            inactivatedAt,
+          },
+        });
+      }
       throw new AppError({
         status: 403,
         code: ErrorCode.FORBIDDEN,
         message: "Sua conta está inativa. Reative-a para continuar.",
         details: {
           reason: "ACCOUNT_INACTIVE",
-          inactivatedAt: existingUser.inactivatedAt ? existingUser.inactivatedAt.toISOString() : null,
+          inactivatedAt,
         },
       });
     }
@@ -665,6 +695,17 @@ export class AuthService {
     const existingUser = await this.userService.findAuthStatusByEmail(normalizedEmail);
     if (existingUser) {
       if (existingUser.status !== UserStatus.ACTIVE) {
+        if (existingUser.deactivatedByType === UserDeactivationSource.ADMIN) {
+          throw new AppError({
+            status: 403,
+            code: ErrorCode.FORBIDDEN,
+            message: "Sua conta foi suspensa pela administração. Entre em contato com o suporte.",
+            details: {
+              reason: "ACCOUNT_SUSPENDED_BY_ADMIN",
+              inactivatedAt: existingUser.inactivatedAt ? existingUser.inactivatedAt.toISOString() : null,
+            },
+          });
+        }
         throw new AppError({
           status: 403,
           code: ErrorCode.FORBIDDEN,

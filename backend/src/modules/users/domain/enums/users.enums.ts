@@ -7,6 +7,11 @@ export enum UserStatus {
     INACTIVE = 'INACTIVE'
 }
 
+export enum UserDeactivationSource {
+    SELF = 'SELF',
+    ADMIN = 'ADMIN',
+}
+
 export enum UserRoles {
     USER = 'USER',
     ADMIN = 'ADMIN',

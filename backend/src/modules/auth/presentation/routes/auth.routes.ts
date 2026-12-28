@@ -353,6 +353,7 @@ function isAccountAccessRestrictedAppError(error: unknown): error is AppError {
   const reason = (error.details as { reason?: unknown }).reason;
   return (
     reason === "ACCOUNT_INACTIVE" ||
+    reason === "ACCOUNT_SUSPENDED_BY_ADMIN" ||
     reason === "INVITE_ONLY" ||
     reason === "INVITE_EXPIRED"
   );

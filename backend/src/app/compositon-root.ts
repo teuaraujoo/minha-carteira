@@ -78,6 +78,7 @@ import {
   createNotificationsRouter,
 } from "../modules/notifications/index.js";
 import { createPinoAppLogger } from "../shared/infrastructure/logging/pino-app-logger.js";
+import { PrismaOperationalFailureRecorder } from "../shared/infrastructure/observability/prisma-operational-failure.recorder.js";
 import { createApp } from "./app.js";
 import { ResendEmailProvider } from "../shared/infrastructure/providers/email/resend-email.provider.js";
 import { CryptoTokenGenerator } from "../modules/auth/infrastructure/security/crypto-token.generator.js";
@@ -87,6 +88,7 @@ import { PrismaChallengeRepository } from "../modules/auth/infrastructure/reposi
 
 export function createCompositionRoot() {
   const logger = createPinoAppLogger();
+  const failureRecorder = new PrismaOperationalFailureRecorder(prisma, logger);
   const passwordHasher = new BcryptPasswordHasher(Number(process.env.BCRYPT_SALT_ROUNDS ?? 12));
   const usersRepository = new PrismaUsersRepository(prisma);
   const challengRepository = new PrismaChallengeRepository(prisma);
@@ -106,9 +108,11 @@ export function createCompositionRoot() {
   const emailProvider = new ResendEmailProvider(
     new Resend(requiredEnvironment("RESEND_API_KEY")),
     requiredEnvironment("RESEND_FROM_EMAIL"),
+    undefined,
+    failureRecorder,
   );
   const notificationRepository = new PrismaNotificationRepository(prisma);
-  const notificationsService = new NotificationsService(notificationRepository, logger);
+  const notificationsService = new NotificationsService(notificationRepository, logger, failureRecorder);
   const notificationsRouter = createNotificationsRouter(
     notificationsService,
     jwtProvider,
@@ -253,6 +257,7 @@ export function createCompositionRoot() {
     new InProcessBoundedDispatcher(RECURRING_BATCH_CONCURRENCY),
     logger,
     notificationsService,
+    failureRecorder,
   );
   const recurringTransactionsScheduler = new RecurringTransactionsScheduler(
     processDueRecurringTransactionsService,
@@ -289,6 +294,7 @@ export function createCompositionRoot() {
     storageService,
     emailProvider,
     logger,
+    failureRecorder,
   );
   const inactiveAccountsPurgeScheduler = new InactiveAccountsPurgeScheduler(
     purgeInactiveAccountsService,

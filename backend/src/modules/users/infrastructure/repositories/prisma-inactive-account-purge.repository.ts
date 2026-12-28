@@ -1,4 +1,4 @@
-import { UserStatus, type PrismaClient } from "../../../../../generated/prisma/client.js";
+import { UserDeactivationSource as PrismaUserDeactivationSource, UserStatus, type PrismaClient } from "../../../../../generated/prisma/client.js";
 import type {
   IInactiveAccountPurgeRepository,
   InactiveAccountPurgeCandidate,
@@ -17,6 +17,10 @@ export class PrismaInactiveAccountPurgeRepository implements IInactiveAccountPur
       where: {
         status: UserStatus.INACTIVE,
         inactivatedAt: { lt: params.cutoffDate },
+        OR: [
+          { deactivatedByType: null },
+          { NOT: { deactivatedByType: PrismaUserDeactivationSource.ADMIN } },
+        ],
         ...(params.excludeUserIds.length > 0 ? { id: { notIn: params.excludeUserIds } } : {}),
       },
       select: {

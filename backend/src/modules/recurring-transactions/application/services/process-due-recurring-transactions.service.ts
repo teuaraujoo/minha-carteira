@@ -1,4 +1,11 @@
 import type { AppLogger } from "../../../../shared/application/logging/app-logger.js";
+import {
+  OperationalFailureSeverity,
+  OperationalFailureSource,
+  extractOperationalErrorCode,
+  sanitizeOperationalErrorMessage,
+  type IOperationalFailureRecorder,
+} from "../../../../shared/application/observability/operational-failure-recorder.js";
 import type { NotificationsService } from "../../../notifications/application/services/notifications.service.js";
 import type {
   DueRecurringRuleCursor,
@@ -19,6 +26,7 @@ export class ProcessDueRecurringTransactionsService {
     private readonly dispatcher: IRecurringRuleExecutionDispatcher,
     private readonly logger: AppLogger,
     private readonly notificationsService?: NotificationsService,
+    private readonly failureRecorder?: IOperationalFailureRecorder,
   ) {}
 
   /** Varre recorrências ativas vencidas em lotes de cursor e gera transações pendentes idempotentes. */
@@ -75,6 +83,7 @@ export class ProcessDueRecurringTransactionsService {
           }
         } catch (error) {
           result.rulesFailed += 1;
+          const sanitizedMessage = sanitizeOperationalErrorMessage(error);
           this.logger.error({
             event: "recurring_transactions.rule.failed",
             module: "recurring-transactions",
@@ -85,6 +94,31 @@ export class ProcessDueRecurringTransactionsService {
               operation: "processSingleRule",
             },
             error,
+          });
+          if (typeof this.processingRepository.recordRuleFailure === "function") {
+            try {
+              await this.processingRepository.recordRuleFailure({
+                recurringId: ruleRef.id,
+                errorMessage: sanitizedMessage,
+                at: now,
+              });
+            } catch {
+              // Melhor esforço: falha ao atualizar saúde da regra não deve interromper o lote.
+            }
+          }
+          await this.failureRecorder?.record({
+            source: OperationalFailureSource.RECURRING_PROCESSING,
+            severity: OperationalFailureSeverity.ERROR,
+            operation: "processSingleRule",
+            userId: ruleRef.userId,
+            entityType: "recurring_transaction",
+            entityId: ruleRef.id,
+            errorCode: extractOperationalErrorCode(error),
+            errorMessage: sanitizedMessage,
+            metadata: {
+              nextRunDate: ruleRef.nextRunDate,
+              referenceDate,
+            },
           });
         }
       });
@@ -145,6 +179,20 @@ export class ProcessDueRecurringTransactionsService {
           operation: "notifyGeneratedBestEffort",
         },
         error,
+      });
+      await this.failureRecorder?.record({
+        source: OperationalFailureSource.NOTIFICATION,
+        severity: OperationalFailureSeverity.WARNING,
+        operation: "notifyGeneratedBestEffort",
+        userId: outcome.userId,
+        entityType: "recurring_transaction",
+        entityId: outcome.recurringId,
+        errorCode: extractOperationalErrorCode(error),
+        errorMessage: sanitizeOperationalErrorMessage(error),
+        metadata: {
+          occurrenceDate,
+          count,
+        },
       });
     }
   }

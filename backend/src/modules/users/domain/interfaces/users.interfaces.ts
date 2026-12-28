@@ -1,4 +1,4 @@
-import type { UserCapabilities, UserRoles, UserStatus } from "../enums/users.enums.js";
+import type { UserCapabilities, UserDeactivationSource, UserRoles, UserStatus } from "../enums/users.enums.js";
 
 export interface AuthUser {
   id: string;
@@ -22,6 +22,7 @@ export interface PasswordResetRecipient {
 export interface AccountReactivationRecipient {
   id: string;
   email: string;
+  deactivatedByType?: UserDeactivationSource | null;
 }
 
 export interface UserAuthEmailStatus {
@@ -29,4 +30,5 @@ export interface UserAuthEmailStatus {
   email: string;
   status: UserStatus;
   inactivatedAt: Date | null;
+  deactivatedByType: UserDeactivationSource | null;
 }

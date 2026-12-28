@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { PaginationMeta } from "../../../../shared/application/contracts/pagination.contract.js";
 import type { AppLogger } from "../../../../shared/application/logging/app-logger.js";
+import {
+  OperationalFailureSeverity,
+  OperationalFailureSource,
+  extractOperationalErrorCode,
+  sanitizeOperationalErrorMessage,
+  type IOperationalFailureRecorder,
+} from "../../../../shared/application/observability/operational-failure-recorder.js";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
 import { createPaginationMeta } from "../../../../shared/presentation/http/pagination.js";
 import type { Notification, NotificationPreference } from "../../domain/entities/notification.entity.js";
@@ -133,6 +140,7 @@ export class NotificationsService {
   constructor(
     private readonly repository: INotificationRepository,
     private readonly logger: AppLogger,
+    private readonly failureRecorder?: IOperationalFailureRecorder,
   ) {}
 
   async emit(input: EmitNotificationInput): Promise<void> {
@@ -151,6 +159,21 @@ export class NotificationsService {
         message: "Falha ao emitir notificação in-app",
         context: { operation: "emit", userId: input.userId },
         error,
+      });
+      await this.failureRecorder?.record({
+        source: OperationalFailureSource.NOTIFICATION,
+        severity: OperationalFailureSeverity.WARNING,
+        operation: "emit",
+        userId: input.userId,
+        entityType: input.actionType ?? null,
+        entityId: input.actionEntityId ?? null,
+        errorCode: extractOperationalErrorCode(error),
+        errorMessage: sanitizeOperationalErrorMessage(error),
+        metadata: {
+          category: input.category,
+          type: input.type,
+          dedupeKey: input.dedupeKey ?? null,
+        },
       });
     }
   }
@@ -185,6 +208,14 @@ export class NotificationsService {
         context: { operation: "emitMany", count: inputs.length },
         error,
       });
+      await this.failureRecorder?.record({
+        source: OperationalFailureSource.NOTIFICATION,
+        severity: OperationalFailureSeverity.WARNING,
+        operation: "emitMany",
+        errorCode: extractOperationalErrorCode(error),
+        errorMessage: sanitizeOperationalErrorMessage(error),
+        metadata: { count: inputs.length },
+      });
     }
   }
 
@@ -207,6 +238,16 @@ export class NotificationsService {
         message: "Falha ao marcar notificação acionável como resolvida",
         context: { operation: "resolveAction", userId: params.userId },
         error,
+      });
+      await this.failureRecorder?.record({
+        source: OperationalFailureSource.NOTIFICATION,
+        severity: OperationalFailureSeverity.WARNING,
+        operation: "resolveAction",
+        userId: params.userId,
+        entityType: params.actionType,
+        entityId: params.actionEntityId,
+        errorCode: extractOperationalErrorCode(error),
+        errorMessage: sanitizeOperationalErrorMessage(error),
       });
     }
   }
@@ -284,6 +325,16 @@ export class NotificationsService {
         message: "Falha ao avaliar alertas de limite de orçamento",
         context: { operation: "checkBudgetThresholdsForExpense", userId: params.userId },
         error,
+      });
+      await this.failureRecorder?.record({
+        source: OperationalFailureSource.NOTIFICATION,
+        severity: OperationalFailureSeverity.WARNING,
+        operation: "checkBudgetThresholdsForExpense",
+        userId: params.userId,
+        entityType: "category",
+        entityId: params.categoryId,
+        errorCode: extractOperationalErrorCode(error),
+        errorMessage: sanitizeOperationalErrorMessage(error),
       });
     }
   }
@@ -442,6 +493,14 @@ export class NotificationsService {
         message: "Falha ao avaliar notificações baseadas em prazo",
         context: { operation: "evaluateTimeBasedNotifications", userId },
         error,
+      });
+      await this.failureRecorder?.record({
+        source: OperationalFailureSource.NOTIFICATION,
+        severity: OperationalFailureSeverity.WARNING,
+        operation: "evaluateTimeBasedNotifications",
+        userId,
+        errorCode: extractOperationalErrorCode(error),
+        errorMessage: sanitizeOperationalErrorMessage(error),
       });
     }
   }
