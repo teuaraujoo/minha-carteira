@@ -1,14 +1,14 @@
--- AlterEnum (executado fora da transação para evitar PostgreSQL 55P04)
-ALTER TYPE "TransactionType" ADD VALUE IF NOT EXISTS 'TRANSFER';
-
 BEGIN;
 
--- CreateEnum
+-- AlterEnum (PostgreSQL 12+ permite ADD VALUE dentro da transação quando o novo valor não é usado no mesmo bloco)
+ALTER TYPE "TransactionType" ADD VALUE IF NOT EXISTS 'TRANSFER';
+
+-- CreateEnum (sem bloco EXCEPTION para evitar subtransação implícita)
 DO $$
 BEGIN
-  CREATE TYPE "GoalContributionMode" AS ENUM ('EXPENSE', 'TRANSFER', 'RECORD_ONLY');
-EXCEPTION
-  WHEN duplicate_object THEN NULL;
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'GoalContributionMode') THEN
+    CREATE TYPE "GoalContributionMode" AS ENUM ('EXPENSE', 'TRANSFER', 'RECORD_ONLY');
+  END IF;
 END
 $$;
 
@@ -109,9 +109,38 @@ BEGIN
 END
 $$;
 
+-- Atualiza constraint de consistência para permitir contribuições RECORD_ONLY sem transação vinculada
+ALTER TABLE "goal_contributions"
+  DROP CONSTRAINT IF EXISTS "goal_contributions_kind_consistency_check";
+
+ALTER TABLE "goal_contributions"
+  ADD CONSTRAINT "goal_contributions_kind_consistency_check"
+  CHECK (
+    (
+      "kind" = 'CONTRIBUTION'
+      AND "reversed_contribution_id" IS NULL
+      AND (
+        ("mode" = 'RECORD_ONLY' AND "transaction_id" IS NULL)
+        OR ("mode" <> 'RECORD_ONLY' AND "transaction_id" IS NOT NULL)
+      )
+    )
+    OR ("kind" = 'REVERSAL' AND "transaction_id" IS NULL AND "reversed_contribution_id" IS NOT NULL)
+  );
+
 -- AlterTable: group_contributions
 ALTER TABLE "group_contributions"
   ALTER COLUMN "account_id" DROP NOT NULL;
+
+-- Atualiza constraint de consistência para aceitar contribuições RECORD_ONLY migradas via from-goal
+ALTER TABLE "group_contributions"
+  DROP CONSTRAINT IF EXISTS "chk_group_contributions_kind_consistency";
+
+ALTER TABLE "group_contributions"
+  ADD CONSTRAINT "chk_group_contributions_kind_consistency"
+  CHECK (
+    ("kind" = 'CONTRIBUTION' AND "reversed_contribution_id" IS NULL)
+    OR ("kind" = 'REVERSAL' AND "transaction_id" IS NULL AND "reversed_contribution_id" IS NOT NULL)
+  );
 
 -- RegisterMigration
 INSERT INTO "_prisma_migrations" (
@@ -126,7 +155,7 @@ INSERT INTO "_prisma_migrations" (
 )
 SELECT
   gen_random_uuid()::text,
-  'manual_sql_20261231120000_add_internal_transfers_and_hybrid_goals',
+  'manual_sql_20261231120000_internal_transfers_hybrid_goals',
   NOW(),
   '20261231120000_add_internal_transfers_and_hybrid_goals',
   NULL,
