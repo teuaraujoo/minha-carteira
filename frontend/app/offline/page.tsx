@@ -12,18 +12,25 @@ export default function OfflinePage() {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-background px-4 py-8 text-foreground">
       <section className="w-full max-w-md rounded-2xl border border-border bg-card p-6 text-center shadow-sm sm:p-8">
-        <div className="mx-auto mb-5 flex items-center justify-center gap-2.5">
+        <div className="mx-auto mb-5 flex items-center justify-center">
           <Image
-            src="/icons/icon-192.png"
+            src="/logo.png"
             alt="Minha Carteira"
-            width={40}
-            height={40}
-            className="size-9 rounded-lg object-contain"
+            width={2048}
+            height={768}
+            unoptimized
+            className="h-auto w-40 shrink-0 object-contain dark:hidden"
             priority
           />
-          <span className="text-lg font-semibold tracking-tight text-foreground">
-            Minha Carteira
-          </span>
+          <Image
+            src="/logo-white.png"
+            alt="Minha Carteira"
+            width={2048}
+            height={768}
+            unoptimized
+            className="hidden h-auto w-40 shrink-0 object-contain dark:block"
+            priority
+          />
         </div>
 
         <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">

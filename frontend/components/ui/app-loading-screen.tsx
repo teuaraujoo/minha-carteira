@@ -43,24 +43,28 @@ export function AppLoadingScreen({
       />
 
       <div className="relative flex w-full max-w-xs flex-col items-center gap-4">
-        <div className="flex size-16 items-center justify-center rounded-2xl border border-border bg-card shadow-sm">
+        <div className="flex items-center justify-center">
           <Image
-            src="/icons/icon-192.png"
+            src="/logo.png"
             alt="Minha Carteira"
-            width={44}
-            height={44}
+            width={2048}
+            height={768}
             unoptimized
             priority
-            className="size-11 rounded-xl object-contain"
+            className="h-auto w-44 shrink-0 object-contain dark:hidden"
+          />
+          <Image
+            src="/logo-white.png"
+            alt="Minha Carteira"
+            width={2048}
+            height={768}
+            unoptimized
+            priority
+            className="hidden h-auto w-44 shrink-0 object-contain dark:block"
           />
         </div>
 
-        <div className="space-y-1">
-          <p className="text-base font-bold tracking-tight text-foreground">
-            Minha Carteira
-          </p>
-          <p className="text-xs text-muted-foreground">{message}</p>
-        </div>
+        <p className="text-xs text-muted-foreground">{message}</p>
 
         <div
           aria-hidden="true"

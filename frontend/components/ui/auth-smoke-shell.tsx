@@ -219,17 +219,16 @@ export function AuthSmokeShell({
 
           <motion.div
             {...createRiseMotion(reduce, 0)}
-            className="relative z-10 flex items-center gap-2.5 p-4 text-[15px] font-semibold tracking-[-0.02em] sm:p-6"
+            className="relative z-10 flex items-center p-4 sm:p-6"
           >
             <Image
-              src="/favicon.png"
+              src={dark ? "/logo-white.png" : "/logo.png"}
               alt={brand}
-              width={28}
-              height={28}
-              className="size-7 rounded-lg object-contain"
+              width={2048}
+              height={768}
+              className="h-auto w-36 shrink-0 object-contain"
               priority
             />
-            <span>{brand}</span>
           </motion.div>
 
           <motion.div

@@ -1,10 +1,12 @@
 // Service Worker mínimo para suporte à instalação PWA, fallback offline seguro
 // e tela de carregamento instantânea em cold start (sem cache de dados financeiros).
 // Nunca armazena dados de API (/api/*) nem páginas HTML autenticadas em cache.
-const CACHE_NAME = "mc-offline-v2";
+const CACHE_NAME = "mc-offline-v3";
 const PRECACHE_URLS = [
   "/offline",
   "/pwa-loading.html",
+  "/logo.png",
+  "/logo-white.png",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
 ];

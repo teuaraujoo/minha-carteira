@@ -246,17 +246,25 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link
               href="/"
               onClick={() => setMobileOpen(false)}
-              className="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em] text-sidebar-foreground"
+              aria-label="Minha Carteira — início"
+              className="flex items-center overflow-hidden"
             >
               <Image
-                src="/icon.png"
-                alt=""
-                width={36}
-                height={36}
-                className="size-7 shrink-0 object-contain"
+                src="/logo.png"
+                alt="Minha Carteira"
+                width={2048}
+                height={768}
+                className="h-auto w-32 shrink-0 dark:hidden"
                 priority
               />
-              <span>Minha Carteira</span>
+              <Image
+                src="/logo-white.png"
+                alt="Minha Carteira"
+                width={2048}
+                height={768}
+                className="hidden h-auto w-32 shrink-0 dark:block"
+                priority
+              />
             </Link>
             <Button
               type="button"
@@ -295,17 +303,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                     className="h-auto w-34 shrink-0 dark:hidden"
                     priority
                   />
-                  <span className="hidden items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em] text-sidebar-foreground dark:flex">
-                    <Image
-                      src="/icon.png"
-                      alt=""
-                      width={36}
-                      height={36}
-                      className="size-7 shrink-0 object-contain"
-                      priority
-                    />
-                    <span>Minha Carteira</span>
-                  </span>
+                  <Image
+                    src="/logo-white.png"
+                    alt="Minha Carteira"
+                    width={2048}
+                    height={768}
+                    className="hidden h-auto w-34 shrink-0 dark:block"
+                    priority
+                  />
                 </>
               )}
             </Link>
