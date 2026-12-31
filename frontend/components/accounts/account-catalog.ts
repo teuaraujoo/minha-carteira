@@ -212,22 +212,21 @@ export function isLightHexColor(hex?: string | null): boolean {
     0.7152 * toLinear(rgb.g) +
     0.0722 * toLinear(rgb.b);
 
-  return luminance > 0.52;
+  return luminance > 0.36;
 }
 
 export function buildCardSurfaceStyle(color?: string | null) {
   const baseHex = color && /^#[0-9a-fA-F]{6}$/.test(color) ? color : DEFAULT_ACCOUNT_COLOR;
-  const rgb = parseHexToRgb(baseHex) ?? { r: 1, g: 32, b: 72 };
   const lightSurface = isLightHexColor(baseHex);
 
-  const softStart = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.28)`;
-  const softMiddle = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.20)`;
-  const softEnd = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.12)`;
+  const backgroundImage = lightSurface
+    ? "radial-gradient(circle at 88% 16%, rgba(255, 255, 255, 0.20) 0%, transparent 46%), linear-gradient(135deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.06) 100%)"
+    : "radial-gradient(circle at 88% 16%, rgba(255, 255, 255, 0.12) 0%, transparent 46%), linear-gradient(135deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0) 48%, rgba(0, 0, 0, 0.14) 100%)";
 
   return {
     baseHex,
     lightSurface,
-    backgroundImage: `radial-gradient(circle at 86% 18%, rgba(255,255,255,0.42) 0%, transparent 52%), linear-gradient(135deg, ${softStart} 0%, ${softMiddle} 54%, ${softEnd} 100%)`,
+    backgroundImage,
   };
 }
 

@@ -54,11 +54,17 @@ export function AccountWalletCard({
   const brandMeta = resolveAccountBrand(account.brand);
   const surface = buildCardSurfaceStyle(account.color);
   const isInactive = account.status === "INACTIVE";
+  const isLightCard = surface.lightSurface;
 
-  const textPrimary = "text-slate-900 dark:text-slate-50";
-  const textMuted = "text-slate-700/80 dark:text-slate-300/85";
-  const pillClass =
-    "border-slate-900/12 bg-white/45 text-slate-900 dark:border-white/20 dark:bg-white/10 dark:text-white";
+  const textPrimary = isLightCard ? "text-slate-950" : "text-white";
+  const textMuted = isLightCard ? "text-slate-900/72" : "text-white/75";
+  const borderClass = isLightCard ? "border-slate-950/12" : "border-white/15";
+  const pillClass = isLightCard
+    ? "border-slate-950/15 bg-slate-950/8 text-slate-950"
+    : "border-white/20 bg-white/12 text-white";
+  const inactivePillClass = isLightCard
+    ? "border-amber-700/30 bg-amber-500/20 text-amber-950"
+    : "border-amber-300/40 bg-amber-950/45 text-amber-100";
 
   const hasNotch = Boolean(showAddNotch && onAddAccount);
 
@@ -82,26 +88,26 @@ export function AccountWalletCard({
       }
     : {};
 
+  const cardSurfaceStyle: CSSProperties = {
+    ...notchMaskStyle,
+    backgroundColor: surface.baseHex,
+  };
+
   const cardBody = (
     <div
       className={cn(
-        "relative flex h-[218px] w-full flex-col justify-between overflow-hidden rounded-[24px] border border-slate-900/10 bg-white/95 p-4 transition-all select-none @[310px]:p-5 dark:border-white/15 dark:bg-slate-900/95",
+        "relative flex h-[218px] w-full flex-col justify-between overflow-hidden rounded-[24px] border p-4 transition-all select-none @[310px]:p-5",
+        borderClass,
         isInactive && "saturate-50 opacity-90",
         textPrimary,
       )}
-      style={notchMaskStyle}
+      style={cardSurfaceStyle}
     >
-      {/* Camada colorida suave (menor força / opacidade) sobre a base neutra do cartão */}
+      {/* Brilho e sombreamento sutis para preservar a fidelidade da cor escolhida */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{ backgroundImage: surface.backgroundImage }}
-      />
-
-      {/* Brilho sutil decorativo para dar profundidade ao cartão */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-12 -right-10 size-40 rounded-full bg-white/25 blur-2xl dark:bg-white/10"
       />
 
       {/* Topo: bandeira (ou ícone do tipo) à esquerda + tipo e status à direita */}
@@ -114,7 +120,13 @@ export function AccountWalletCard({
                 alt={`Bandeira ${brandMeta.label}`}
                 width={72}
                 height={28}
-                className="h-5.5 w-auto object-contain"
+                className={cn(
+                  "h-5.5 w-auto object-contain",
+                  brandMeta.key === "visa" && isLightCard && "brightness-0 opacity-90",
+                  brandMeta.key === "elo" && !isLightCard && "brightness-0 invert",
+                  (brandMeta.key === "mastercard" || brandMeta.key === "hipercard") &&
+                    "drop-shadow-[0_1px_2px_rgba(0,0,0,0.22)]",
+                )}
               />
             </span>
           ) : brandMeta ? (
@@ -141,7 +153,12 @@ export function AccountWalletCard({
 
         <div className="flex shrink-0 items-center gap-1.5">
           {isInactive ? (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-amber-800 backdrop-blur-xs @[310px]:px-2.5 dark:text-amber-200">
+            <span
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap backdrop-blur-xs @[310px]:px-2.5",
+                inactivePillClass,
+              )}
+            >
               <ShieldOff className="size-3" aria-hidden="true" />
               Inativa
             </span>

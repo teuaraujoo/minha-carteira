@@ -5,6 +5,7 @@ import { Pipette } from "lucide-react";
 
 import {
   ACCOUNT_COLOR_PALETTE,
+  isLightHexColor,
   type AccountColorSwatch,
 } from "@/components/accounts/account-catalog";
 import { Input } from "@/components/ui/input";
@@ -74,7 +75,11 @@ export function ColorPalettePicker({
           <Pipette
             className={cn(
               "size-3.5",
-              !isPresetSelected ? "text-white drop-shadow-xs" : "",
+              !isPresetSelected
+                ? isLightHexColor(normalizedValue)
+                  ? "text-slate-950"
+                  : "text-white drop-shadow-xs"
+                : "",
             )}
             aria-hidden="true"
           />
