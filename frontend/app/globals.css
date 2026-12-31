@@ -146,6 +146,63 @@
   [role="button"]:not([aria-disabled="true"]) {
     cursor: pointer;
   }
+
+  /* Evita estouro horizontal de campos nativos de data/hora no mobile (iOS Safari/PWA e grids estreitos) */
+  input[type="date"],
+  input[type="time"],
+  input[type="datetime-local"],
+  input[type="month"] {
+    -webkit-appearance: none;
+    appearance: none;
+    max-width: 100%;
+    min-width: 0;
+    min-inline-size: 0;
+    box-sizing: border-box;
+  }
+
+  input[type="date"]::-webkit-datetime-edit,
+  input[type="time"]::-webkit-datetime-edit,
+  input[type="datetime-local"]::-webkit-datetime-edit,
+  input[type="month"]::-webkit-datetime-edit {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  input[type="date"]::-webkit-date-and-time-value,
+  input[type="time"]::-webkit-date-and-time-value,
+  input[type="datetime-local"]::-webkit-date-and-time-value,
+  input[type="month"]::-webkit-date-and-time-value {
+    min-height: 1.5em;
+    margin: 0;
+    text-align: left;
+  }
+}
+
+@layer components {
+  .mc-date-input {
+    display: flex;
+    align-items: center;
+    padding-block: 0.5rem;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-inline-size: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+
+  /* No iOS WebKit (Safari, Chrome iOS e PWA), display: flex em input[type="date"] faz o campo ultrapassar o container */
+  @supports (-webkit-touch-callout: none) {
+    .mc-date-input {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      min-inline-size: 0;
+      padding-block: 0.4375rem;
+      line-height: 1.5;
+    }
+  }
 }
 
 /* Animação de entrada suave (opacidade, leve deslocamento e desfoque) ao acessar páginas */

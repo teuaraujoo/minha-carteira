@@ -575,7 +575,7 @@ export function RecurringTransactionFormDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={handleSubmit(onSubmit)} className="min-w-0 space-y-4">
           {errors.root?.message ? (
             <p
               role="alert"
@@ -921,7 +921,7 @@ export function RecurringTransactionFormDialog({
           {/* 5. Datas (Início e Fim opcional) */}
           <div className="space-y-2">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <Label htmlFor={startDateId}>Data de início</Label>
                 <Input
                   id={startDateId}
@@ -940,7 +940,7 @@ export function RecurringTransactionFormDialog({
                 ) : null}
               </div>
 
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <Label htmlFor={endDateId}>Data final (opcional)</Label>
                 <Input
                   id={endDateId}

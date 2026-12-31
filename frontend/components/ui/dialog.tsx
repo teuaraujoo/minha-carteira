@@ -52,8 +52,8 @@ function DialogContent({
         <DialogPrimitive.Popup
           data-slot="dialog-content"
           className={cn(
-            "relative my-auto flex w-full max-w-lg flex-col gap-5 rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-xl outline-none sm:p-6",
-            "max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain sm:max-h-[calc(100dvh-3rem)]",
+            "relative my-auto flex w-full max-w-lg min-w-0 flex-col gap-5 rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-xl outline-none sm:p-6",
+            "max-h-[calc(100dvh-1.5rem)] overflow-x-hidden overflow-y-auto overscroll-contain sm:max-h-[calc(100dvh-3rem)]",
             "transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none",
             "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
             "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",

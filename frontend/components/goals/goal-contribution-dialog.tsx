@@ -220,7 +220,7 @@ function GoalContributionDialogInner({
           <DialogDescription>{activeModeOption.description}</DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="min-w-0 space-y-4">
           <div className="space-y-1.5">
             <Label>Modo do aporte</Label>
             <div
@@ -370,7 +370,7 @@ function GoalContributionDialogInner({
           )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <Label htmlFor="goal-contrib-amount">Valor</Label>
               <CurrencyInput
                 id="goal-contrib-amount"
@@ -381,7 +381,7 @@ function GoalContributionDialogInner({
                 required
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <Label htmlFor="goal-contrib-date">Data</Label>
               <Input
                 id="goal-contrib-date"

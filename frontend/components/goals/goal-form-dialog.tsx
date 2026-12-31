@@ -157,7 +157,7 @@ function GoalFormDialogInner({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-4">
+        <form onSubmit={handleSubmit} className="min-w-0 space-y-3 sm:space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="goal-name">Nome da meta</Label>
             <Input
@@ -183,7 +183,7 @@ function GoalFormDialogInner({
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <Label htmlFor="goal-target-amount">
                 Valor-alvo {reopening && wasTargetReached ? "(obrigatório)" : "(opcional)"}
               </Label>
@@ -196,7 +196,7 @@ function GoalFormDialogInner({
                 required={reopening && wasTargetReached}
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <Label htmlFor="goal-target-date">Data-alvo (opcional)</Label>
               <Input
                 id="goal-target-date"

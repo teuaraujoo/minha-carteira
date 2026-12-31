@@ -558,9 +558,9 @@ export default function TransactionsPage() {
                 </SelectContent>
               </Select>
 
-              {/* Filtros por data inicial e final agrupados lado a lado a partir de 380px */}
-              <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2 sm:contents">
-                <div>
+              {/* Filtros por data inicial e final empilhados no mobile e integrados ao grid em telas maiores */}
+              <div className="grid grid-cols-1 gap-2 sm:contents">
+                <div className="min-w-0">
                   <span className="mb-1 block text-[11px] font-medium text-muted-foreground sm:hidden">
                     Data inicial
                   </span>
@@ -574,7 +574,7 @@ export default function TransactionsPage() {
                   />
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <span className="mb-1 block text-[11px] font-medium text-muted-foreground sm:hidden">
                     Data final
                   </span>

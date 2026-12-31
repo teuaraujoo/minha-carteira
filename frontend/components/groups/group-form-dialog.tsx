@@ -94,7 +94,7 @@ function GroupFormFields({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="min-w-0 space-y-4">
       <div className="space-y-1.5">
         <Label htmlFor="group-name">Nome do grupo</Label>
         <Input
@@ -117,8 +117,8 @@ function GroupFormFields({
           maxLength={255}
         />
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="min-w-0 space-y-1.5">
           <Label htmlFor="group-goal">Meta (opcional)</Label>
           <CurrencyInput
             id="group-goal"
@@ -128,7 +128,7 @@ function GroupFormFields({
             placeholder="0,00"
           />
         </div>
-        <div className="space-y-1.5">
+        <div className="min-w-0 space-y-1.5">
           <Label htmlFor="group-target-date">Data-alvo (opcional)</Label>
           <Input
             id="group-target-date"
