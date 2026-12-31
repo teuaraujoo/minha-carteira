@@ -513,21 +513,13 @@ export function SettingsView() {
 
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="destructive"
+                  loading={loggingOut}
+                  loadingText="Saindo..."
                   onClick={() => void handleLogout()}
-                  disabled={loggingOut}
                 >
-                  {loggingOut ? (
-                    <>
-                      <Loader2 className="mr-1.5 size-4 animate-spin" />
-                      Sair...
-                    </>
-                  ) : (
-                    <>
-                      <LogOut className="mr-1.5 size-4" />
-                      Sair da conta
-                    </>
-                  )}
+                  <LogOut className="mr-1.5 size-4" aria-hidden="true" />
+                  Sair da conta
                 </Button>
               </div>
 
@@ -710,25 +702,27 @@ function SettingsOnboardingGuideCard() {
         <Button
           type="button"
           variant="outline"
+          loading={busyAction === "tour"}
+          loadingText="Preparando tour..."
           disabled={Boolean(busyAction)}
           onClick={() => void handleRestartTour()}
           className="cursor-pointer gap-2"
         >
           <Compass className="size-4" aria-hidden="true" />
-          {busyAction === "tour" ? "Preparando tour..." : "Refazer tour rápido"}
+          Refazer tour rápido
         </Button>
 
         <Button
           type="button"
           variant="outline"
+          loading={busyAction === "checklist"}
+          loadingText="Restaurando..."
           disabled={Boolean(busyAction)}
           onClick={() => void handleRestoreChecklist()}
           className="cursor-pointer gap-2"
         >
           <RotateCcw className="size-4" aria-hidden="true" />
-          {busyAction === "checklist"
-            ? "Restaurando..."
-            : "Reexibir primeiros passos na Home"}
+          Reexibir primeiros passos na Home
         </Button>
       </CardContent>
     </Card>

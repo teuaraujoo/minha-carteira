@@ -10,13 +10,11 @@ import {
   ArrowLeftRight,
   ChartPie,
   LayoutDashboard,
-  LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
   Repeat,
   ScrollText,
-  Settings,
   ShieldCheck,
   Tags,
   Ticket,
@@ -42,7 +40,6 @@ import { WhatsappSupportCard } from "@/components/whatsapp-support-card";
 import { useAdminOverviewQuery } from "@/hooks/use-admin-queries";
 import { useCurrentUserQuery } from "@/hooks/use-app-queries";
 import { queryKeys } from "@/lib/query-keys";
-import { authService } from "@/services/auth.service";
 import type { UserProfileDto } from "@/services/users.service";
 import { cn } from "@/lib/utils";
 
@@ -64,7 +61,6 @@ const navigationItems: NavigationItem[] = [
   { label: "Metas", href: "/goals", icon: Goal, targetId: "nav-goals" },
   { label: "Grupos", href: "/groups", icon: Group },
   { label: "Amigos", href: "/friends", icon: Handshake },
-  { label: "Configurações", href: "/settings", icon: Settings },
 ];
 
 const adminNavigationItems: NavigationItem[] = [
@@ -84,6 +80,7 @@ const pageTitles: Record<string, string> = {
   "/goals": "Metas",
   "/friends": "Amigos",
   "/groups": "Grupos",
+  "/settings": "Configurações",
   "/admin": "Visão Geral Administrativa",
   "/admin/users": "Usuários",
   "/admin/invites": "Lançamento & Convites",
@@ -148,10 +145,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const lastAdminRouteRef = useRef<string>("/admin");
 
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const userMenuRef = useRef<HTMLDivElement | null>(null);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
-  const [loggingOut, setLoggingOut] = useState(false);
   const collapsed = useSyncExternalStore(
     subscribeSidebarCollapsed,
     readSidebarCollapsed,
@@ -194,45 +188,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [mobileOpen]);
 
-  useEffect(() => {
-    if (!userMenuOpen) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setUserMenuOpen(false);
-      }
-    };
-
-    const handlePointerDown = (event: MouseEvent) => {
-      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
-        setUserMenuOpen(false);
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    document.addEventListener("mousedown", handlePointerDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      document.removeEventListener("mousedown", handlePointerDown);
-    };
-  }, [userMenuOpen]);
-
-  const handleLogout = async () => {
-    if (loggingOut) return;
-    setUserMenuOpen(false);
-    setLoggingOut(true);
-    try {
-      await authService.logout();
-      router.replace("/login");
-    } finally {
-      setLoggingOut(false);
-    }
-  };
-
   const handleToggleAdminMode = () => {
     if (!isAdminUser) return;
     setMobileOpen(false);
-    setUserMenuOpen(false);
     if (isAdminMode) {
       router.push(lastUserRouteRef.current || "/");
       return;
@@ -506,85 +464,38 @@ export function AppShell({ children }: { children: ReactNode }) {
 
               <NotificationsBell />
 
-              <div ref={userMenuRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setUserMenuOpen((prev) => !prev)}
-                  aria-expanded={userMenuOpen}
-                  aria-haspopup="menu"
-                  aria-label="Menu do usuário"
-                  className={cn(
-                    "flex size-11 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-secondary text-secondary-foreground md:size-9",
-                    "outline-none transition-colors hover:ring-2 hover:ring-ring",
-                    "motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring",
-                  )}
-                >
-                  {currentUser?.profileImage?.url &&
-                  currentUser.profileImage.url !== failedAvatarUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={currentUser.profileImage.url}
-                      alt={currentUser.name}
-                      referrerPolicy="no-referrer"
-                      onError={() =>
-                        setFailedAvatarUrl(currentUser.profileImage?.url ?? null)
-                      }
-                      className="size-full object-cover"
-                    />
-                  ) : (
-                    <UserRound className="size-5" aria-hidden="true" />
-                  )}
-                </button>
-
-                {userMenuOpen ? (
-                  <div
-                    role="menu"
-                    className={cn(
-                      "absolute right-0 z-40 mt-2 w-56 rounded-xl border border-border",
-                      "bg-popover p-1.5 text-popover-foreground shadow-lg",
-                    )}
-                  >
-                    {currentUser ? (
-                      <div className="mb-1 border-b border-border px-3 py-2">
-                        <p className="truncate text-sm font-medium text-foreground">
-                          {currentUser.name}
-                        </p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {currentUser.email}
-                        </p>
-                      </div>
-                    ) : null}
-                    <Link
-                      href="/settings"
-                      role="menuitem"
-                      onClick={() => setUserMenuOpen(false)}
-                      className={cn(
-                        "flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm outline-none transition-colors md:min-h-0",
-                        "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-                      )}
-                    >
-                      <Settings className="size-4" aria-hidden="true" />
-                      Configurações
-                    </Link>
-                    <div className="my-1 border-t border-border" />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={handleLogout}
-                      disabled={loggingOut}
-                      className={cn(
-                        "flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-destructive outline-none transition-colors md:min-h-0",
-                        "hover:bg-destructive/15 focus-visible:bg-destructive/15 focus-visible:ring-2 focus-visible:ring-destructive/40",
-                        "disabled:cursor-not-allowed disabled:opacity-75 motion-reduce:transition-none",
-                      )}
-                      aria-label="Sair da conta"
-                    >
-                      <LogOut className="size-4" aria-hidden="true" />
-                      {loggingOut ? "Saindo..." : "Sair"}
-                    </button>
-                  </div>
-                ) : null}
-              </div>
+              <Link
+                href="/settings"
+                aria-label="Abrir configurações do perfil"
+                aria-current={pathname === "/settings" ? "page" : undefined}
+                title={
+                  currentUser
+                    ? `${currentUser.name} — Configurações`
+                    : "Configurações"
+                }
+                className={cn(
+                  "flex size-11 items-center justify-center overflow-hidden rounded-full bg-secondary text-secondary-foreground md:size-9",
+                  "outline-none transition-colors hover:ring-2 hover:ring-ring",
+                  "motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring",
+                  pathname === "/settings" && "ring-2 ring-ring",
+                )}
+              >
+                {currentUser?.profileImage?.url &&
+                currentUser.profileImage.url !== failedAvatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={currentUser.profileImage.url}
+                    alt={currentUser.name}
+                    referrerPolicy="no-referrer"
+                    onError={() =>
+                      setFailedAvatarUrl(currentUser.profileImage?.url ?? null)
+                    }
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  <UserRound className="size-5" aria-hidden="true" />
+                )}
+              </Link>
             </div>
             </div>
           </header>
