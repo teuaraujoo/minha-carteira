@@ -3,6 +3,7 @@
 import {
   ArrowDown,
   ArrowDownLeft,
+  ArrowLeftRight,
   ArrowUp,
   ArrowUpDown,
   ArrowUpRight,
@@ -123,9 +124,13 @@ export function TransactionsTable({
       <ul className="space-y-3 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0 xl:hidden">
         {transactions.map((tx) => {
           const isIncome = tx.type === "INCOME";
+          const isTransfer = tx.type === "TRANSFER";
           const isPending = tx.status === "PENDING";
           const statusMeta = TRANSACTION_STATUS_META[tx.status];
           const account = accountsById.get(tx.accountId);
+          const destinationAccount = tx.destinationAccountId
+            ? accountsById.get(tx.destinationAccountId)
+            : undefined;
           const category = tx.categoryId
             ? categoriesById.get(tx.categoryId)
             : undefined;
@@ -149,12 +154,16 @@ export function TransactionsTable({
                     <span
                       className={cn(
                         "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl",
-                        isIncome
-                          ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
-                          : "bg-rose-500/12 text-rose-600 dark:text-rose-400",
+                        isTransfer
+                          ? "bg-teal-500/12 text-[#015363] dark:text-[#00C7C4]"
+                          : isIncome
+                            ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                            : "bg-rose-500/12 text-rose-600 dark:text-rose-400",
                       )}
                     >
-                      {isIncome ? (
+                      {isTransfer ? (
+                        <ArrowLeftRight className="size-4" aria-hidden="true" />
+                      ) : isIncome ? (
                         <ArrowUpRight className="size-4" aria-hidden="true" />
                       ) : (
                         <ArrowDownLeft className="size-4" aria-hidden="true" />
@@ -176,18 +185,20 @@ export function TransactionsTable({
                   <span
                     className={cn(
                       "shrink-0 text-sm font-semibold whitespace-nowrap tabular-nums",
-                      isIncome
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : "text-rose-600 dark:text-rose-400",
+                      isTransfer
+                        ? "text-[#015363] dark:text-[#00C7C4]"
+                        : isIncome
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-rose-600 dark:text-rose-400",
                     )}
                   >
-                    {isIncome ? "+" : "-"}{" "}
+                    {isTransfer ? "" : isIncome ? "+ " : "- "}
                     {formatDisplayCurrency(tx.amount, hideValues)}
                   </span>
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5 text-foreground">
+                  <span className="inline-flex min-w-0 items-center gap-1.5 text-foreground">
                     <span
                       className="size-2 shrink-0 rounded-full"
                       style={{ backgroundColor: account?.color ?? "#64748B" }}
@@ -196,6 +207,22 @@ export function TransactionsTable({
                     <span className="max-w-32 truncate">
                       {account?.name ?? "Conta removida"}
                     </span>
+                    {isTransfer ? (
+                      <>
+                        <span className="text-muted-foreground">→</span>
+                        <span
+                          className="size-2 shrink-0 rounded-full"
+                          style={{
+                            backgroundColor:
+                              destinationAccount?.color ?? "#64748B",
+                          }}
+                          aria-hidden="true"
+                        />
+                        <span className="max-w-32 truncate">
+                          {destinationAccount?.name ?? "Conta removida"}
+                        </span>
+                      </>
+                    ) : null}
                   </span>
 
                   <Badge variant="outline" className="max-w-full gap-1 font-normal">
@@ -232,7 +259,7 @@ export function TransactionsTable({
                     loading={confirmingTransactionId === tx.id}
                     loadingText="Confirmando..."
                     onClick={() => onConfirmTransaction(tx)}
-                    aria-label={`Confirmar ${isIncome ? "receita" : "despesa"} ${tx.description}`}
+                    aria-label={`Confirmar ${isTransfer ? "transferência" : isIncome ? "receita" : "despesa"} ${tx.description}`}
                     className="border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
                   >
                     <Check className="size-3.5" aria-hidden="true" />
@@ -327,9 +354,13 @@ export function TransactionsTable({
         <tbody className="divide-y divide-border/70">
           {transactions.map((tx) => {
             const isIncome = tx.type === "INCOME";
+            const isTransfer = tx.type === "TRANSFER";
             const isPending = tx.status === "PENDING";
             const statusMeta = TRANSACTION_STATUS_META[tx.status];
             const account = accountsById.get(tx.accountId);
+            const destinationAccount = tx.destinationAccountId
+              ? accountsById.get(tx.destinationAccountId)
+              : undefined;
             const category = tx.categoryId
               ? categoriesById.get(tx.categoryId)
               : undefined;
@@ -360,12 +391,16 @@ export function TransactionsTable({
                     <span
                       className={cn(
                         "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl",
-                        isIncome
-                          ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
-                          : "bg-rose-500/12 text-rose-600 dark:text-rose-400",
+                        isTransfer
+                          ? "bg-teal-500/12 text-[#015363] dark:text-[#00C7C4]"
+                          : isIncome
+                            ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                            : "bg-rose-500/12 text-rose-600 dark:text-rose-400",
                       )}
                     >
-                      {isIncome ? (
+                      {isTransfer ? (
+                        <ArrowLeftRight className="size-4" aria-hidden="true" />
+                      ) : isIncome ? (
                         <ArrowUpRight className="size-4" aria-hidden="true" />
                       ) : (
                         <ArrowDownLeft className="size-4" aria-hidden="true" />
@@ -395,7 +430,7 @@ export function TransactionsTable({
 
                 {/* Conta */}
                 <td className="px-4 py-3.5 align-middle">
-                  <div className="inline-flex items-center gap-2 text-sm text-foreground">
+                  <div className="inline-flex flex-wrap items-center gap-1.5 text-sm text-foreground">
                     <span
                       className="size-2.5 shrink-0 rounded-full"
                       style={{ backgroundColor: account?.color ?? "#64748B" }}
@@ -404,6 +439,22 @@ export function TransactionsTable({
                     <span className="truncate">
                       {account?.name ?? "Conta removida"}
                     </span>
+                    {isTransfer ? (
+                      <>
+                        <span className="text-xs text-muted-foreground">→</span>
+                        <span
+                          className="size-2.5 shrink-0 rounded-full"
+                          style={{
+                            backgroundColor:
+                              destinationAccount?.color ?? "#64748B",
+                          }}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">
+                          {destinationAccount?.name ?? "Conta removida"}
+                        </span>
+                      </>
+                    ) : null}
                   </div>
                 </td>
 
@@ -435,12 +486,14 @@ export function TransactionsTable({
                 <td
                   className={cn(
                     "px-4 py-3.5 text-right align-middle font-semibold whitespace-nowrap tabular-nums",
-                    isIncome
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-rose-600 dark:text-rose-400",
+                    isTransfer
+                      ? "text-[#015363] dark:text-[#00C7C4]"
+                      : isIncome
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-rose-600 dark:text-rose-400",
                   )}
                 >
-                  {isIncome ? "+" : "-"}{" "}
+                  {isTransfer ? "" : isIncome ? "+ " : "- "}
                   {formatDisplayCurrency(tx.amount, hideValues)}
                 </td>
 
@@ -463,8 +516,14 @@ export function TransactionsTable({
                           event.stopPropagation();
                           onConfirmTransaction(tx);
                         }}
-                        aria-label={`Confirmar ${isIncome ? "receita" : "despesa"} ${tx.description}`}
-                        title={isIncome ? "Confirmar receita" : "Confirmar despesa"}
+                        aria-label={`Confirmar ${isTransfer ? "transferência" : isIncome ? "receita" : "despesa"} ${tx.description}`}
+                        title={
+                          isTransfer
+                            ? "Confirmar transferência"
+                            : isIncome
+                              ? "Confirmar receita"
+                              : "Confirmar despesa"
+                        }
                         className="border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
                       >
                         <Check className="size-3.5" aria-hidden="true" />

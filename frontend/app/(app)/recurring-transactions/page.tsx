@@ -69,6 +69,7 @@ const TYPE_ITEMS: Record<TypeFilterValue, string> = {
   ALL: "Todos os tipos",
   INCOME: "Receitas",
   EXPENSE: "Despesas",
+  TRANSFER: "Transferências",
 };
 
 const PAGE_SIZE = 50;
@@ -498,7 +499,8 @@ export default function RecurringTransactionsPage() {
                   if (
                     value === "ALL" ||
                     value === "INCOME" ||
-                    value === "EXPENSE"
+                    value === "EXPENSE" ||
+                    value === "TRANSFER"
                   ) {
                     setTypeFilter(value);
                     setPage(1);
@@ -512,6 +514,7 @@ export default function RecurringTransactionsPage() {
                   <SelectItem value="ALL">Todos os tipos</SelectItem>
                   <SelectItem value="INCOME">Receitas</SelectItem>
                   <SelectItem value="EXPENSE">Despesas</SelectItem>
+                  <SelectItem value="TRANSFER">Transferências</SelectItem>
                 </SelectContent>
               </Select>
 
@@ -675,6 +678,11 @@ export default function RecurringTransactionsPage() {
           account={
             recurringToProcessNow?.accountId
               ? accountsById.get(recurringToProcessNow.accountId)
+              : undefined
+          }
+          destinationAccount={
+            recurringToProcessNow?.destinationAccountId
+              ? accountsById.get(recurringToProcessNow.destinationAccountId)
               : undefined
           }
           category={

@@ -97,9 +97,14 @@ export function DashboardRecentTransactionsCard({
           <ul className="divide-y divide-border/70 rounded-xl border border-border/80 bg-background/50">
             {transactions.map((item) => {
               const isIncome = item.type === "INCOME";
+              const isTransfer = item.type === "TRANSFER";
               const categoryName = item.categoryName ?? "Sem categoria";
               const categoryColor = item.categoryColor ?? "#64748B";
               const CategoryIcon = resolveCategoryIcon(categoryName);
+              const accountTrail =
+                isTransfer && item.destinationAccountName
+                  ? `${item.accountName} → ${item.destinationAccountName}`
+                  : item.accountName;
 
               return (
                 <li
@@ -110,12 +115,16 @@ export function DashboardRecentTransactionsCard({
                     <span
                       className={cn(
                         "flex size-8 shrink-0 items-center justify-center rounded-lg",
-                        isIncome
-                          ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
-                          : "bg-rose-500/12 text-rose-600 dark:text-rose-400",
+                        isTransfer
+                          ? "bg-teal-500/12 text-[#015363] dark:text-[#00C7C4]"
+                          : isIncome
+                            ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                            : "bg-rose-500/12 text-rose-600 dark:text-rose-400",
                       )}
                     >
-                      {isIncome ? (
+                      {isTransfer ? (
+                        <ArrowLeftRight className="size-4" aria-hidden="true" />
+                      ) : isIncome ? (
                         <ArrowUpRight className="size-4" aria-hidden="true" />
                       ) : (
                         <ArrowDownLeft className="size-4" aria-hidden="true" />
@@ -149,7 +158,7 @@ export function DashboardRecentTransactionsCard({
                           <CategoryIcon className="size-2.5" aria-hidden="true" />
                         </span>
                         <span className="truncate">
-                          {categoryName} • {item.accountName} •{" "}
+                          {categoryName} • {accountTrail} •{" "}
                           {formatShortTransactionDate(item.transactionDate)}
                         </span>
                       </p>
@@ -159,12 +168,14 @@ export function DashboardRecentTransactionsCard({
                   <span
                     className={cn(
                       "shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums",
-                      isIncome
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : "text-foreground",
+                      isTransfer
+                        ? "text-[#015363] dark:text-[#00C7C4]"
+                        : isIncome
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-foreground",
                     )}
                   >
-                    {isIncome ? "+ " : "- "}
+                    {isTransfer ? "" : isIncome ? "+ " : "- "}
                     {formatDisplayCurrency(item.amount, hideValues)}
                   </span>
                 </li>

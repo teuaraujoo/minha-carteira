@@ -95,6 +95,11 @@ export function DashboardPendingCard({
               {pending.items.map((item) => {
                 const dueMeta = PENDING_DUE_STATE_META[item.dueState];
                 const isIncome = item.type === "INCOME";
+                const isTransfer = item.type === "TRANSFER";
+                const accountTrail =
+                  isTransfer && item.destinationAccountName
+                    ? `${item.accountName} → ${item.destinationAccountName}`
+                    : item.accountName;
 
                 return (
                   <li
@@ -106,6 +111,14 @@ export function DashboardPendingCard({
                         <p className="truncate text-sm font-medium text-foreground">
                           {item.description}
                         </p>
+                        {isTransfer ? (
+                          <Badge
+                            variant="outline"
+                            className="border-[#015363]/30 bg-teal-500/10 text-[#015363] dark:border-[#00C7C4]/30 dark:text-[#00C7C4]"
+                          >
+                            Transferência
+                          </Badge>
+                        ) : null}
                         <Badge variant={dueMeta.badgeVariant}>
                           {dueMeta.label}
                         </Badge>
@@ -117,19 +130,21 @@ export function DashboardPendingCard({
                       </div>
                       <p className="truncate text-xs text-muted-foreground">
                         {formatTransactionDate(item.transactionDate)} ·{" "}
-                        {item.accountName} ·{" "}
+                        {accountTrail} ·{" "}
                         {item.categoryName ?? "Sem categoria"}
                       </p>
                     </div>
                     <span
                       className={cn(
                         "shrink-0 text-sm font-semibold tabular-nums",
-                        isIncome
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-rose-600 dark:text-rose-400",
+                        isTransfer
+                          ? "text-[#015363] dark:text-[#00C7C4]"
+                          : isIncome
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400",
                       )}
                     >
-                      {isIncome ? "+" : "-"}{" "}
+                      {isTransfer ? "" : isIncome ? "+ " : "- "}
                       {formatDisplayCurrency(item.amount, hideValues)}
                     </span>
                   </li>

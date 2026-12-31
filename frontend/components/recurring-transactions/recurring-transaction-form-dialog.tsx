@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowDownLeft, ArrowUpRight, Info } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Info } from "lucide-react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import toast from "react-hot-toast";
 import { z } from "zod";
@@ -67,9 +67,20 @@ function getTodayCivilDate(): string {
   return `${year}-${month}-${day}`;
 }
 
+function findDefaultTransferCategoryId(
+  categories: CategoryDto[],
+): string | null {
+  const activeMatch = categories.find(
+    (item) =>
+      item.status === "ACTIVE" &&
+      item.name.trim().toLowerCase() === "transferências",
+  );
+  return activeMatch?.id ?? null;
+}
+
 export const recurringFormSchema = z
   .object({
-    type: z.enum(["INCOME", "EXPENSE"]),
+    type: z.enum(["INCOME", "EXPENSE", "TRANSFER"]),
     name: z
       .string()
       .trim()
@@ -103,6 +114,7 @@ export const recurringFormSchema = z
         }
       }),
     accountId: z.string().trim().min(1, "Selecione uma conta."),
+    destinationAccountId: z.string().trim(),
     categoryId: z.string().trim(),
     presetKey: z.enum([
       "WEEKLY_1",
@@ -151,6 +163,22 @@ export const recurringFormSchema = z
       .max(500, "A descrição deve ter no máximo 500 caracteres."),
   })
   .superRefine((values, ctx) => {
+    if (values.type === "TRANSFER") {
+      if (!values.destinationAccountId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["destinationAccountId"],
+          message: "Selecione a conta de destino.",
+        });
+      } else if (values.destinationAccountId === values.accountId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["destinationAccountId"],
+          message: "A conta de destino deve ser diferente da conta de origem.",
+        });
+      }
+    }
+
     if (values.endDate) {
       if (!isValidCivilDate(values.endDate)) {
         ctx.addIssue({
@@ -198,6 +226,7 @@ function buildDefaultValues(
       name: "",
       amountText: "",
       accountId: defaultAccountId,
+      destinationAccountId: "",
       categoryId: defaultCategoryId,
       presetKey: "MONTHLY_1",
       frequency: "MONTHLY",
@@ -213,6 +242,7 @@ function buildDefaultValues(
     name: recurring.name,
     amountText: formatAmountForInput(recurring.amount),
     accountId: recurring.accountId ?? "",
+    destinationAccountId: recurring.destinationAccountId ?? "",
     categoryId: recurring.categoryId ?? "NONE",
     presetKey: resolvePresetKey(recurring.frequency, recurring.interval),
     frequency: recurring.frequency,
@@ -269,16 +299,19 @@ export function RecurringTransactionFormDialog({
   );
 
   const selectableAccounts = useMemo(() => {
-    if (
-      recurringToEdit?.accountId &&
-      !activeAccounts.some((item) => item.id === recurringToEdit.accountId)
-    ) {
-      const current = accounts.find(
-        (item) => item.id === recurringToEdit.accountId,
-      );
-      return current ? [current, ...activeAccounts] : activeAccounts;
+    const extras: AccountDto[] = [];
+    for (const extraId of [
+      recurringToEdit?.accountId,
+      recurringToEdit?.destinationAccountId,
+    ]) {
+      if (extraId && !activeAccounts.some((item) => item.id === extraId)) {
+        const current = accounts.find((item) => item.id === extraId);
+        if (current && !extras.some((item) => item.id === current.id)) {
+          extras.push(current);
+        }
+      }
     }
-    return activeAccounts;
+    return [...extras, ...activeAccounts];
   }, [accounts, activeAccounts, recurringToEdit]);
 
   const activeCategories = useMemo(
@@ -350,12 +383,20 @@ export function RecurringTransactionFormDialog({
 
   const selectedType = useWatch({ control, name: "type" }) ?? "EXPENSE";
   const selectedAccountId = useWatch({ control, name: "accountId" }) ?? "";
+  const selectedDestinationAccountId =
+    useWatch({ control, name: "destinationAccountId" }) ?? "";
   const selectedCategoryId = useWatch({ control, name: "categoryId" }) ?? "NONE";
   const selectedPresetKey =
     useWatch({ control, name: "presetKey" }) ?? "MONTHLY_1";
   const selectedFrequency =
     useWatch({ control, name: "frequency" }) ?? "MONTHLY";
   const selectedStartDate = useWatch({ control, name: "startDate" }) ?? "";
+
+  const selectableDestinationAccounts = useMemo(
+    () =>
+      selectableAccounts.filter((account) => account.id !== selectedAccountId),
+    [selectableAccounts, selectedAccountId],
+  );
 
   const accountItemsRecord = useMemo(
     () =>
@@ -368,6 +409,24 @@ export function RecurringTransactionFormDialog({
         ]),
       ),
     [selectableAccounts],
+  );
+
+  const destinationAccountItemsRecord = useMemo(
+    () =>
+      Object.fromEntries(
+        selectableDestinationAccounts.map((account) => [
+          account.id,
+          account.status === "INACTIVE"
+            ? `${account.name} (Inativa)`
+            : account.name,
+        ]),
+      ),
+    [selectableDestinationAccounts],
+  );
+
+  const transferCategoryId = useMemo(
+    () => findDefaultTransferCategoryId(categories),
+    [categories],
   );
 
   const categoryItemsRecord = useMemo(
@@ -392,9 +451,39 @@ export function RecurringTransactionFormDialog({
     startDateDay >= 29;
 
   const isIncome = selectedType === "INCOME";
+  const isTransfer = selectedType === "TRANSFER";
 
   const handleTypeChange = (nextType: RecurringTransactionType) => {
     setValue("type", nextType, { shouldValidate: true });
+    if (nextType === "TRANSFER") {
+      if (
+        !selectedDestinationAccountId ||
+        selectedDestinationAccountId === selectedAccountId
+      ) {
+        const nextDestination =
+          selectableAccounts.find((item) => item.id !== selectedAccountId)?.id ??
+          "";
+        setValue("destinationAccountId", nextDestination, {
+          shouldValidate: true,
+        });
+      }
+      if (!isEditing && transferCategoryId) {
+        setValue("categoryId", transferCategoryId, { shouldValidate: true });
+      }
+      return;
+    }
+
+    setValue("destinationAccountId", "", { shouldValidate: false });
+    if (
+      !isEditing &&
+      transferCategoryId &&
+      selectedCategoryId === transferCategoryId
+    ) {
+      const fallbackCategoryId =
+        selectableCategories.find((item) => item.id !== transferCategoryId)
+          ?.id ?? "NONE";
+      setValue("categoryId", fallbackCategoryId, { shouldValidate: true });
+    }
   };
 
   const handlePresetChange = (nextPreset: RecurrencePresetKey) => {
@@ -421,12 +510,15 @@ export function RecurringTransactionFormDialog({
         : null;
     const description = values.description.trim() || null;
     const endDate = values.endDate.trim() || null;
+    const destinationAccountId =
+      values.type === "TRANSFER" ? values.destinationAccountId : null;
 
     try {
       const saved =
         isEditing && recurringToEdit
           ? await recurringTransactionsService.update(recurringToEdit.id, {
               accountId: values.accountId,
+              destinationAccountId,
               categoryId,
               name: values.name.trim(),
               description,
@@ -439,6 +531,8 @@ export function RecurringTransactionFormDialog({
             })
           : await recurringTransactionsService.create({
               accountId: values.accountId,
+              destinationAccountId:
+                values.type === "TRANSFER" ? values.destinationAccountId : undefined,
               categoryId,
               name: values.name.trim(),
               description,
@@ -477,7 +571,7 @@ export function RecurringTransactionFormDialog({
           <DialogDescription>
             {isEditing
               ? "Atualize os dados da regra recorrente. Alterações valem para os próximos lançamentos."
-              : "Configure uma receita ou despesa periódica para acompanhar seus vencimentos."}
+              : "Configure uma receita, despesa ou transferência periódica para acompanhar seus vencimentos."}
           </DialogDescription>
         </DialogHeader>
 
@@ -491,18 +585,18 @@ export function RecurringTransactionFormDialog({
             </p>
           ) : null}
 
-          {/* 1. Tipo (Receita / Despesa) */}
+          {/* 1. Tipo (Receita / Despesa / Transferência) */}
           <div
             role="group"
             aria-label="Tipo de recorrência"
-            className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-muted/50 p-1"
+            className="grid grid-cols-3 gap-1.5 rounded-xl border border-border bg-muted/50 p-1 sm:gap-2"
           >
             <button
               type="button"
               onClick={() => handleTypeChange("INCOME")}
               aria-pressed={isIncome}
               className={cn(
-                "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium transition-colors sm:gap-2 sm:px-3 sm:text-sm",
+                "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium transition-colors sm:px-3 sm:text-sm",
                 "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                 isIncome
                   ? "bg-emerald-600 text-white shadow-xs dark:bg-emerald-500"
@@ -510,27 +604,39 @@ export function RecurringTransactionFormDialog({
               )}
             >
               <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
-              <span>
-                Receita <span className="hidden sm:inline">(Entrada)</span>
-              </span>
+              <span>Receita</span>
             </button>
 
             <button
               type="button"
               onClick={() => handleTypeChange("EXPENSE")}
-              aria-pressed={!isIncome}
+              aria-pressed={selectedType === "EXPENSE"}
               className={cn(
-                "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium transition-colors sm:gap-2 sm:px-3 sm:text-sm",
+                "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium transition-colors sm:px-3 sm:text-sm",
                 "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                !isIncome
+                selectedType === "EXPENSE"
                   ? "bg-rose-600 text-white shadow-xs dark:bg-rose-500"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
               <ArrowDownLeft className="size-4 shrink-0" aria-hidden="true" />
-              <span>
-                Despesa <span className="hidden sm:inline">(Saída)</span>
-              </span>
+              <span>Despesa</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleTypeChange("TRANSFER")}
+              aria-pressed={isTransfer}
+              className={cn(
+                "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium transition-colors sm:px-3 sm:text-sm",
+                "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                isTransfer
+                  ? "bg-[#015363] text-white shadow-xs dark:bg-[#00C7C4] dark:text-[#07111E]"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <ArrowLeftRight className="size-4 shrink-0" aria-hidden="true" />
+              <span>Transferência</span>
             </button>
           </div>
 
@@ -540,7 +646,11 @@ export function RecurringTransactionFormDialog({
               <Label htmlFor={nameId}>Nome</Label>
               <Input
                 id={nameId}
-                placeholder="Ex.: Salário mensal, Aluguel, Academia..."
+                placeholder={
+                  isTransfer
+                    ? "Ex.: Reserva mensal, Aplicação CDB..."
+                    : "Ex.: Salário mensal, Aluguel, Academia..."
+                }
                 className="text-base md:text-[15px]"
                 aria-invalid={Boolean(errors.name)}
                 aria-describedby={errors.name ? nameErrorId : undefined}
@@ -583,20 +693,34 @@ export function RecurringTransactionFormDialog({
             </div>
           </div>
 
-          {/* 3. Conta e Categoria */}
+          {/* 3. Conta(s) e Categoria */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label>Conta</Label>
+              <Label>{isTransfer ? "Conta de origem" : "Conta"}</Label>
               <Select
                 value={selectedAccountId}
                 items={accountItemsRecord}
                 onValueChange={(value) => {
                   if (typeof value === "string") {
                     setValue("accountId", value, { shouldValidate: true });
+                    if (isTransfer && value === selectedDestinationAccountId) {
+                      const nextDestination =
+                        selectableAccounts.find((item) => item.id !== value)
+                          ?.id ?? "";
+                      setValue("destinationAccountId", nextDestination, {
+                        shouldValidate: true,
+                      });
+                    }
                   }
                 }}
               >
-                <SelectTrigger aria-label="Selecionar conta">
+                <SelectTrigger
+                  aria-label={
+                    isTransfer
+                      ? "Selecionar conta de origem"
+                      : "Selecionar conta"
+                  }
+                >
                   <SelectValue placeholder="Selecione uma conta" />
                 </SelectTrigger>
                 <SelectContent>
@@ -626,7 +750,53 @@ export function RecurringTransactionFormDialog({
               ) : null}
             </div>
 
-            <div className="space-y-1.5">
+            {isTransfer ? (
+              <div className="space-y-1.5">
+                <Label>Conta de destino</Label>
+                <Select
+                  value={selectedDestinationAccountId}
+                  items={destinationAccountItemsRecord}
+                  onValueChange={(value) => {
+                    if (typeof value === "string") {
+                      setValue("destinationAccountId", value, {
+                        shouldValidate: true,
+                      });
+                    }
+                  }}
+                >
+                  <SelectTrigger aria-label="Selecionar conta de destino">
+                    <SelectValue placeholder="Selecione a conta de destino" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {selectableDestinationAccounts.map((account) => (
+                      <SelectItem key={account.id} value={account.id}>
+                        {account.status === "INACTIVE"
+                          ? `${account.name} (Inativa)`
+                          : account.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {errors.destinationAccountId ? (
+                  <p className="text-xs text-destructive">
+                    {errors.destinationAccountId.message}
+                  </p>
+                ) : selectableDestinationAccounts.length === 0 ? (
+                  <p className="text-xs text-amber-600 dark:text-amber-400">
+                    Cadastre ou ative ao menos outra conta para transferir.
+                  </p>
+                ) : isEditing &&
+                  recurringToEdit?.type === "TRANSFER" &&
+                  recurringToEdit?.destinationAccountId === null ? (
+                  <p className="text-xs text-amber-600 dark:text-amber-400">
+                    A conta de destino anterior foi removida. Selecione uma
+                    conta ativa.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
+            <div className={cn("space-y-1.5", isTransfer && "sm:col-span-2")}>
               <Label>Categoria</Label>
               <Select
                 value={selectedCategoryId}
@@ -842,7 +1012,11 @@ export function RecurringTransactionFormDialog({
               type="submit"
               loading={isSubmitting}
               loadingText={isEditing ? "Salvando..." : "Criando..."}
-              disabled={!isEditing && selectableAccounts.length === 0}
+              disabled={
+                !isEditing &&
+                (selectableAccounts.length === 0 ||
+                  (isTransfer && selectableDestinationAccounts.length === 0))
+              }
               className="w-full sm:w-auto"
             >
               {isEditing ? "Salvar alterações" : "Criar recorrência"}

@@ -34,6 +34,7 @@ interface RecurringProcessNowDialogProps {
   onOpenChange: (open: boolean) => void;
   recurring: RecurringTransactionDto | null;
   account?: AccountDto;
+  destinationAccount?: AccountDto;
   category?: CategoryDto;
   hideValues: boolean;
   onProcessed: (result: ProcessRecurringTransactionNowResult) => void;
@@ -44,6 +45,7 @@ export function RecurringProcessNowDialog({
   onOpenChange,
   recurring,
   account,
+  destinationAccount,
   category,
   hideValues,
   onProcessed,
@@ -53,7 +55,12 @@ export function RecurringProcessNowDialog({
   if (!recurring) return null;
 
   const isIncome = recurring.type === "INCOME";
+  const isTransfer = recurring.type === "TRANSFER";
   const accountActive = Boolean(account && account.status === "ACTIVE");
+  const destinationActive =
+    !isTransfer ||
+    Boolean(destinationAccount && destinationAccount.status === "ACTIVE");
+  const canProcess = accountActive && destinationActive;
   const pendingOccurrenceDate = recurring.pendingOccurrenceDate ?? null;
   const hasPendingOccurrence = pendingOccurrenceDate !== null;
   const targetOccurrenceDate = pendingOccurrenceDate ?? recurring.nextRunDate;
@@ -69,7 +76,7 @@ export function RecurringProcessNowDialog({
     candidateNext > recurring.endDate;
 
   const handleConfirm = async () => {
-    if (isSubmitting || !accountActive) return;
+    if (isSubmitting || !canProcess) return;
     setIsSubmitting(true);
     try {
       const result = await recurringTransactionsService.processNow(recurring.id);
@@ -103,9 +110,18 @@ export function RecurringProcessNowDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={isIncome ? "success" : "destructive"}>
-              {isIncome ? "Receita" : "Despesa"}
-            </Badge>
+            {isTransfer ? (
+              <Badge
+                variant="outline"
+                className="border-[#015363]/30 bg-teal-500/12 text-[#015363] dark:border-[#00C7C4]/30 dark:text-[#00C7C4]"
+              >
+                Transferência
+              </Badge>
+            ) : (
+              <Badge variant={isIncome ? "success" : "destructive"}>
+                {isIncome ? "Receita" : "Despesa"}
+              </Badge>
+            )}
             <Badge variant="outline" className="gap-1">
               <CheckCircle2 className="size-3" aria-hidden="true" />
               Lançamento confirmado
@@ -144,23 +160,33 @@ export function RecurringProcessNowDialog({
               <dd
                 className={cn(
                   "mt-0.5 text-base font-bold tabular-nums",
-                  isIncome
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-rose-600 dark:text-rose-400",
+                  isTransfer
+                    ? "text-[#015363] dark:text-[#00C7C4]"
+                    : isIncome
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-rose-600 dark:text-rose-400",
                 )}
               >
-                {isIncome ? "+" : "-"}{" "}
+                {isTransfer ? "" : isIncome ? "+ " : "- "}
                 {formatDisplayCurrency(recurring.amount, hideValues)}
               </dd>
             </div>
 
             <div className="min-w-0">
               <dt className="text-[11px] font-medium text-muted-foreground">
-                Conta impactada
+                {isTransfer ? "Contas impactadas" : "Conta impactada"}
               </dt>
               <dd className="mt-0.5 truncate text-sm font-medium text-foreground">
                 {account?.name ?? "Conta removida"}
                 {account && account.status !== "ACTIVE" ? " (Inativa)" : ""}
+                {isTransfer
+                  ? ` → ${destinationAccount?.name ?? "Conta removida"}${
+                      destinationAccount &&
+                      destinationAccount.status !== "ACTIVE"
+                        ? " (Inativa)"
+                        : ""
+                    }`
+                  : ""}
               </dd>
             </div>
 
@@ -223,10 +249,11 @@ export function RecurringProcessNowDialog({
             </p>
           </div>
 
-          {!accountActive ? (
+          {!canProcess ? (
             <p className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-              Esta regra não pode ser processada manualmente enquanto não
-              estiver vinculada a uma conta ativa.
+              {isTransfer
+                ? "Esta transferência recorrente não pode ser processada enquanto as contas de origem e destino não estiverem ativas."
+                : "Esta regra não pode ser processada manualmente enquanto não estiver vinculada a uma conta ativa."}
             </p>
           ) : null}
         </div>
@@ -245,7 +272,7 @@ export function RecurringProcessNowDialog({
             type="button"
             loading={isSubmitting}
             loadingText="Processando..."
-            disabled={!accountActive}
+            disabled={!canProcess}
             onClick={handleConfirm}
             className="w-full sm:w-auto"
           >
