@@ -359,7 +359,10 @@ function requiredFrontendUrl(): string {
 
 function configuredOrigins(): string[] {
   const value = requiredEnvironment("FRONTEND_ORIGINS");
-  const origins = value.split(",").map((origin) => origin.trim()).filter(Boolean);
+  const origins = value
+    .split(",")
+    .map((origin) => origin.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
   if (origins.length === 0) {
     throw new Error("A variável de ambiente FRONTEND_ORIGINS deve conter ao menos uma origem.");
   }

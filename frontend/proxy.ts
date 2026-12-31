@@ -32,6 +32,28 @@ function getBackendBaseUrl(): string {
   ).replace(/\/+$/, "");
 }
 
+/**
+ * Resolve a origem pública da requisição respeitando proxies reversos (ex.: Render),
+ * onde `request.nextUrl.origin` pode refletir o host/protocolo interno do container.
+ */
+function resolvePublicOrigin(request: NextRequest): string {
+  const forwardedHost = request.headers
+    .get("x-forwarded-host")
+    ?.split(",")[0]
+    ?.trim();
+  const host = forwardedHost || request.headers.get("host")?.trim();
+  if (host) {
+    const forwardedProto = request.headers
+      .get("x-forwarded-proto")
+      ?.split(",")[0]
+      ?.trim();
+    const protocol =
+      forwardedProto || request.nextUrl.protocol.replace(/:$/, "") || "https";
+    return `${protocol}://${host}`;
+  }
+  return request.nextUrl.origin;
+}
+
 function isRouteMatch(pathname: string, routes: readonly string[]): boolean {
   return routes.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`),
@@ -238,7 +260,7 @@ async function resolveUserAuthState(
   if (refreshCookie) {
     const refreshResult = await tryRefreshSession(
       backendUrl,
-      request.nextUrl.origin,
+      resolvePublicOrigin(request),
       rawCookieHeader,
       csrfCookie,
     );
@@ -312,8 +334,9 @@ async function resolveUserAuthState(
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  const publicOrigin = resolvePublicOrigin(request);
 
-  // Encaminha chamadas da API na mesma origem garantindo Origin em GET same-origin (ex.: /auth/csrf).
+  // Encaminha chamadas da API na mesma origem garantindo Origin público em GET same-origin (ex.: /auth/csrf).
   if (pathname.startsWith("/api/v1/")) {
     const requestHeaders = new Headers(request.headers);
     const secFetchSite = request.headers.get("sec-fetch-site");
@@ -321,10 +344,14 @@ export async function proxy(request: NextRequest) {
     const isSameOriginRequest =
       secFetchSite === "same-origin" ||
       (!secFetchSite &&
-        Boolean(referer?.startsWith(`${request.nextUrl.origin}/`)));
+        Boolean(
+          referer?.startsWith(`${publicOrigin}/`) ||
+            referer?.startsWith(`${request.nextUrl.origin}/`),
+        ));
     if (!requestHeaders.has("origin") && isSameOriginRequest) {
-      requestHeaders.set("origin", request.nextUrl.origin);
+      requestHeaders.set("origin", publicOrigin);
     }
+    requestHeaders.delete("host");
     const destination = new URL(`${pathname}${search}`, getBackendBaseUrl());
     return NextResponse.rewrite(destination, {
       request: { headers: requestHeaders },
@@ -357,13 +384,13 @@ export async function proxy(request: NextRequest) {
   if (state.kind === "authenticated") {
     if (AUTH_ENTRY_ROUTES.has(pathname)) {
       return applyResponseCookies(
-        NextResponse.redirect(new URL("/", request.url)),
+        NextResponse.redirect(new URL("/", publicOrigin)),
         state.setCookies,
       );
     }
     if (isAdminRoute && state.role !== "ADMIN") {
       return applyResponseCookies(
-        NextResponse.redirect(new URL("/", request.url)),
+        NextResponse.redirect(new URL("/", publicOrigin)),
         state.setCookies,
       );
     }
@@ -378,7 +405,7 @@ export async function proxy(request: NextRequest) {
         state.clearSessionCookies,
       );
     }
-    const registerUrl = new URL("/register", request.url);
+    const registerUrl = new URL("/register", publicOrigin);
     registerUrl.searchParams.set("email", state.email);
     return applyResponseCookies(
       NextResponse.redirect(registerUrl),
@@ -396,7 +423,7 @@ export async function proxy(request: NextRequest) {
   }
 
   return applyResponseCookies(
-    NextResponse.redirect(new URL("/login", request.url)),
+    NextResponse.redirect(new URL("/login", publicOrigin)),
     state.setCookies,
     state.clearSessionCookies,
   );
