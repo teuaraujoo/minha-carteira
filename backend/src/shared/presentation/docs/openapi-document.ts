@@ -238,43 +238,78 @@ function buildComponentSchemas(): Record<string, OpenApiSchemaObject> {
       type: "object",
       required: [
         "competence",
+        "previousCompetence",
         "monthsWindow",
-        "consolidatedBalance",
-        "monthlyCashFlow",
-        "expensesByCategory",
-        "cashFlowSeries",
-        "budgetAlerts",
+        "summary",
+        "monthlyFlow",
+        "accounts",
+        "budgets",
+        "pendingTransactions",
         "recentTransactions",
       ],
       properties: {
         competence: { type: "string", example: "2026-12" },
+        previousCompetence: { type: "string", example: "2026-11" },
         monthsWindow: { type: "integer", minimum: 3, maximum: 12 },
-        consolidatedBalance: {
+        summary: {
           type: "object",
+          required: [
+            "consolidatedBalance",
+            "consolidatedAccountsCount",
+            "investmentsBalance",
+            "investmentAccountsCount",
+            "activeAccountsCount",
+            "monthlyIncome",
+            "previousMonthlyIncome",
+            "incomeChangePercentage",
+            "monthlyExpense",
+            "previousMonthlyExpense",
+            "expenseChangePercentage",
+            "monthlyResult",
+          ],
           properties: {
-            totalBalance: { type: "number" },
-            activeAccountsCount: { type: "integer" },
+            consolidatedBalance: {
+              type: "number",
+              description: "Soma do saldo das contas ativas que não são do tipo INVESTMENT.",
+            },
+            consolidatedAccountsCount: {
+              type: "integer",
+              description: "Quantidade de contas ativas que compõem o saldo consolidado.",
+            },
+            investmentsBalance: {
+              type: "number",
+              description: "Soma do saldo das contas ativas do tipo INVESTMENT.",
+            },
+            investmentAccountsCount: {
+              type: "integer",
+              description: "Quantidade de contas ativas do tipo INVESTMENT.",
+            },
+            activeAccountsCount: {
+              type: "integer",
+              description: "Quantidade total de contas ativas do usuário.",
+            },
+            monthlyIncome: { type: "number" },
+            previousMonthlyIncome: { type: "number" },
+            incomeChangePercentage: { type: ["number", "null"] },
+            monthlyExpense: { type: "number" },
+            previousMonthlyExpense: { type: "number" },
+            expenseChangePercentage: { type: ["number", "null"] },
+            monthlyResult: { type: "number" },
           },
         },
-        monthlyCashFlow: {
+        monthlyFlow: {
+          type: "array",
+          items: { type: "object" },
+        },
+        accounts: {
+          type: "array",
+          items: { type: "object" },
+        },
+        budgets: {
           type: "object",
-          properties: {
-            income: { type: "number" },
-            expense: { type: "number" },
-            netBalance: { type: "number" },
-          },
         },
-        expensesByCategory: {
-          type: "array",
-          items: { type: "object" },
-        },
-        cashFlowSeries: {
-          type: "array",
-          items: { type: "object" },
-        },
-        budgetAlerts: {
-          type: "array",
-          items: { type: "object" },
+        pendingTransactions: {
+          type: "object",
         },
         recentTransactions: {
           type: "array",

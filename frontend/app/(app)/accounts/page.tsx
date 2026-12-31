@@ -84,7 +84,18 @@ export default function AccountsPage() {
   const activeAccounts = accounts.filter((item) => item.status === "ACTIVE");
   const inactiveAccounts = accounts.filter((item) => item.status === "INACTIVE");
 
-  const consolidatedActiveBalance = activeAccounts.reduce(
+  const activeNonInvestmentAccounts = activeAccounts.filter(
+    (item) => item.type !== "INVESTMENT",
+  );
+  const activeInvestmentAccounts = activeAccounts.filter(
+    (item) => item.type === "INVESTMENT",
+  );
+
+  const consolidatedActiveBalance = activeNonInvestmentAccounts.reduce(
+    (sum, item) => sum + item.currentBalance,
+    0,
+  );
+  const investmentActiveBalance = activeInvestmentAccounts.reduce(
     (sum, item) => sum + item.currentBalance,
     0,
   );
@@ -148,48 +159,84 @@ export default function AccountsPage() {
   return (
     <>
       <section aria-label="Contas financeiras" className="mx-auto w-full max-w-[1440px] space-y-6">
-        {/* Cabeçalho consolidado com saldo total, filtros e ações */}
+        {/* Cabeçalho consolidado com saldo consolidado, saldo em investimentos, filtros e ações */}
         <Card size="sm">
-          <CardContent className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                  Saldo consolidado (ativas)
-                </span>
-                <Badge variant="outline">
-                  {activeAccounts.length}{" "}
-                  {activeAccounts.length === 1 ? "ativa" : "ativas"}
-                </Badge>
-                {inactiveAccounts.length > 0 ? (
-                  <Badge variant="muted">
-                    {inactiveAccounts.length}{" "}
-                    {inactiveAccounts.length === 1 ? "inativa" : "inativas"}
+          <CardContent className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                    Saldo consolidado
+                  </span>
+                  <Badge variant="outline">
+                    {activeNonInvestmentAccounts.length}{" "}
+                    {activeNonInvestmentAccounts.length === 1 ? "ativa" : "ativas"}
                   </Badge>
-                ) : null}
+                  {inactiveAccounts.length > 0 ? (
+                    <Badge variant="muted">
+                      {inactiveAccounts.length}{" "}
+                      {inactiveAccounts.length === 1 ? "inativa" : "inativas"}
+                    </Badge>
+                  ) : null}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h2
+                    className={cn(
+                      "text-2xl font-bold tracking-tight tabular-nums sm:text-3xl",
+                      consolidatedActiveBalance < 0
+                        ? "text-destructive"
+                        : "text-foreground",
+                    )}
+                  >
+                    <AnimatedMetricNumber
+                      value={consolidatedActiveBalance}
+                      format="currency"
+                      hidden={hideValues}
+                    />
+                  </h2>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={toggleHideValuesPreference}
+                    aria-label={hideValues ? "Exibir saldos" : "Ocultar saldos"}
+                    title={hideValues ? "Exibir saldos" : "Ocultar saldos"}
+                  >
+                    {hideValues ? (
+                      <Eye className="size-4" aria-hidden="true" />
+                    ) : (
+                      <EyeOff className="size-4" aria-hidden="true" />
+                    )}
+                  </Button>
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="text-2xl font-bold tracking-tight text-foreground tabular-nums sm:text-3xl">
+              <div className="space-y-1 border-t border-border/70 pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-6">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                    Saldo em investimentos
+                  </span>
+                  <Badge variant="outline">
+                    {activeInvestmentAccounts.length}{" "}
+                    {activeInvestmentAccounts.length === 1 ? "ativa" : "ativas"}
+                  </Badge>
+                </div>
+
+                <p
+                  className={cn(
+                    "text-2xl font-bold tracking-tight tabular-nums sm:text-3xl",
+                    investmentActiveBalance < 0
+                      ? "text-destructive"
+                      : "text-foreground",
+                  )}
+                >
                   <AnimatedMetricNumber
-                    value={consolidatedActiveBalance}
+                    value={investmentActiveBalance}
                     format="currency"
                     hidden={hideValues}
                   />
-                </h2>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={toggleHideValuesPreference}
-                  aria-label={hideValues ? "Exibir saldos" : "Ocultar saldos"}
-                  title={hideValues ? "Exibir saldos" : "Ocultar saldos"}
-                >
-                  {hideValues ? (
-                    <Eye className="size-4" aria-hidden="true" />
-                  ) : (
-                    <EyeOff className="size-4" aria-hidden="true" />
-                  )}
-                </Button>
+                </p>
               </div>
             </div>
 

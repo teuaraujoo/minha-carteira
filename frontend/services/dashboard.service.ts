@@ -12,6 +12,9 @@ export type DashboardPendingDueState = "OVERDUE" | "TODAY" | "UPCOMING";
 
 export interface DashboardSummaryDto {
   consolidatedBalance: number;
+  consolidatedAccountsCount: number;
+  investmentsBalance: number;
+  investmentAccountsCount: number;
   activeAccountsCount: number;
   monthlyIncome: number;
   previousMonthlyIncome: number;

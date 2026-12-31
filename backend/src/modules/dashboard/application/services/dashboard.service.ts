@@ -1,5 +1,6 @@
 import type { AppLogger } from "../../../../shared/application/logging/app-logger.js";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
+import { AccountType } from "../../../accounts/domain/enums/account.enums.js";
 import type { BudgetsService } from "../../../budgets/application/services/budgets.service.js";
 import { BudgetSortBy, SortOrder } from "../../../budgets/domain/enums/budget.enums.js";
 import { TransactionType } from "../../../transactions/domain/enums/transaction.enums.js";
@@ -107,13 +108,27 @@ export class DashboardService {
       expense: 0,
     };
 
-    const consolidatedBalance = accounts.reduce(
+    const nonInvestmentAccounts = accounts.filter(
+      (account) => account.type !== AccountType.INVESTMENT,
+    );
+    const investmentAccounts = accounts.filter(
+      (account) => account.type === AccountType.INVESTMENT,
+    );
+
+    const consolidatedBalance = nonInvestmentAccounts.reduce(
+      (sum, account) => roundMoney(sum + account.currentBalance),
+      0,
+    );
+    const investmentsBalance = investmentAccounts.reduce(
       (sum, account) => roundMoney(sum + account.currentBalance),
       0,
     );
 
     const summary = {
       consolidatedBalance,
+      consolidatedAccountsCount: nonInvestmentAccounts.length,
+      investmentsBalance,
+      investmentAccountsCount: investmentAccounts.length,
       activeAccountsCount: accounts.length,
       monthlyIncome: currentTotals.income,
       previousMonthlyIncome: previousTotals.income,

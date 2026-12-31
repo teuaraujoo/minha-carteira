@@ -50,6 +50,14 @@ async function withDashboardServer(
               color: "#012048",
               currentBalance: 2500,
             },
+            {
+              id: "acc-owner-inv",
+              name: "Corretora Owner",
+              type: AccountType.INVESTMENT,
+              institution: "BTG Pactual",
+              color: "#015363",
+              currentBalance: 8300,
+            },
           ]
         : [],
     aggregateConfirmedMonthlyTotals: async (userId) =>
@@ -250,7 +258,13 @@ test("GET /api/v1/dashboard retorna envelope { data } com defaults e parâmetros
       data: {
         competence: string;
         monthsWindow: number;
-        summary: { consolidatedBalance: number };
+        summary: {
+          consolidatedBalance: number;
+          consolidatedAccountsCount: number;
+          investmentsBalance: number;
+          investmentAccountsCount: number;
+          activeAccountsCount: number;
+        };
         monthlyFlow: Array<{ competence: string }>;
         accounts: Array<{ id: string }>;
         pendingTransactions: { totalCount: number };
@@ -260,8 +274,12 @@ test("GET /api/v1/dashboard retorna envelope { data } com defaults e parâmetros
     assert.equal(defaultBody.data.competence, "2026-12");
     assert.equal(defaultBody.data.monthsWindow, 6);
     assert.equal(defaultBody.data.summary.consolidatedBalance, 2500);
+    assert.equal(defaultBody.data.summary.consolidatedAccountsCount, 1);
+    assert.equal(defaultBody.data.summary.investmentsBalance, 8300);
+    assert.equal(defaultBody.data.summary.investmentAccountsCount, 1);
+    assert.equal(defaultBody.data.summary.activeAccountsCount, 2);
     assert.equal(defaultBody.data.monthlyFlow.length, 6);
-    assert.equal(defaultBody.data.accounts.length, 1);
+    assert.equal(defaultBody.data.accounts.length, 2);
     assert.equal(defaultBody.data.pendingTransactions.totalCount, 1);
     assert.equal(defaultBody.data.recentTransactions.length, 1);
 
@@ -297,11 +315,19 @@ test("GET /api/v1/dashboard retorna envelope { data } com defaults e parâmetros
     assert.equal(otherRes.status, 200);
     const otherBody = (await otherRes.json()) as {
       data: {
-        summary: { consolidatedBalance: number };
+        summary: {
+          consolidatedBalance: number;
+          consolidatedAccountsCount: number;
+          investmentsBalance: number;
+          investmentAccountsCount: number;
+        };
         accounts: unknown[];
       };
     };
     assert.equal(otherBody.data.summary.consolidatedBalance, 0);
+    assert.equal(otherBody.data.summary.consolidatedAccountsCount, 0);
+    assert.equal(otherBody.data.summary.investmentsBalance, 0);
+    assert.equal(otherBody.data.summary.investmentAccountsCount, 0);
     assert.equal(otherBody.data.accounts.length, 0);
   });
 });

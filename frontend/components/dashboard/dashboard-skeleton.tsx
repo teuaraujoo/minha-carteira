@@ -16,9 +16,9 @@ export function DashboardSkeleton() {
       aria-label="Carregando dashboard financeiro"
       className="space-y-6"
     >
-      {/* 3 KPIs */}
-      <div className="grid grid-cols-1 gap-4 @[640px]:grid-cols-3">
-        {[0, 1, 2].map((index) => (
+      {/* 4 KPIs */}
+      <div className="grid grid-cols-1 gap-4 @[640px]:grid-cols-2 @[1024px]:grid-cols-4">
+        {[0, 1, 2, 3].map((index) => (
           <Card key={index} size="sm">
             <CardContent className="space-y-3">
               <div className="flex items-center justify-between">

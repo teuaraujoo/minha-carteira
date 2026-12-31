@@ -110,6 +110,14 @@ test("DashboardService orquestra repositório e BudgetsService em paralelo com i
       color: "#0F766E",
       currentBalance: 499.6,
     },
+    {
+      id: "acc-3",
+      name: "XP Renda Fixa",
+      type: AccountType.INVESTMENT,
+      institution: "XP Investimentos",
+      color: "#012048",
+      currentBalance: 12500.75,
+    },
   ]);
 
   repo.monthlyTotalsByUser.set(ownerId, [
@@ -261,7 +269,10 @@ test("DashboardService orquestra repositório e BudgetsService em paralelo com i
 
   assert.deepEqual(result.summary, {
     consolidatedBalance: 4000,
-    activeAccountsCount: 2,
+    consolidatedAccountsCount: 2,
+    investmentsBalance: 12500.75,
+    investmentAccountsCount: 1,
+    activeAccountsCount: 3,
     monthlyIncome: 6000,
     previousMonthlyIncome: 4000,
     incomeChangePercentage: 50,
@@ -354,6 +365,9 @@ test("DashboardService retorna listas vazias e variação null quando não há d
 
   assert.equal(result.competence, "2026-12");
   assert.equal(result.summary.consolidatedBalance, 0);
+  assert.equal(result.summary.consolidatedAccountsCount, 0);
+  assert.equal(result.summary.investmentsBalance, 0);
+  assert.equal(result.summary.investmentAccountsCount, 0);
   assert.equal(result.summary.activeAccountsCount, 0);
   assert.equal(result.summary.incomeChangePercentage, null);
   assert.equal(result.summary.expenseChangePercentage, null);
@@ -361,6 +375,66 @@ test("DashboardService retorna listas vazias e variação null quando não há d
   assert.equal(result.budgets.items.length, 0);
   assert.equal(result.pendingTransactions.items.length, 0);
   assert.equal(result.recentTransactions.length, 0);
+});
+
+test("DashboardService isola saldo em investimentos quando há apenas contas INVESTMENT ativas", async () => {
+  const repo = new FakeDashboardRepository();
+  repo.accountsByUser.set(ownerId, [
+    {
+      id: "acc-inv-1",
+      name: "Tesouro Selic",
+      type: AccountType.INVESTMENT,
+      institution: "BTG Pactual",
+      color: "#012048",
+      currentBalance: 4200.5,
+    },
+    {
+      id: "acc-inv-2",
+      name: "Ações",
+      type: AccountType.INVESTMENT,
+      institution: "XP",
+      color: "#015363",
+      currentBalance: 1799.5,
+    },
+  ]);
+
+  const fakeBudgetsService = {
+    listBudgets: async (): Promise<PaginatedBudgetsResponseDto> => ({
+      items: [],
+      meta: {
+        page: 1,
+        pageSize: 5,
+        total: 0,
+        totalPages: 1,
+        year: 2026,
+        month: 12,
+        totalLimit: 0,
+        totalSpent: 0,
+        totalPending: 0,
+        totalRemaining: 0,
+        overallPercentage: 0,
+        onTrackCount: 0,
+        warningCount: 0,
+        exceededCount: 0,
+      },
+    }),
+  } as unknown as BudgetsService;
+
+  const service = new DashboardService(
+    repo,
+    fakeBudgetsService,
+    noopLogger,
+    () => new Date("2026-12-06T12:00:00.000Z"),
+  );
+
+  const result = await service.getDashboard({ userId: ownerId });
+
+  assert.equal(result.summary.consolidatedBalance, 0);
+  assert.equal(result.summary.consolidatedAccountsCount, 0);
+  assert.equal(result.summary.investmentsBalance, 6000);
+  assert.equal(result.summary.investmentAccountsCount, 2);
+  assert.equal(result.summary.activeAccountsCount, 2);
+  assert.equal(result.accounts.length, 2);
 });
 
 test("PrismaDashboardRepository filtra por userId, deletedAt null e usa Prisma.sql parametrizado", async () => {

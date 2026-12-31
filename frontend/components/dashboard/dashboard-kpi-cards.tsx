@@ -3,6 +3,7 @@
 import {
   ArrowDownRight,
   ArrowUpRight,
+  LineChart,
   Minus,
   TrendingDown,
   TrendingUp,
@@ -48,10 +49,24 @@ export function DashboardKpiCards({
   summary,
   hideValues,
 }: DashboardKpiCardsProps) {
+  const consolidatedAccountsCount =
+    summary.consolidatedAccountsCount ?? summary.activeAccountsCount;
+  const investmentsBalance = summary.investmentsBalance ?? 0;
+  const investmentAccountsCount = summary.investmentAccountsCount ?? 0;
+
   const accountsLabel =
-    summary.activeAccountsCount === 1
-      ? "1 conta ativa"
-      : `${summary.activeAccountsCount} contas ativas`;
+    consolidatedAccountsCount === 0
+      ? "Nenhuma conta ativa"
+      : consolidatedAccountsCount === 1
+        ? "1 conta ativa"
+        : `${consolidatedAccountsCount} contas ativas`;
+
+  const investmentsLabel =
+    investmentAccountsCount === 0
+      ? "Nenhuma conta de investimento"
+      : investmentAccountsCount === 1
+        ? "1 conta de investimento"
+        : `${investmentAccountsCount} contas de investimento`;
 
   const incomeBadgeVariant = resolveChangeBadgeVariant(
     summary.incomeChangePercentage,
@@ -63,8 +78,8 @@ export function DashboardKpiCards({
   );
 
   return (
-    <div className="grid grid-cols-1 gap-4 @[640px]:grid-cols-3">
-      {/* Card 1: Saldo consolidado */}
+    <div className="grid grid-cols-1 gap-4 @[640px]:grid-cols-2 @[1024px]:grid-cols-4">
+      {/* Card 1: Saldo consolidado (exclui contas de investimento) */}
       <Card size="sm" className="min-w-0">
         <CardContent className="flex flex-col justify-between gap-3">
           <div className="flex items-center justify-between gap-2">
@@ -91,6 +106,37 @@ export function DashboardKpiCards({
               />
             </p>
             <p className="text-xs text-muted-foreground">{accountsLabel}</p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Card 2: Saldo em investimentos */}
+      <Card size="sm" className="min-w-0">
+        <CardContent className="flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              Saldo em investimentos
+            </span>
+            <span className="flex size-8 items-center justify-center rounded-lg bg-cyan-500/10 text-cyan-700 dark:text-cyan-400">
+              <LineChart className="size-4" aria-hidden="true" />
+            </span>
+          </div>
+          <div className="space-y-1.5">
+            <p
+              className={cn(
+                "text-2xl font-bold tracking-tight tabular-nums",
+                investmentsBalance < 0
+                  ? "text-destructive"
+                  : "text-foreground",
+              )}
+            >
+              <AnimatedMetricNumber
+                value={investmentsBalance}
+                format="currency"
+                hidden={hideValues}
+              />
+            </p>
+            <p className="text-xs text-muted-foreground">{investmentsLabel}</p>
           </div>
         </CardContent>
       </Card>
