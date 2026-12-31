@@ -414,11 +414,6 @@ export function SmokeLogin({
               <p className="break-words text-[var(--ink)]/90">
                 {accessRestriction.message}
               </p>
-              {accessRestriction.reason === "ACCOUNT_SUSPENDED_BY_ADMIN" ? (
-                <p className="pt-0.5 text-[12px] text-[var(--muted)]">
-                  A reativação automática está bloqueada para contas suspensas. Fale com nossa equipe de suporte.
-                </p>
-              ) : null}
             </div>
           </div>
         )}

@@ -495,14 +495,14 @@ export function AdminUsersView() {
                           <td className="px-4 py-3.5 text-xs text-muted-foreground tabular-nums">
                             {formatAdminDate(user.createdAt)}
                           </td>
-                          <td className="py-3.5 pl-4">
+                          <td className="py-3.5 pl-4 whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1.5">
                               <Button
                                 type="button"
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => setSelectedUserId(user.id)}
-                                className="cursor-pointer"
+                                className="shrink-0 cursor-pointer whitespace-nowrap"
                               >
                                 <Eye className="size-4" aria-hidden="true" />
                                 Inspecionar
@@ -513,7 +513,7 @@ export function AdminUsersView() {
                                 size="sm"
                                 disabled={isMutating}
                                 onClick={() => setRevokeSessionsTarget(user)}
-                                className="cursor-pointer"
+                                className="shrink-0 cursor-pointer whitespace-nowrap"
                               >
                                 Revogar sessões
                               </Button>
@@ -529,7 +529,7 @@ export function AdminUsersView() {
                                       : undefined
                                   }
                                   onClick={() => setDeactivateTarget(user)}
-                                  className="cursor-pointer"
+                                  className="w-28 shrink-0 cursor-pointer justify-center whitespace-nowrap"
                                 >
                                   {isSelf ? "Você" : "Suspender"}
                                 </Button>
@@ -540,7 +540,7 @@ export function AdminUsersView() {
                                   size="sm"
                                   disabled={isMutating}
                                   onClick={() => setReactivateTarget(user)}
-                                  className="cursor-pointer"
+                                  className="w-28 shrink-0 cursor-pointer justify-center whitespace-nowrap"
                                 >
                                   Reativar
                                 </Button>
