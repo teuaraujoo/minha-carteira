@@ -10,7 +10,6 @@ import {
   ArrowLeftRight,
   ChartPie,
   LayoutDashboard,
-  Menu,
   PanelLeftClose,
   PanelLeftOpen,
   Repeat,
@@ -29,10 +28,12 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AdminModeToggle } from "@/components/admin/admin-mode-toggle";
+import { MobileLiquidNavbar } from "@/components/mobile-liquid-navbar";
 import { NotificationsBell } from "@/components/notifications/notifications-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import type { NimbusFx } from "@/components/ui/liquid-glass-navbar";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useQueryClient } from "@tanstack/react-query";
 import toast, { ToastBar, Toaster } from "react-hot-toast";
@@ -47,30 +48,31 @@ interface NavigationItem {
   label: string;
   href: string;
   icon: LucideIcon;
+  fx: NimbusFx;
   targetId?: string;
   badgeKey?: "openFailures";
 }
 
 const navigationItems: NavigationItem[] = [
-  { label: "Visão Geral", href: "/", icon: LayoutDashboard, targetId: "nav-home" },
-  { label: "Transações", href: "/transactions", icon: ArrowLeftRight },
-  { label: "Contas", href: "/accounts", icon: Wallet, targetId: "nav-accounts" },
-  { label: "Categorias", href: "/categories", icon: Tags },
-  { label: "Recorrências", href: "/recurring-transactions", icon: Repeat, targetId: "nav-recurring" },
-  { label: "Orçamentos", href: "/budgets", icon: ChartPie },
-  { label: "Metas", href: "/goals", icon: Goal, targetId: "nav-goals" },
-  { label: "Grupos", href: "/groups", icon: Group },
-  { label: "Amigos", href: "/friends", icon: Handshake },
+  { label: "Visão Geral", href: "/", icon: LayoutDashboard, fx: "glow", targetId: "nav-home" },
+  { label: "Transações", href: "/transactions", icon: ArrowLeftRight, fx: "spin" },
+  { label: "Contas", href: "/accounts", icon: Wallet, fx: "pop", targetId: "nav-accounts" },
+  { label: "Categorias", href: "/categories", icon: Tags, fx: "wave" },
+  { label: "Recorrências", href: "/recurring-transactions", icon: Repeat, fx: "spin", targetId: "nav-recurring" },
+  { label: "Orçamentos", href: "/budgets", icon: ChartPie, fx: "pop" },
+  { label: "Metas", href: "/goals", icon: Goal, fx: "drop", targetId: "nav-goals" },
+  { label: "Grupos", href: "/groups", icon: Group, fx: "wave" },
+  { label: "Amigos", href: "/friends", icon: Handshake, fx: "wave" },
 ];
 
 const adminNavigationItems: NavigationItem[] = [
-  { label: "Visão Geral", href: "/admin", icon: LayoutDashboard },
-  { label: "Usuários", href: "/admin/users", icon: Users },
-  { label: "Lançamento & Convites", href: "/admin/invites", icon: Ticket },
-  { label: "Central de Falhas", href: "/admin/failures", icon: AlertTriangle, badgeKey: "openFailures" },
-  { label: "Recorrências & Jobs", href: "/admin/jobs", icon: Activity },
-  { label: "Categorias Padrão", href: "/admin/categories", icon: Tags },
-  { label: "Auditoria", href: "/admin/audit", icon: ScrollText },
+  { label: "Visão Geral", href: "/admin", icon: LayoutDashboard, fx: "glow" },
+  { label: "Usuários", href: "/admin/users", icon: Users, fx: "pop" },
+  { label: "Lançamento & Convites", href: "/admin/invites", icon: Ticket, fx: "wave" },
+  { label: "Central de Falhas", href: "/admin/failures", icon: AlertTriangle, fx: "drop", badgeKey: "openFailures" },
+  { label: "Recorrências & Jobs", href: "/admin/jobs", icon: Activity, fx: "spin" },
+  { label: "Categorias Padrão", href: "/admin/categories", icon: Tags, fx: "wave" },
+  { label: "Auditoria", href: "/admin/audit", icon: ScrollText, fx: "pop" },
 ];
 
 const pageTitles: Record<string, string> = {
@@ -144,8 +146,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const lastUserRouteRef = useRef<string>("/");
   const lastAdminRouteRef = useRef<string>("/admin");
 
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
+  const [sidebarIconFx, setSidebarIconFx] = useState<{
+    href: string;
+    active: boolean;
+    count: number;
+  }>({ href: "", active: false, count: 0 });
   const collapsed = useSyncExternalStore(
     subscribeSidebarCollapsed,
     readSidebarCollapsed,
@@ -177,20 +183,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, [queryClient]);
 
-  useEffect(() => {
-    if (!mobileOpen) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMobileOpen(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [mobileOpen]);
-
   const handleToggleAdminMode = () => {
     if (!isAdminUser) return;
-    setMobileOpen(false);
     if (isAdminMode) {
       router.push(lastUserRouteRef.current || "/");
       return;
@@ -223,62 +217,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           Ir para o conteúdo
         </a>
 
-        {mobileOpen ? (
-          <div
-            aria-hidden="true"
-            onClick={() => setMobileOpen(false)}
-            className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[1px] md:hidden"
-          />
-        ) : null}
-
         <aside
           id="app-navigation"
           className={cn(
-            "pt-safe pb-safe fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col overflow-x-hidden overflow-y-auto border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl transition-transform duration-200 ease-out motion-reduce:transition-none",
-            "md:sticky md:top-0 md:z-auto md:h-dvh md:max-w-none md:shrink-0 md:translate-x-0 md:shadow-none md:transition-[width]",
-            mobileOpen
-              ? "translate-x-0 visible"
-              : "-translate-x-full invisible pointer-events-none md:visible md:pointer-events-auto",
+            "pt-safe pb-safe hidden flex-col overflow-x-hidden overflow-y-auto border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-out motion-reduce:transition-none",
+            "md:sticky md:top-0 md:flex md:h-dvh md:shrink-0",
             collapsed ? "md:w-16" : "md:w-60",
           )}
         >
-          <div className="flex h-16 shrink-0 items-center justify-between border-b border-sidebar-border px-4 md:hidden">
-            <Link
-              href="/"
-              onClick={() => setMobileOpen(false)}
-              aria-label="Minha Carteira — início"
-              className="flex items-center overflow-hidden"
-            >
-              <Image
-                src="/logo.png"
-                alt="Minha Carteira"
-                width={2048}
-                height={768}
-                className="h-auto w-32 shrink-0 dark:hidden"
-                priority
-              />
-              <Image
-                src="/logo-white.png"
-                alt="Minha Carteira"
-                width={2048}
-                height={768}
-                className="hidden h-auto w-32 shrink-0 dark:block"
-                priority
-              />
-            </Link>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-11 shrink-0"
-              aria-label="Fechar navegação"
-              onClick={() => setMobileOpen(false)}
-            >
-              <X aria-hidden="true" />
-            </Button>
-          </div>
-
-          <div className="hidden h-16 shrink-0 items-center justify-center border-b border-sidebar-border px-3 md:flex">
+          <div className="flex h-16 shrink-0 items-center justify-center border-b border-sidebar-border px-3">
             <Link
               href="/"
               aria-label="Minha Carteira — início"
@@ -336,8 +283,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                 transition={fadeTransition}
                 className="flex flex-col gap-1"
               >
-                {activeItems.map(({ label, href, icon: Icon, targetId, badgeKey }) => {
+                {activeItems.map(({ label, href, icon: Icon, fx, targetId, badgeKey }) => {
                   const active = activeItem?.href === href;
+                  const isPlayingFx =
+                    sidebarIconFx.active &&
+                    sidebarIconFx.href === href &&
+                    fx !== "none";
                   const badgeCount =
                     badgeKey === "openFailures" && openFailuresTotal > 0
                       ? openFailuresTotal
@@ -350,9 +301,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                             href={href}
                             data-onboarding-target={targetId}
                             aria-current={active ? "page" : undefined}
-                            onClick={() => setMobileOpen(false)}
+                            onClick={() =>
+                              setSidebarIconFx((prev) => ({
+                                href,
+                                active: true,
+                                count: prev.count + 1,
+                              }))
+                            }
                             className={cn(
-                              "flex min-h-11 items-center rounded-lg px-3.5 text-sm font-medium outline-none transition-colors md:min-h-9",
+                              "mc-sidebar-item flex min-h-11 items-center rounded-lg px-3.5 text-sm font-medium outline-none transition-colors md:min-h-9",
                               "motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
                               active
                                 ? "bg-sidebar-primary text-sidebar-primary-foreground"
@@ -360,7 +317,20 @@ export function AppShell({ children }: { children: ReactNode }) {
                               collapsed ? "gap-2 md:gap-0 md:justify-center" : "gap-2.5",
                             )}
                           >
-                            <Icon className="size-4 shrink-0" aria-hidden="true" />
+                            <span
+                              key={sidebarIconFx.href === href ? sidebarIconFx.count : 0}
+                              data-fx={isPlayingFx ? fx : undefined}
+                              onAnimationEnd={() =>
+                                setSidebarIconFx((prev) =>
+                                  prev.href === href && prev.active
+                                    ? { ...prev, active: false }
+                                    : prev,
+                                )
+                              }
+                              className="mc-liquid-ico"
+                            >
+                              <Icon className="size-4 shrink-0" aria-hidden="true" />
+                            </span>
                             <span
                               className={cn(
                                 "flex flex-1 items-center justify-between gap-2 overflow-hidden whitespace-nowrap transition-[opacity,max-width] duration-200 motion-reduce:transition-none",
@@ -402,18 +372,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           <header className="pt-safe sticky top-0 z-30 border-b border-border bg-card">
             <div className="flex h-16 items-center justify-between gap-3 px-4 md:px-8">
               <div className="flex min-w-0 items-center gap-2">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-11 shrink-0 md:hidden motion-reduce:transition-none"
-                aria-label={mobileOpen ? "Fechar navegação" : "Abrir navegação"}
-                aria-expanded={mobileOpen}
-                aria-controls="app-navigation"
-                onClick={() => setMobileOpen(!mobileOpen)}
-              >
-                {mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
-              </Button>
-
               <Tooltip>
                 <TooltipTrigger
                   render={
@@ -508,7 +466,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <main
             id="main-content"
             tabIndex={-1}
-            className="min-w-0 p-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] outline-none md:px-8 md:pb-[calc(2rem+env(safe-area-inset-bottom,0px))] md:pt-6"
+            className="min-w-0 p-4 pt-4 pb-[calc(6.25rem+env(safe-area-inset-bottom,0px))] outline-none md:px-8 md:pb-[calc(2rem+env(safe-area-inset-bottom,0px))] md:pt-6"
           >
             {/* A chave por modo + rota realiza fade suave na troca Carteira ⇄ Admin sem piscar o shell */}
             <AnimatePresence mode="wait" initial={false}>
@@ -527,6 +485,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           </main>
         </div>
       </div>
+      <MobileLiquidNavbar
+        isAdminUser={isAdminUser}
+        isAdminMode={isAdminMode}
+        openFailuresTotal={openFailuresTotal}
+        onToggleAdminMode={handleToggleAdminMode}
+      />
       <Toaster
         position="top-right"
         containerStyle={{

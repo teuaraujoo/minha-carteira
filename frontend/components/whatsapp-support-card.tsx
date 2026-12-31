@@ -20,9 +20,9 @@ function resolveSafeWhatsappUrl(rawUrl: string | undefined): string {
   }
 }
 
-const WHATSAPP_URL = resolveSafeWhatsappUrl(process.env.NEXT_PUBLIC_WHATSAPP_URL);
+export const WHATSAPP_URL = resolveSafeWhatsappUrl(process.env.NEXT_PUBLIC_WHATSAPP_URL);
 
-function WhatsappIcon({ className }: { className?: string }) {
+export function WhatsappIcon({ className }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
