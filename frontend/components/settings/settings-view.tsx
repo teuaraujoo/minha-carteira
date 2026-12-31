@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore, type ChangeEvent, type FormEvent } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -11,6 +11,7 @@ import {
   KeyRound,
   Loader2,
   LogOut,
+  Monitor,
   Moon,
   RefreshCw,
   RotateCcw,
@@ -30,6 +31,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCurrentUserQuery } from "@/hooks/use-app-queries";
 import { queryKeys } from "@/lib/query-keys";
+import { useThemePreference } from "@/lib/theme";
 import { ApiClientError, clearCsrfTokenCache } from "@/services/api-client";
 import { authService } from "@/services/auth.service";
 import { onboardingService } from "@/services/onboarding.service";
@@ -39,54 +41,6 @@ import { cn } from "@/lib/utils";
 const ALLOWED_IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024;
 const E164_BR_PHONE_REGEX = /^\+55\d{2}9\d{8}$/;
-const THEME_STORAGE_KEY = "mc-theme";
-const THEME_CHANGE_EVENT = "mc-theme-change";
-
-type ThemeScheme = "light" | "dark";
-
-function readStoredTheme(): ThemeScheme {
-  if (typeof window === "undefined") return "light";
-  try {
-    return window.localStorage.getItem(THEME_STORAGE_KEY) === "dark" ? "dark" : "light";
-  } catch {
-    return "light";
-  }
-}
-
-function subscribeTheme(onChange: () => void): () => void {
-  if (typeof window === "undefined") return () => {};
-  const handleStorage = (event: StorageEvent) => {
-    if (event.key === null || event.key === THEME_STORAGE_KEY) {
-      onChange();
-    }
-  };
-  window.addEventListener("storage", handleStorage);
-  window.addEventListener(THEME_CHANGE_EVENT, onChange);
-  return () => {
-    window.removeEventListener("storage", handleStorage);
-    window.removeEventListener(THEME_CHANGE_EVENT, onChange);
-  };
-}
-
-function applyThemePreference(nextTheme: ThemeScheme): void {
-  try {
-    window.localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
-  } catch {
-    // Mantém troca visual mesmo sem armazenamento persistente.
-  }
-  const root = document.documentElement;
-  root.classList.toggle("dark", nextTheme === "dark");
-  root.classList.toggle("light", nextTheme === "light");
-  const meta = document.querySelector('meta[name="color-scheme"]');
-  if (meta) {
-    meta.setAttribute("content", nextTheme);
-  }
-  const themeColor = nextTheme === "dark" ? "#07111E" : "#F8FAFC";
-  document.querySelectorAll('meta[name="theme-color"]').forEach((element) => {
-    element.setAttribute("content", themeColor);
-  });
-  window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
-}
 
 function formatBrazilianPhoneMask(raw: string): string {
   const digits = raw.replace(/\D/g, "");
@@ -155,7 +109,7 @@ export function SettingsView() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [deactivateOpen, setDeactivateOpen] = useState(false);
 
-  const activeTheme = useSyncExternalStore(subscribeTheme, readStoredTheme, () => "light");
+  const { preference: activeTheme, setThemePreference } = useThemePreference();
 
   const nameInput = nameDraft ?? profile?.name ?? "";
   const phoneInput = phoneDraft ?? (profile ? formatBrazilianPhoneMask(profile.phone) : "");
@@ -548,10 +502,34 @@ export function SettingsView() {
                 Escolha o tema visual da aplicação neste navegador.
               </CardDescription>
             </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-2">
+            <CardContent className="grid gap-3 sm:grid-cols-3">
               <button
                 type="button"
-                onClick={() => applyThemePreference("light")}
+                onClick={() => setThemePreference("system")}
+                aria-pressed={activeTheme === "system"}
+                className={cn(
+                  "flex cursor-pointer items-center justify-between rounded-xl border p-3 text-left transition-colors",
+                  activeTheme === "system"
+                    ? "border-[#00C7C4] bg-[#00C7C4]/10"
+                    : "hover:bg-muted/50",
+                )}
+              >
+                <div className="flex items-center gap-2.5">
+                  <Monitor className="size-4 text-primary" aria-hidden="true" />
+                  <div>
+                    <p className="text-sm font-medium">Sistema</p>
+                    <p className="text-xs text-muted-foreground">Segue o dispositivo</p>
+                  </div>
+                </div>
+                {activeTheme === "system" && (
+                  <Check className="size-4 shrink-0 text-[#015363] dark:text-[#00C7C4]" aria-hidden="true" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setThemePreference("light")}
+                aria-pressed={activeTheme === "light"}
                 className={cn(
                   "flex cursor-pointer items-center justify-between rounded-xl border p-3 text-left transition-colors",
                   activeTheme === "light"
@@ -562,18 +540,19 @@ export function SettingsView() {
                 <div className="flex items-center gap-2.5">
                   <Sun className="size-4 text-amber-500" aria-hidden="true" />
                   <div>
-                    <p className="text-sm font-medium">Tema Claro</p>
-                    <p className="text-xs text-muted-foreground">Superfície clara padrão</p>
+                    <p className="text-sm font-medium">Claro</p>
+                    <p className="text-xs text-muted-foreground">Superfície clara</p>
                   </div>
                 </div>
                 {activeTheme === "light" && (
-                  <Check className="size-4 text-[#015363] dark:text-[#00C7C4]" aria-hidden="true" />
+                  <Check className="size-4 shrink-0 text-[#015363] dark:text-[#00C7C4]" aria-hidden="true" />
                 )}
               </button>
 
               <button
                 type="button"
-                onClick={() => applyThemePreference("dark")}
+                onClick={() => setThemePreference("dark")}
+                aria-pressed={activeTheme === "dark"}
                 className={cn(
                   "flex cursor-pointer items-center justify-between rounded-xl border p-3 text-left transition-colors",
                   activeTheme === "dark"
@@ -584,12 +563,12 @@ export function SettingsView() {
                 <div className="flex items-center gap-2.5">
                   <Moon className="size-4 text-[#00C7C4]" aria-hidden="true" />
                   <div>
-                    <p className="text-sm font-medium">Tema Escuro</p>
+                    <p className="text-sm font-medium">Escuro</p>
                     <p className="text-xs text-muted-foreground">Menor luminosidade</p>
                   </div>
                 </div>
                 {activeTheme === "dark" && (
-                  <Check className="size-4 text-[#015363] dark:text-[#00C7C4]" aria-hidden="true" />
+                  <Check className="size-4 shrink-0 text-[#015363] dark:text-[#00C7C4]" aria-hidden="true" />
                 )}
               </button>
             </CardContent>
