@@ -317,11 +317,16 @@ export function CategoryFormDialog({
             <Button
               type="button"
               variant="outline"
+              disabled={isSubmitting}
               onClick={() => onOpenChange(false)}
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
+            <Button
+              type="submit"
+              loading={isSubmitting}
+              loadingText={isEditing ? "Salvando..." : "Criando..."}
+            >
               {isEditing ? "Salvar alterações" : "Criar categoria"}
             </Button>
           </DialogFooter>

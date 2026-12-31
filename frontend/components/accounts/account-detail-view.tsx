@@ -166,6 +166,8 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
   const [editOpen, setEditOpen] = useState(false);
   const [transactionDialogOpen, setTransactionDialogOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [isTogglingStatus, setIsTogglingStatus] = useState(false);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
   const reloadAccountDetails = useCallback(() => {
     setRefreshTick((prev) => prev + 1);
@@ -289,6 +291,8 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
   const canPhysicallyDelete = account.transactionsCount === 0;
 
   const handleToggleStatus = async () => {
+    if (isTogglingStatus) return;
+    setIsTogglingStatus(true);
     try {
       const updated =
         account.status === "ACTIVE"
@@ -307,10 +311,14 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
           ? error.message
           : "Não foi possível alterar o status da conta.",
       );
+    } finally {
+      setIsTogglingStatus(false);
     }
   };
 
   const handleDeleteAccount = async () => {
+    if (isDeletingAccount) return;
+    setIsDeletingAccount(true);
     try {
       await accountsService.deleteAccount(account.id);
       await invalidateAccountsAndDashboard(queryClient);
@@ -324,6 +332,8 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
           : "Não foi possível excluir a conta.",
       );
       setDeleteConfirmOpen(false);
+    } finally {
+      setIsDeletingAccount(false);
     }
   };
 
@@ -332,6 +342,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
       id: "toggle-status",
       label: account.status === "ACTIVE" ? "Desativar conta" : "Reativar conta",
       icon: Power,
+      disabled: isTogglingStatus,
       onSelect: () => void handleToggleStatus(),
     },
     {
@@ -445,6 +456,8 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
             type="button"
             variant="outline"
             size="sm"
+            loading={isTogglingStatus}
+            loadingText="Reativando..."
             onClick={handleToggleStatus}
           >
             Reativar conta
@@ -981,6 +994,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
               type="button"
               variant="outline"
               autoFocus
+              disabled={isDeletingAccount}
               onClick={() => setDeleteConfirmOpen(false)}
             >
               Cancelar
@@ -988,6 +1002,8 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
             <Button
               type="button"
               variant="destructive"
+              loading={isDeletingAccount}
+              loadingText="Excluindo..."
               onClick={handleDeleteAccount}
             >
               Excluir conta

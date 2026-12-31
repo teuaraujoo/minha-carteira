@@ -75,7 +75,8 @@ export function FriendsList({ friends, busyId, onRemove, onBlock }: FriendsListP
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={isBusy}
+                  loading={isBusy}
+                  loadingText="Desfazendo..."
                   onClick={() => onRemove(item.id)}
                   title="Desfazer amizade"
                 >

@@ -283,11 +283,12 @@ export function AdminConfirmDialog({
           <Button
             type="button"
             variant={confirmVariant}
-            disabled={isPending}
+            loading={isPending}
+            loadingText="Processando..."
             onClick={() => void onConfirm()}
             className="cursor-pointer"
           >
-            {isPending ? "Processando..." : confirmLabel}
+            {confirmLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

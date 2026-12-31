@@ -116,7 +116,8 @@ export function FriendRequestsList({
                   <>
                     <Button
                       size="sm"
-                      disabled={isBusy}
+                      loading={isBusy}
+                      loadingText="Processando..."
                       onClick={() => onAccept?.(item.id)}
                       className="bg-emerald-600 text-white hover:bg-emerald-700"
                     >
@@ -135,7 +136,13 @@ export function FriendRequestsList({
                     </Button>
                   </>
                 ) : (
-                  <Button variant="outline" size="sm" disabled={isBusy} onClick={() => onCancel?.(item.id)}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    loading={isBusy}
+                    loadingText="Cancelando..."
+                    onClick={() => onCancel?.(item.id)}
+                  >
                     <X className="mr-1.5 size-4" />
                     Cancelar
                   </Button>

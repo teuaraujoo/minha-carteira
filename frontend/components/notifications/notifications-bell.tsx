@@ -347,7 +347,11 @@ export function NotificationsBell() {
                               onClick={(event) => void handleDeleteNotification(event, notification)}
                               className="shrink-0 cursor-pointer rounded p-1 text-muted-foreground opacity-70 transition-opacity hover:bg-muted hover:text-destructive group-hover:opacity-100 disabled:opacity-40"
                             >
-                              <Trash2 className="size-3.5" aria-hidden="true" />
+                              {isBusy ? (
+                                <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <Trash2 className="size-3.5" aria-hidden="true" />
+                              )}
                             </button>
                           </div>
 

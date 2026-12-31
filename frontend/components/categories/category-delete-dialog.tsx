@@ -211,11 +211,13 @@ export function CategoryDeleteDialog({
             <Button
               type="button"
               variant="destructive"
+              loading={isDeleting}
+              loadingText="Excluindo..."
               disabled={!canConfirmDelete}
               onClick={handleConfirm}
               className="w-full sm:w-auto"
             >
-              {isDeleting ? "Excluindo..." : "Excluir categoria"}
+              Excluir categoria
             </Button>
           ) : null}
         </DialogFooter>

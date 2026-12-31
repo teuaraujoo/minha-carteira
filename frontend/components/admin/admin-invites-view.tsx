@@ -276,11 +276,12 @@ export function AdminInvitesView() {
                 />
                 <Button
                   type="submit"
-                  disabled={isSendingInvite}
+                  loading={isSendingInvite}
+                  loadingText="Enviando..."
                   className="cursor-pointer shrink-0"
                 >
                   <Send className="size-4" aria-hidden="true" />
-                  {isSendingInvite ? "Enviando..." : "Emitir convite"}
+                  Emitir convite
                 </Button>
               </div>
               {emailError ? (

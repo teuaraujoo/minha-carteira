@@ -361,7 +361,8 @@ export default function GoalDetailPage() {
                 <Button
                   className="cursor-pointer"
                   onClick={() => void handleStatusTransition("ACTIVE")}
-                  disabled={submitting}
+                  loading={submitting}
+                  loadingText="Retomando..."
                 >
                   <Play className="mr-1.5 size-4" />
                   Retomar
@@ -372,7 +373,8 @@ export default function GoalDetailPage() {
                   variant="outline"
                   className="cursor-pointer"
                   onClick={() => void handleStatusTransition("ACTIVE")}
-                  disabled={submitting}
+                  loading={submitting}
+                  loadingText="Reabrindo..."
                 >
                   <RotateCcw className="mr-1.5 size-4" />
                   Reabrir
@@ -383,7 +385,8 @@ export default function GoalDetailPage() {
                   variant="outline"
                   className="hidden cursor-pointer sm:inline-flex"
                   onClick={() => void handleStatusTransition("COMPLETED")}
-                  disabled={submitting}
+                  loading={submitting}
+                  loadingText="Concluindo..."
                 >
                   <CheckCircle2 className="mr-1.5 size-4" />
                   Concluir

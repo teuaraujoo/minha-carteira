@@ -22,6 +22,7 @@ import type { CategoryDto } from "@/services/categories.service";
 interface CategoriesTableProps {
   categories: CategoryDto[];
   hasActiveFilters: boolean;
+  togglingCategoryId?: string | null;
   onEditCategory: (category: CategoryDto) => void;
   onToggleCategoryStatus: (category: CategoryDto) => void;
   onDeleteCategory: (category: CategoryDto) => void;
@@ -31,6 +32,7 @@ interface CategoriesTableProps {
 export function CategoriesTable({
   categories,
   hasActiveFilters,
+  togglingCategoryId = null,
   onEditCategory,
   onToggleCategoryStatus,
   onDeleteCategory,
@@ -140,6 +142,8 @@ export function CategoriesTable({
                       type="button"
                       size="sm"
                       variant="outline"
+                      loading={togglingCategoryId === category.id}
+                      loadingText={isActive ? "Desativando..." : "Reativando..."}
                       onClick={() => onToggleCategoryStatus(category)}
                       aria-label={
                         isActive
@@ -279,6 +283,8 @@ export function CategoriesTable({
                         type="button"
                         size="xs"
                         variant="outline"
+                        loading={togglingCategoryId === category.id}
+                        loadingText={isActive ? "Desativando..." : "Reativando..."}
                         onClick={() => onToggleCategoryStatus(category)}
                         aria-label={
                           isActive

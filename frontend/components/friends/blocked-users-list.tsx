@@ -72,7 +72,8 @@ export function BlockedUsersList({ blocked, busyId, onUnblock }: BlockedUsersLis
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={isBusy}
+                  loading={isBusy}
+                  loadingText="Desbloqueando..."
                   onClick={() => onUnblock(item.id)}
                   title="Desbloquear usuário"
                   className="border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"

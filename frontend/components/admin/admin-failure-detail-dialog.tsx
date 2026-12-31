@@ -224,24 +224,26 @@ export function AdminFailureDetailDialog({
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={isMutating}
+                loading={isMutating}
+                loadingText="Reabrindo..."
                 onClick={() => void onReopen(failure)}
                 className="cursor-pointer"
               >
                 <RotateCcw className="size-4" aria-hidden="true" />
-                {isMutating ? "Reabrindo..." : "Reabrir falha"}
+                Reabrir falha
               </Button>
             ) : (
               <Button
                 type="button"
                 variant="default"
                 size="sm"
-                disabled={isMutating}
+                loading={isMutating}
+                loadingText="Salvando..."
                 onClick={() => void handleResolveClick()}
                 className="cursor-pointer"
               >
                 <CheckCircle2 className="size-4" aria-hidden="true" />
-                {isMutating ? "Salvando..." : "Marcar como resolvida"}
+                Marcar como resolvida
               </Button>
             )
           ) : (

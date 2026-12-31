@@ -243,12 +243,14 @@ export function RecurringProcessNowDialog({
           </Button>
           <Button
             type="button"
-            disabled={isSubmitting || !accountActive}
+            loading={isSubmitting}
+            loadingText="Processando..."
+            disabled={!accountActive}
             onClick={handleConfirm}
             className="w-full sm:w-auto"
           >
             <Play className="size-3.5" aria-hidden="true" />
-            {isSubmitting ? "Processando..." : "Confirmar processamento"}
+            Confirmar processamento
           </Button>
         </DialogFooter>
       </DialogContent>

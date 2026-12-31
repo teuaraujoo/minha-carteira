@@ -94,6 +94,7 @@ export default function GroupDetailPage() {
   const [contribOpen, setContribOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [invitingUserId, setInvitingUserId] = useState<string | null>(null);
+  const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
 
   const { activeAccounts: accounts } = useAccountsQuery(contribOpen);
   const { friends } = useFriendsQuery(inviteOpen);
@@ -203,12 +204,16 @@ export default function GroupDetailPage() {
   }
 
   async function handleRemoveMember(memberId: string) {
+    if (removingMemberId === memberId) return;
+    setRemovingMemberId(memberId);
     try {
       await groupsService.removeMember(groupId, memberId);
       toast.success("Integrante removido do grupo.");
       await reloadData();
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao remover integrante.");
+    } finally {
+      setRemovingMemberId((current) => (current === memberId ? null : current));
     }
   }
 
@@ -520,9 +525,11 @@ export default function GroupDetailPage() {
                         <Button
                           variant="ghost"
                           size="icon"
+                          loading={removingMemberId === member.id}
                           className="text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400"
                           onClick={() => handleRemoveMember(member.id)}
                           title="Remover integrante"
+                          aria-label={`Remover ${member.name}`}
                         >
                           <Trash2 className="size-4" />
                         </Button>

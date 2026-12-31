@@ -59,9 +59,10 @@ export function GoalDeleteDialog({
             variant="destructive"
             className="cursor-pointer"
             onClick={() => void onConfirm()}
-            disabled={submitting}
+            loading={submitting}
+            loadingText="Excluindo..."
           >
-            {submitting ? "Excluindo..." : "Excluir meta e histórico"}
+            Excluir meta e histórico
           </Button>
         </DialogFooter>
       </DialogContent>

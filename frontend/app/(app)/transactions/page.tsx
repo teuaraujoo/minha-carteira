@@ -96,6 +96,9 @@ export default function TransactionsPage() {
   >(null);
   const [transactionToDelete, setTransactionToDelete] =
     useState<TransactionDto | null>(null);
+  const [confirmingTransactionId, setConfirmingTransactionId] = useState<
+    string | null
+  >(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -270,6 +273,8 @@ export default function TransactionsPage() {
   };
 
   const handleConfirmTransaction = async (tx: TransactionDto) => {
+    if (confirmingTransactionId === tx.id) return;
+    setConfirmingTransactionId(tx.id);
     try {
       await transactionsService.confirmTransaction(tx.id);
       toast.success(
@@ -282,6 +287,8 @@ export default function TransactionsPage() {
           ? error.message
           : "Não foi possível confirmar a transação.",
       );
+    } finally {
+      setConfirmingTransactionId((current) => (current === tx.id ? null : current));
     }
   };
 
@@ -605,6 +612,7 @@ export default function TransactionsPage() {
           hasActiveFilters={hasActiveFilters}
           onToggleSort={handleToggleSort}
           onSelectTransaction={(tx) => setSelectedTransactionId(tx.id)}
+          confirmingTransactionId={confirmingTransactionId}
           onConfirmTransaction={handleConfirmTransaction}
           onDeleteTransaction={handleRequestDeleteTransaction}
           onClearFilters={clearFilters}
@@ -627,6 +635,9 @@ export default function TransactionsPage() {
           category={selectedTransactionCategory}
           hideValues={hideValues}
           open={Boolean(selectedTransaction)}
+          isConfirming={Boolean(
+            selectedTransaction && confirmingTransactionId === selectedTransaction.id,
+          )}
           onOpenChange={(open) => {
             if (!open) {
               setSelectedTransactionId(null);

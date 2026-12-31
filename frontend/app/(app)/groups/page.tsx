@@ -224,7 +224,8 @@ export default function GroupsPage() {
                       <div className="flex shrink-0 items-center gap-2">
                         <Button
                           size="sm"
-                          disabled={isBusy}
+                          loading={isBusy}
+                          loadingText="Processando..."
                           onClick={() => handleAcceptInvite(invite.groupId)}
                           className="bg-emerald-600 text-white hover:bg-emerald-700"
                         >

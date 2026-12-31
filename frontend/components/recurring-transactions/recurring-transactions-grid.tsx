@@ -321,7 +321,8 @@ export function RecurringTransactionsGrid({
                         type="button"
                         variant="outline"
                         size="sm"
-                        disabled={isTogglingStatus}
+                        loading={isTogglingStatus}
+                        loadingText={isActive ? "Desativando..." : "Reativando..."}
                         onClick={() => onToggleStatus(item)}
                         aria-label={
                           isActive

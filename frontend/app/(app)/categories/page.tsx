@@ -48,6 +48,9 @@ export default function CategoriesPage() {
   const [categoryToDelete, setCategoryToDelete] = useState<CategoryDto | null>(
     null,
   );
+  const [togglingCategoryId, setTogglingCategoryId] = useState<string | null>(
+    null,
+  );
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -167,6 +170,8 @@ export default function CategoriesPage() {
   };
 
   const handleToggleStatus = async (category: CategoryDto) => {
+    if (togglingCategoryId === category.id) return;
+    setTogglingCategoryId(category.id);
     try {
       const updated =
         category.status === "ACTIVE"
@@ -184,6 +189,10 @@ export default function CategoriesPage() {
         error instanceof ApiClientError
           ? error.message
           : "Não foi possível alterar o status da categoria.",
+      );
+    } finally {
+      setTogglingCategoryId((current) =>
+        current === category.id ? null : current,
       );
     }
   };
@@ -347,6 +356,7 @@ export default function CategoriesPage() {
         <CategoriesTable
           categories={filteredCategories}
           hasActiveFilters={hasActiveFilters}
+          togglingCategoryId={togglingCategoryId}
           onEditCategory={openEditDialog}
           onToggleCategoryStatus={handleToggleStatus}
           onDeleteCategory={handleRequestDeleteCategory}

@@ -57,11 +57,12 @@ export function GroupInviteDialog({
                 </div>
                 <Button
                   size="sm"
-                  disabled={invitingUserId === item.friend.id}
+                  loading={invitingUserId === item.friend.id}
+                  loadingText="Convidando..."
                   onClick={() => onInvite(item.friend.id)}
                 >
                   <UserPlus className="mr-1.5 size-4" />
-                  {invitingUserId === item.friend.id ? "Convidando..." : "Convidar"}
+                  Convidar
                 </Button>
               </div>
             ))}

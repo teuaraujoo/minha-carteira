@@ -42,7 +42,8 @@ interface TransactionDetailDialogProps {
   hideValues: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onConfirmTransaction: (transaction: TransactionDto) => void;
+  isConfirming?: boolean;
+  onConfirmTransaction: (transaction: TransactionDto) => Promise<void> | void;
   onDeleteTransaction: (transaction: TransactionDto) => void;
 }
 
@@ -58,6 +59,7 @@ export function TransactionDetailDialog({
   category,
   hideValues,
   open,
+  isConfirming = false,
   onOpenChange,
   onConfirmTransaction,
   onDeleteTransaction,
@@ -70,8 +72,8 @@ export function TransactionDetailDialog({
   const categoryName = category?.name ?? "Sem categoria";
   const categoryColor = category?.color ?? "#64748B";
 
-  const handleConfirm = () => {
-    onConfirmTransaction(transaction);
+  const handleConfirm = async () => {
+    await onConfirmTransaction(transaction);
     onOpenChange(false);
   };
 
@@ -227,7 +229,9 @@ export function TransactionDetailDialog({
               <Button
                 type="button"
                 variant="outline"
-                onClick={handleConfirm}
+                loading={isConfirming}
+                loadingText="Confirmando..."
+                onClick={() => void handleConfirm()}
                 className="w-full border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 sm:w-auto dark:text-emerald-300"
               >
                 <Check className="size-4" aria-hidden="true" />

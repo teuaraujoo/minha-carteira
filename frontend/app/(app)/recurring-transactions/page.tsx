@@ -720,11 +720,12 @@ export default function RecurringTransactionsPage() {
               <Button
                 type="button"
                 variant="destructive"
-                disabled={isDeleting}
+                loading={isDeleting}
+                loadingText="Excluindo..."
                 onClick={handleConfirmDelete}
                 className="w-full sm:w-auto"
               >
-                {isDeleting ? "Excluindo..." : "Excluir recorrência"}
+                Excluir recorrência
               </Button>
             </DialogFooter>
           </DialogContent>

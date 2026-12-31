@@ -94,11 +94,12 @@ export function BudgetsGrid({
               type="button"
               variant="outline"
               size="sm"
-              disabled={isCopying}
+              loading={isCopying}
+              loadingText="Copiando..."
               onClick={onCopyPreviousClick}
             >
               <Copy className="size-4" aria-hidden="true" />
-              {isCopying ? "Copiando..." : "Copiar mês anterior"}
+              Copiar mês anterior
             </Button>
           )}
           <Button type="button" size="sm" onClick={onCreateClick}>

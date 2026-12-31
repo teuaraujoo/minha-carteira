@@ -48,6 +48,7 @@ interface TransactionsTableProps {
   hasActiveFilters: boolean;
   onToggleSort: (field: TransactionSortField) => void;
   onSelectTransaction: (transaction: TransactionDto) => void;
+  confirmingTransactionId?: string | null;
   onConfirmTransaction: (transaction: TransactionDto) => void;
   onDeleteTransaction: (transaction: TransactionDto) => void;
   onClearFilters: () => void;
@@ -86,6 +87,7 @@ export function TransactionsTable({
   hasActiveFilters,
   onToggleSort,
   onSelectTransaction,
+  confirmingTransactionId = null,
   onConfirmTransaction,
   onDeleteTransaction,
   onClearFilters,
@@ -227,6 +229,8 @@ export function TransactionsTable({
                     type="button"
                     size="sm"
                     variant="outline"
+                    loading={confirmingTransactionId === tx.id}
+                    loadingText="Confirmando..."
                     onClick={() => onConfirmTransaction(tx)}
                     aria-label={`Confirmar ${isIncome ? "receita" : "despesa"} ${tx.description}`}
                     className="border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
@@ -453,6 +457,8 @@ export function TransactionsTable({
                         type="button"
                         size="xs"
                         variant="outline"
+                        loading={confirmingTransactionId === tx.id}
+                        loadingText="Confirmando..."
                         onClick={(event) => {
                           event.stopPropagation();
                           onConfirmTransaction(tx);

@@ -97,11 +97,12 @@ export function AdminDeactivateUserDialog({
           <Button
             type="button"
             variant="destructive"
-            disabled={isPending}
+            loading={isPending}
+            loadingText="Suspendendo..."
             onClick={() => void handleSubmit()}
             className="cursor-pointer"
           >
-            {isPending ? "Suspendendo..." : "Confirmar suspensão"}
+            Confirmar suspensão
           </Button>
         </DialogFooter>
       </DialogContent>

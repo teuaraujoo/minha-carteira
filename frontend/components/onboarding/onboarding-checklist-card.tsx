@@ -128,7 +128,8 @@ export function OnboardingChecklistCard() {
               type="button"
               variant="ghost"
               size="sm"
-              disabled={dismissing}
+              loading={dismissing}
+              loadingText="Ocultando..."
               onClick={() => void handleDismiss()}
               className="cursor-pointer gap-1 text-muted-foreground hover:text-foreground"
             >
@@ -171,7 +172,8 @@ export function OnboardingChecklistCard() {
               <Button
                 type="button"
                 size="sm"
-                disabled={dismissing}
+                loading={dismissing}
+                loadingText="Ocultando..."
                 onClick={() => void handleDismiss()}
                 className="shrink-0 cursor-pointer"
               >

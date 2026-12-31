@@ -53,10 +53,12 @@ export function UserSearchPanel({
         </div>
         <Button
           type="submit"
-          disabled={searching || query.trim().length < 2}
+          loading={searching}
+          loadingText="Buscando..."
+          disabled={query.trim().length < 2}
           className="bg-[#015363] text-white hover:bg-[#012048]"
         >
-          {searching ? "Buscando..." : "Buscar"}
+          Buscar
         </Button>
       </form>
 
@@ -117,7 +119,8 @@ export function UserSearchPanel({
                     {(user.friendshipStatus === null || user.friendshipStatus === "DECLINED") && (
                       <Button
                         size="sm"
-                        disabled={isBusy}
+                        loading={isBusy}
+                        loadingText="Enviando..."
                         onClick={() => onSendRequest(user.id)}
                         className="bg-[#015363] text-white hover:bg-[#012048]"
                       >

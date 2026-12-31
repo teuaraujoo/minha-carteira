@@ -170,12 +170,13 @@ function AdminDefaultCategoryForm({
         >
           Cancelar
         </Button>
-        <Button type="submit" disabled={isPending} className="cursor-pointer">
-          {isPending
-            ? "Salvando..."
-            : isEditing
-              ? "Salvar alterações"
-              : "Criar categoria"}
+        <Button
+          type="submit"
+          loading={isPending}
+          loadingText="Salvando..."
+          className="cursor-pointer"
+        >
+          {isEditing ? "Salvar alterações" : "Criar categoria"}
         </Button>
       </DialogFooter>
     </form>

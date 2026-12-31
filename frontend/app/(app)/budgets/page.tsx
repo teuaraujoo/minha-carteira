@@ -441,12 +441,13 @@ export default function BudgetsPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={isCopying}
+                  loading={isCopying}
+                  loadingText="Copiando..."
                   onClick={handleCopyPrevious}
                   className="w-full sm:w-auto"
                 >
                   <Copy className="size-4" aria-hidden="true" />
-                  {isCopying ? "Copiando..." : "Copiar mês anterior"}
+                  Copiar mês anterior
                 </Button>
 
                 <Button
@@ -748,11 +749,12 @@ export default function BudgetsPage() {
               <Button
                 type="button"
                 variant="destructive"
-                disabled={isDeleting}
+                loading={isDeleting}
+                loadingText="Excluindo..."
                 onClick={handleConfirmDelete}
                 className="w-full sm:w-auto"
               >
-                {isDeleting ? "Excluindo..." : "Excluir orçamento"}
+                Excluir orçamento
               </Button>
             </DialogFooter>
           </DialogContent>
