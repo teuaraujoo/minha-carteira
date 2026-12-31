@@ -3,7 +3,7 @@ import test from "node:test";
 import type { PoolClient } from "pg";
 import { REQUIRED_TABLES, RESET_TABLES, quoteIdentifier, resetApplicationData, resetConfirmation, resolveMaintenanceTarget } from "../../prisma/scripts/database-maintenance.js";
 
-const target = resolveMaintenanceTarget({ NODE_ENV: "test", STG_DATABASE_URL: "postgresql://localhost/demo?schema=test_schema" });
+const target = resolveMaintenanceTarget({ NODE_ENV: "test", DATABASE_URL: "postgresql://localhost/demo?schema=test_schema" });
 
 function createClient(tables: readonly string[], failOn?: string) {
   const calls: Array<{ sql: string; values: unknown[] | undefined }> = [];
@@ -17,23 +17,23 @@ function createClient(tables: readonly string[], failOn?: string) {
   return { client: { query } as unknown as Pick<PoolClient, "query">, calls };
 }
 
-test("manutenção rejeita produção, ambiente ausente e alternativa DATABASE_URL", () => {
+test("manutenção rejeita produção, ambiente ausente e DATABASE_URL ausente ou inválida", () => {
   for (const NODE_ENV of [undefined, "", "production"]) {
-    assert.throws(() => resolveMaintenanceTarget({ NODE_ENV, STG_DATABASE_URL: "postgres://localhost/demo" }), /produção/);
+    assert.throws(() => resolveMaintenanceTarget({ NODE_ENV, DATABASE_URL: "postgres://localhost/demo" }), /produção/);
   }
-  assert.throws(() => resolveMaintenanceTarget({ NODE_ENV: "test", DATABASE_URL: "postgres://localhost/demo" }), /STG_DATABASE_URL é obrigatória/);
+  assert.throws(() => resolveMaintenanceTarget({ NODE_ENV: "test" }), /DATABASE_URL é obrigatória/);
   for (const value of ["invalid", "https://localhost/demo", "postgres://localhost/", "postgres://localhost/demo?schema=%00"]) {
-    assert.throws(() => resolveMaintenanceTarget({ NODE_ENV: "test", STG_DATABASE_URL: value }));
+    assert.throws(() => resolveMaintenanceTarget({ NODE_ENV: "test", DATABASE_URL: value }));
   }
 });
 
 test("manutenção resolve o schema selecionado sem enviar o parâmetro Prisma ao pg", () => {
-  const resolved = resolveMaintenanceTarget({ NODE_ENV: "staging", STG_DATABASE_URL: "postgres://localhost/demo%20db?schema=isolated&sslmode=require" });
+  const resolved = resolveMaintenanceTarget({ NODE_ENV: "staging", DATABASE_URL: "postgres://localhost/demo%20db?schema=isolated&sslmode=require" });
   assert.equal(resolved.database, "demo db");
   assert.equal(resolved.schema, "isolated");
   assert.equal(new URL(resolved.connectionString).searchParams.has("schema"), false);
   assert.equal(new URL(resolved.connectionString).searchParams.get("sslmode"), "require");
-  assert.equal(resolveMaintenanceTarget({ NODE_ENV: "development", STG_DATABASE_URL: "postgres://localhost/demo" }).schema, "public");
+  assert.equal(resolveMaintenanceTarget({ NODE_ENV: "development", DATABASE_URL: "postgres://localhost/demo" }).schema, "public");
   assert.equal(quoteIdentifier('schema"; DROP TABLE users;--'), '"schema""; DROP TABLE users;--"');
 });
 

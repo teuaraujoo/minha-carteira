@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { defineConfig, env } from "prisma/config";
+import { defineConfig } from "prisma/config";
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
@@ -8,6 +8,8 @@ export default defineConfig({
     seed: "tsx prisma/scripts/seed/seed.ts",
   },
   datasource: {
-    url: env("STG_DATABASE_URL"),
+    url:
+      process.env.DATABASE_URL?.trim() ||
+      "postgresql://placeholder:placeholder@localhost:5432/placeholder",
   },
 });

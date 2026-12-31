@@ -73,7 +73,7 @@ Configure `backend/.env` e `frontend/.env` com as variáveis de ambiente do ambi
 ```bash
 cd backend
 yarn prisma:generate
-yarn prisma:apply   # aplica migrations no banco configurado em STG_DATABASE_URL
+yarn prisma:apply   # aplica migrations no banco configurado em DATABASE_URL
 yarn dev
 ```
 

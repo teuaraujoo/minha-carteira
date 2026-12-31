@@ -1,9 +1,8 @@
 # Seed e reset dos dados de demonstração
 
-Os comandos deste guia usam **somente `STG_DATABASE_URL`**, acompanhando
-`backend/prisma.config.ts`. Eles não usam `DATABASE_URL` como alternativa.
-O backend continua usando `DATABASE_URL` ao iniciar a aplicação. Para testar os
-dados gerados pela API, configure a aplicação para acessar o mesmo banco.
+Os comandos deste guia usam **`DATABASE_URL`**, acompanhando
+`backend/prisma.config.ts` e o runtime da aplicação. Cada ambiente (local,
+homologação ou produção) deve configurar a sua própria `DATABASE_URL`.
 
 ## Preparar o ambiente
 
@@ -13,7 +12,7 @@ Yarn 4 e as migrations aplicadas. Configure localmente em `backend/.env`:
 | Variável | Uso |
 | --- | --- |
 | `NODE_ENV` | Obrigatoriamente `development`, `test` ou `staging`. |
-| `STG_DATABASE_URL` | URL PostgreSQL do banco de demonstração. |
+| `DATABASE_URL` | URL PostgreSQL do banco de demonstração. |
 | `SEED_ADMIN_PASSWORD` | Senha do administrador, com pelo menos oito caracteres. |
 | `SEED_USER_PASSWORD` | Senha compartilhada pelas três contas comuns de demonstração, com pelo menos oito caracteres. |
 | `CLOUDFLARE_R2_BUCKET_NAME` | Bucket de demonstração acessado pela aplicação. |
@@ -113,7 +112,7 @@ interativo; não existe opção de confirmação automática.
 
 ### Fluxo do reset
 
-1. **Entrada:** `NODE_ENV`, `STG_DATABASE_URL` e confirmação digitada no terminal.
+1. **Entrada:** `NODE_ENV`, `DATABASE_URL` e confirmação digitada no terminal.
 2. **Validação:** ambiente permitido, URL, confirmação e tabelas conhecidas.
    Tabelas obrigatórias ausentes ou tabelas desconhecidas interrompem o reset.
 3. **Persistência:** abre uma transação e executa `DELETE` no schema selecionado,

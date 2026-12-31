@@ -19,18 +19,18 @@ export function resolveMaintenanceTarget(environment: NodeJS.ProcessEnv): Mainte
   if (!["development", "test", "staging"].includes(environment.NODE_ENV ?? "")) {
     throw new Error("Seed e reset exigem NODE_ENV=development, test ou staging; produção não é permitida.");
   }
-  const value = environment.STG_DATABASE_URL?.trim();
-  if (!value) throw new Error("A variável STG_DATABASE_URL é obrigatória; DATABASE_URL não será utilizada como alternativa.");
+  const value = environment.DATABASE_URL?.trim();
+  if (!value) throw new Error("A variável DATABASE_URL é obrigatória.");
   let url: URL;
-  try { url = new URL(value); } catch { throw new Error("STG_DATABASE_URL deve conter uma URL PostgreSQL válida."); }
+  try { url = new URL(value); } catch { throw new Error("DATABASE_URL deve conter uma URL PostgreSQL válida."); }
   if (!["postgres:", "postgresql:"].includes(url.protocol)) {
-    throw new Error("STG_DATABASE_URL deve usar o protocolo postgres ou postgresql.");
+    throw new Error("DATABASE_URL deve usar o protocolo postgres ou postgresql.");
   }
   let database: string;
-  try { database = decodeURIComponent(url.pathname.slice(1)); } catch { throw new Error("O nome do banco em STG_DATABASE_URL é inválido."); }
+  try { database = decodeURIComponent(url.pathname.slice(1)); } catch { throw new Error("O nome do banco em DATABASE_URL é inválido."); }
   const schema = url.searchParams.get("schema") || "public";
   if (!database || !url.hostname || /[\x00-\x1f\x7f]/.test(database + schema + url.hostname)) {
-    throw new Error("STG_DATABASE_URL deve informar host, banco e schema válidos.");
+    throw new Error("DATABASE_URL deve informar host, banco e schema válidos.");
   }
   url.searchParams.delete("schema");
   return { connectionString: url.toString(), database, hostname: url.hostname, schema };
