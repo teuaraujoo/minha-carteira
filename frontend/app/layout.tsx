@@ -1,9 +1,12 @@
+import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Figtree } from "next/font/google";
 import "./globals.css";
 import { NotificationsProvider } from "@/components/notifications/notifications-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
+import { AppBootSplash } from "@/components/pwa/app-boot-splash";
 import { PwaProvider } from "@/components/pwa/pwa-provider";
+import { NavigationProgressBar } from "@/components/ui/navigation-progress-bar";
 import { cn } from "@/lib/utils";
 
 const figtree = Figtree({ subsets: ["latin"], variable: "--font-figtree" });
@@ -18,6 +21,68 @@ export const metadata: Metadata = {
     capable: true,
     statusBarStyle: "default",
     title: "Minha Carteira",
+    startupImage: [
+      {
+        url: "/splash/iphone-se-light.png",
+        media:
+          "(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)",
+      },
+      {
+        url: "/splash/iphone-se-dark.png",
+        media:
+          "(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)",
+      },
+      {
+        url: "/splash/iphone-14-light.png",
+        media:
+          "(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)",
+      },
+      {
+        url: "/splash/iphone-14-dark.png",
+        media:
+          "(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)",
+      },
+      {
+        url: "/splash/iphone-15-pro-light.png",
+        media:
+          "(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)",
+      },
+      {
+        url: "/splash/iphone-15-pro-dark.png",
+        media:
+          "(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)",
+      },
+      {
+        url: "/splash/iphone-16-pro-light.png",
+        media:
+          "(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)",
+      },
+      {
+        url: "/splash/iphone-16-pro-dark.png",
+        media:
+          "(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)",
+      },
+      {
+        url: "/splash/iphone-15-max-light.png",
+        media:
+          "(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)",
+      },
+      {
+        url: "/splash/iphone-15-max-dark.png",
+        media:
+          "(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)",
+      },
+      {
+        url: "/splash/iphone-16-max-light.png",
+        media:
+          "(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)",
+      },
+      {
+        url: "/splash/iphone-16-max-dark.png",
+        media:
+          "(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)",
+      },
+    ],
   },
 };
 
@@ -44,6 +109,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-full">
+        <AppBootSplash />
+        <Suspense fallback={null}>
+          <NavigationProgressBar />
+        </Suspense>
         <PwaProvider>
           <QueryProvider>
             <NotificationsProvider>{children}</NotificationsProvider>

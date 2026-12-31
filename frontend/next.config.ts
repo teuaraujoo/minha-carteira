@@ -32,6 +32,15 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        source: "/pwa-loading.html",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "no-cache, must-revalidate",
+          },
+        ],
+      },
     ];
   },
 };
