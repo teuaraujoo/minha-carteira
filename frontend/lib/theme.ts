@@ -121,12 +121,12 @@ export function useThemePreference(): {
   setThemePreference: (next: ThemePreference) => void;
   toggleTheme: () => void;
 } {
-  const preference = useSyncExternalStore(
+  const preference = useSyncExternalStore<ThemePreference>(
     subscribeThemeStore,
     readThemePreference,
     () => "system",
   );
-  const resolvedTheme = useSyncExternalStore(
+  const resolvedTheme = useSyncExternalStore<ResolvedTheme>(
     subscribeThemeStore,
     () => resolveThemeScheme(readThemePreference()),
     () => "light",
