@@ -41,9 +41,26 @@ export class TransactionsService {
     private readonly notificationsService?: NotificationsService,
   ) {}
 
-  /** Cria uma receita ou despesa validando conta ativa do usuário e categoria opcional via CategoriesService. */
+  /** Cria uma receita, despesa ou transferência interna validando contas ativas e categoria opcional. */
   async createTransaction(input: CreateTransactionDto): Promise<TransactionResponseDto> {
-    const transaction = createDomainTransaction(input);
+    let resolvedCategoryId = input.categoryId;
+    if (
+      input.type === TransactionType.TRANSFER &&
+      resolvedCategoryId === undefined &&
+      typeof this.categoriesService.findDefaultActiveCategoryByName === "function"
+    ) {
+      const defaultTransferCategory = await this.categoriesService.findDefaultActiveCategoryByName(
+        "Transferências",
+      );
+      if (defaultTransferCategory) {
+        resolvedCategoryId = defaultTransferCategory.id;
+      }
+    }
+
+    const transaction = createDomainTransaction({
+      ...input,
+      ...(resolvedCategoryId !== undefined ? { categoryId: resolvedCategoryId } : {}),
+    });
 
     const account = await this.accountsService.getAccountById({
       userId: input.userId,
@@ -55,6 +72,20 @@ export class TransactionsService {
         code: ErrorCode.CONFLICT,
         message: "A conta selecionada está inativa e não aceita novos lançamentos.",
       });
+    }
+
+    if (transaction.type === TransactionType.TRANSFER && transaction.destinationAccountId !== null) {
+      const destinationAccount = await this.accountsService.getAccountById({
+        userId: input.userId,
+        accountId: transaction.destinationAccountId,
+      });
+      if (destinationAccount.status !== AccountStatus.ACTIVE) {
+        throw new AppError({
+          status: 409,
+          code: ErrorCode.CONFLICT,
+          message: "A conta de destino selecionada está inativa e não aceita novos lançamentos.",
+        });
+      }
     }
 
     if (transaction.categoryId !== null) {
@@ -173,7 +204,7 @@ export class TransactionsService {
     return impact;
   }
 
-  /** Confirma uma receita ou despesa pendente, validando sempre o status atual. */
+  /** Confirma uma transação pendente, validando sempre o status atual (e contas ativas em transferências). */
   async confirmTransaction(input: ConfirmTransactionInputDto): Promise<TransactionResponseDto> {
     const transaction = await this.findOwnedOrThrow(input.transactionId, input.userId);
 
@@ -181,6 +212,29 @@ export class TransactionsService {
       transaction.confirm();
     } catch (error) {
       throw mapConfirmationConflictError(error);
+    }
+
+    if (transaction.type === TransactionType.TRANSFER && transaction.destinationAccountId !== null) {
+      const [originAccount, destinationAccount] = await Promise.all([
+        this.accountsService.getAccountById({
+          userId: input.userId,
+          accountId: transaction.accountId,
+        }),
+        this.accountsService.getAccountById({
+          userId: input.userId,
+          accountId: transaction.destinationAccountId,
+        }),
+      ]);
+      if (
+        originAccount.status !== AccountStatus.ACTIVE ||
+        destinationAccount.status !== AccountStatus.ACTIVE
+      ) {
+        throw new AppError({
+          status: 409,
+          code: ErrorCode.CONFLICT,
+          message: "Uma das contas vinculadas à transferência está inativa e não permite confirmação.",
+        });
+      }
     }
 
     const confirmed = await this.transactionRepository.confirm(transaction);
@@ -300,6 +354,9 @@ function createDomainTransaction(input: CreateTransactionDto): Transaction {
     return Transaction.create({
       userId: input.userId,
       accountId: input.accountId,
+      ...(input.destinationAccountId !== undefined
+        ? { destinationAccountId: input.destinationAccountId }
+        : {}),
       description: input.description,
       amount: input.amount,
       type: input.type,

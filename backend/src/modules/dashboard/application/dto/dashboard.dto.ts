@@ -87,6 +87,8 @@ export interface DashboardPendingItemDto {
   dueState: DashboardPendingDueState;
   accountId: string;
   accountName: string;
+  destinationAccountId: string | null;
+  destinationAccountName: string | null;
   categoryId: string | null;
   categoryName: string | null;
   categoryColor: string | null;
@@ -111,6 +113,8 @@ export interface DashboardRecentTransactionItemDto {
   transactionDate: string;
   accountId: string;
   accountName: string;
+  destinationAccountId: string | null;
+  destinationAccountName: string | null;
   categoryId: string | null;
   categoryName: string | null;
   categoryColor: string | null;

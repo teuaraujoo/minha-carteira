@@ -10,6 +10,7 @@ export interface TransactionProps {
   id: string;
   userId: string;
   accountId: string;
+  destinationAccountId?: string | null | undefined;
   categoryId: string | null;
   recurringTransactionId?: string | null | undefined;
   recurrenceOccurrenceDate?: string | null | undefined;
@@ -29,6 +30,7 @@ export interface CreateTransactionProps {
   id?: string | undefined;
   userId: string;
   accountId: string;
+  destinationAccountId?: string | null | undefined;
   categoryId?: string | null | undefined;
   recurringTransactionId?: string | null | undefined;
   recurrenceOccurrenceDate?: string | null | undefined;

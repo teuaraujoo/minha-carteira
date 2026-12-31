@@ -5,6 +5,7 @@ import {
   TransactionStatus as PrismaTransactionStatus,
   TransactionType as PrismaTransactionType,
 } from "../../../../../generated/prisma/enums.js";
+import { applyDualAccountTransferBalances } from "../../../../shared/infrastructure/database/account-balance-transfer.js";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
 import type { TransactionDeletionImpactDto } from "../../application/dto/transaction.dto.js";
 import {
@@ -29,7 +30,9 @@ export interface PrismaTransactionScope {
     PrismaClient["transaction"],
     "create" | "findFirst" | "updateMany" | "findUniqueOrThrow"
   >;
-  account: Pick<PrismaClient["account"], "update">;
+  account: Pick<PrismaClient["account"], "update"> & {
+    updateMany?: PrismaClient["account"]["updateMany"] | undefined;
+  };
   goalContribution?: Pick<PrismaClient["goalContribution"], "findFirst" | "create"> | undefined;
   groupContribution?: Pick<PrismaClient["groupContribution"], "findFirst" | "create"> | undefined;
   goal?: Pick<PrismaClient["goal"], "findUnique" | "update"> | undefined;
@@ -42,7 +45,9 @@ export interface PrismaTransactionClient {
     PrismaClient["transaction"],
     "create" | "findFirst" | "findMany" | "count" | "aggregate" | "updateMany" | "findUniqueOrThrow"
   >;
-  account: Pick<PrismaClient["account"], "update">;
+  account: Pick<PrismaClient["account"], "update"> & {
+    updateMany?: PrismaClient["account"]["updateMany"] | undefined;
+  };
   goalContribution?: Pick<PrismaClient["goalContribution"], "findFirst" | "create"> | undefined;
   groupContribution?: Pick<PrismaClient["groupContribution"], "findFirst" | "create"> | undefined;
   goal?: Pick<PrismaClient["goal"], "findUnique" | "update"> | undefined;
@@ -61,6 +66,7 @@ export class PrismaTransactionRepository implements ITransactionRepository {
             id: transaction.id,
             userId: transaction.userId,
             accountId: transaction.accountId,
+            destinationAccountId: transaction.destinationAccountId,
             categoryId: transaction.categoryId,
             description: transaction.description,
             amount: transaction.amount.toFixed(2),
@@ -75,19 +81,34 @@ export class PrismaTransactionRepository implements ITransactionRepository {
           },
         });
 
-        // Somente transações confirmadas impactam o saldo atual de conta ativa do usuário.
+        // Somente transações confirmadas impactam os saldos atuais das contas ativas do usuário.
         if (transaction.status === TransactionStatus.CONFIRMED) {
-          await tx.account.update({
-            where: {
-              id: transaction.accountId,
+          if (
+            transaction.type === TransactionType.TRANSFER &&
+            transaction.destinationAccountId !== null
+          ) {
+            await applyDualAccountTransferBalances(tx, {
               userId: transaction.userId,
-              status: PrismaAccountStatus.ACTIVE,
-            },
-            data: {
-              currentBalance: balanceAdjustmentFor(transaction.type, transaction.amount, "apply"),
+              originAccountId: transaction.accountId,
+              destinationAccountId: transaction.destinationAccountId,
+              amount: transaction.amount,
+              direction: "apply",
               updatedAt: transaction.updatedAt,
-            },
-          });
+              requireActiveAccounts: true,
+            });
+          } else {
+            await tx.account.update({
+              where: {
+                id: transaction.accountId,
+                userId: transaction.userId,
+                status: PrismaAccountStatus.ACTIVE,
+              },
+              data: {
+                currentBalance: balanceAdjustmentFor(transaction.type, transaction.amount, "apply"),
+                updatedAt: transaction.updatedAt,
+              },
+            });
+          }
         }
 
         return record;
@@ -217,7 +238,9 @@ export class PrismaTransactionRepository implements ITransactionRepository {
       conditions.push({ type: PrismaTransactionType[query.type] });
     }
     if (query.accountId !== undefined) {
-      conditions.push({ accountId: query.accountId });
+      conditions.push({
+        OR: [{ accountId: query.accountId }, { destinationAccountId: query.accountId }],
+      });
     }
     if (query.categoryId !== undefined) {
       conditions.push({ categoryId: query.categoryId });
@@ -344,13 +367,30 @@ export class PrismaTransactionRepository implements ITransactionRepository {
           });
         }
 
-        await tx.account.update({
-          where: { id: transaction.accountId, userId: transaction.userId },
-          data: {
-            currentBalance: balanceAdjustmentFor(transaction.type, transaction.amount, "apply"),
+        if (
+          transaction.type === TransactionType.TRANSFER &&
+          transaction.destinationAccountId !== null
+        ) {
+          await applyDualAccountTransferBalances(tx, {
+            userId: transaction.userId,
+            originAccountId: transaction.accountId,
+            destinationAccountId: transaction.destinationAccountId,
+            amount: transaction.amount,
+            direction: "apply",
             updatedAt: transaction.updatedAt,
-          },
-        });
+            requireActiveAccounts: true,
+            inactiveAccountMessage:
+              "Uma das contas vinculadas à transferência está inativa e não permite confirmação.",
+          });
+        } else {
+          await tx.account.update({
+            where: { id: transaction.accountId, userId: transaction.userId },
+            data: {
+              currentBalance: balanceAdjustmentFor(transaction.type, transaction.amount, "apply"),
+              updatedAt: transaction.updatedAt,
+            },
+          });
+        }
 
         return tx.transaction.findUniqueOrThrow({
           where: { id: transaction.id },
@@ -529,13 +569,28 @@ export class PrismaTransactionRepository implements ITransactionRepository {
 
         // Apenas transações confirmadas haviam impactado o saldo e precisam de estorno.
         if (transaction.status === TransactionStatus.CONFIRMED) {
-          await tx.account.update({
-            where: { id: transaction.accountId, userId: transaction.userId },
-            data: {
-              currentBalance: balanceAdjustmentFor(transaction.type, transaction.amount, "revert"),
+          if (
+            transaction.type === TransactionType.TRANSFER &&
+            transaction.destinationAccountId !== null
+          ) {
+            await applyDualAccountTransferBalances(tx, {
+              userId: transaction.userId,
+              originAccountId: transaction.accountId,
+              destinationAccountId: transaction.destinationAccountId,
+              amount: transaction.amount,
+              direction: "revert",
               updatedAt: transaction.updatedAt,
-            },
-          });
+              requireActiveAccounts: false,
+            });
+          } else {
+            await tx.account.update({
+              where: { id: transaction.accountId, userId: transaction.userId },
+              data: {
+                currentBalance: balanceAdjustmentFor(transaction.type, transaction.amount, "revert"),
+                updatedAt: transaction.updatedAt,
+              },
+            });
+          }
         }
 
         return true;

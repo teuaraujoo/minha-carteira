@@ -577,3 +577,73 @@ test("PrismaAccountRepository.getDetailMetrics agrega 6 meses, pendências e gas
     },
   ]);
 });
+
+test("PrismaAccountRepository considera destinationAccountId em vínculos/exclusão e ignora TRANSFER em getDetailMetrics", async () => {
+  let countWhere: Record<string, unknown> | undefined;
+  const recurringUpdates: unknown[] = [];
+
+  const prismaMock = {
+    transaction: {
+      count: async (args: { where: Record<string, unknown> }) => {
+        countWhere = args.where;
+        return 2;
+      },
+      findMany: async (args: { where: Record<string, unknown> }) => {
+        if (args.where.status === "CONFIRMED") {
+          return [
+            {
+              type: "INCOME",
+              amount: "1000.00",
+              transactionDate: new Date("2026-11-05T00:00:00.000Z"),
+              categoryId: null,
+            },
+            {
+              type: "TRANSFER",
+              amount: "9999.00",
+              transactionDate: new Date("2026-11-06T00:00:00.000Z"),
+              categoryId: "77000000-0000-4000-8000-000000000015",
+            },
+          ];
+        }
+        return [
+          { type: "TRANSFER", amount: "500.00" },
+          { type: "EXPENSE", amount: "100.00" },
+        ];
+      },
+    },
+    recurringTransaction: {
+      updateMany: async (args: unknown) => {
+        recurringUpdates.push(args);
+        return { count: 1 };
+      },
+    },
+    account: {
+      deleteMany: async () => ({ count: 1 }),
+    },
+    category: {
+      findMany: async () => [],
+    },
+  } as unknown as PrismaAccountClient;
+
+  const repository = new PrismaAccountRepository(prismaMock);
+  const accId = "76000000-0000-4000-8000-000000000001";
+
+  assert.equal(await repository.countLinkedTransactions(accId, ownerId), 2);
+  assert.deepEqual(countWhere?.OR, [{ accountId: accId }, { destinationAccountId: accId }]);
+
+  const metrics = await repository.getDetailMetrics({
+    userId: ownerId,
+    accountId: accId,
+    year: 2026,
+    month: 11,
+  });
+  assert.equal(metrics.income, 1000);
+  assert.equal(metrics.expense, 0);
+  assert.equal(metrics.netResult, 1000);
+  assert.equal(metrics.categorySpend.length, 0);
+  assert.equal(metrics.pending.incomeAmount, 0);
+  assert.equal(metrics.pending.expenseAmount, 100);
+
+  assert.equal(await repository.deleteByIdAndUserId(accId, ownerId), true);
+  assert.equal(recurringUpdates.length, 3);
+});

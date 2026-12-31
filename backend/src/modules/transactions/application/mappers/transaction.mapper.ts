@@ -6,6 +6,7 @@ export interface TransactionRecord {
   id: string;
   userId: string;
   accountId: string;
+  destinationAccountId?: string | null | undefined;
   categoryId: string | null;
   recurringTransactionId?: string | null | undefined;
   recurrenceOccurrenceDate?: Date | string | null | undefined;
@@ -28,6 +29,7 @@ export class TransactionMapper {
       id: record.id,
       userId: record.userId,
       accountId: record.accountId,
+      destinationAccountId: record.destinationAccountId ?? null,
       categoryId: record.categoryId,
       recurringTransactionId: record.recurringTransactionId ?? null,
       recurrenceOccurrenceDate:
@@ -51,6 +53,7 @@ export class TransactionMapper {
     return {
       id: transaction.id,
       accountId: transaction.accountId,
+      destinationAccountId: transaction.destinationAccountId,
       categoryId: transaction.categoryId,
       recurringTransactionId: transaction.recurringTransactionId,
       recurrenceOccurrenceDate: transaction.recurrenceOccurrenceDate,

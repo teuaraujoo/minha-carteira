@@ -22,6 +22,9 @@ export class TransactionsController {
     const created = await this.transactionsService.createTransaction({
       userId,
       accountId: parsedBody.data.accountId,
+      ...(parsedBody.data.destinationAccountId !== undefined
+        ? { destinationAccountId: parsedBody.data.destinationAccountId }
+        : {}),
       description: parsedBody.data.description,
       amount: parsedBody.data.amount,
       type: parsedBody.data.type,

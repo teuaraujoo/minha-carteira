@@ -40,6 +40,7 @@ export class Transaction {
   private readonly transactionId: string;
   private readonly transactionUserId: string;
   private readonly transactionAccountId: string;
+  private readonly transactionDestinationAccountId: string | null;
   private readonly transactionCategoryId: string | null;
   private readonly transactionRecurringTransactionId: string | null;
   private readonly transactionRecurrenceOccurrenceDate: string | null;
@@ -58,6 +59,10 @@ export class Transaction {
     this.transactionId = validateRequiredText(props.id, "ID da transação");
     this.transactionUserId = validateRequiredText(props.userId, "ID do usuário");
     this.transactionAccountId = validateRequiredText(props.accountId, "ID da conta");
+    this.transactionDestinationAccountId = normalizeOptionalText(
+      props.destinationAccountId,
+      "ID da conta de destino",
+    );
     this.transactionCategoryId = normalizeOptionalText(props.categoryId, "ID da categoria");
     this.transactionRecurringTransactionId = normalizeOptionalText(
       props.recurringTransactionId,
@@ -88,6 +93,16 @@ export class Transaction {
     if (this.transactionStatus === TransactionStatus.PENDING && this.transactionConfirmedAt !== null) {
       throw new TypeError("Transação pendente não pode possuir confirmedAt.");
     }
+    if (this.transactionType === TransactionType.TRANSFER) {
+      if (this.transactionDestinationAccountId === null) {
+        throw new TypeError("A conta de destino é obrigatória para transferências.");
+      }
+      if (this.transactionDestinationAccountId === this.transactionAccountId) {
+        throw new TypeError("A conta de destino deve ser diferente da conta de origem.");
+      }
+    } else if (this.transactionDestinationAccountId !== null) {
+      throw new TypeError("A conta de destino só pode ser informada em transferências.");
+    }
   }
 
   static create(props: CreateTransactionProps): Transaction {
@@ -99,6 +114,7 @@ export class Transaction {
       id: props.id ?? randomUUID(),
       userId: props.userId,
       accountId: props.accountId,
+      destinationAccountId: props.destinationAccountId ?? null,
       categoryId: props.categoryId ?? null,
       recurringTransactionId: props.recurringTransactionId ?? null,
       recurrenceOccurrenceDate: props.recurrenceOccurrenceDate ?? null,
@@ -118,6 +134,7 @@ export class Transaction {
   get id(): string { return this.transactionId; }
   get userId(): string { return this.transactionUserId; }
   get accountId(): string { return this.transactionAccountId; }
+  get destinationAccountId(): string | null { return this.transactionDestinationAccountId; }
   get categoryId(): string | null { return this.transactionCategoryId; }
   get recurringTransactionId(): string | null { return this.transactionRecurringTransactionId; }
   get recurrenceOccurrenceDate(): string | null { return this.transactionRecurrenceOccurrenceDate; }
@@ -136,14 +153,14 @@ export class Transaction {
     return this.transactionDeletedAt ? new Date(this.transactionDeletedAt.getTime()) : null;
   }
 
-  /** Retorna o impacto financeiro assinado sobre o saldo da conta (+ para receita, - para despesa). */
+  /** Retorna o impacto financeiro assinado sobre a conta de origem (+ para receita, - para despesa/transferência). */
   getSignedBalanceDelta(): number {
     return this.transactionType === TransactionType.INCOME
       ? this.transactionAmount
       : -this.transactionAmount;
   }
 
-  /** Confirma uma transação pendente (INCOME ou EXPENSE), registrando confirmedAt. */
+  /** Confirma uma transação pendente (INCOME, EXPENSE ou TRANSFER), registrando confirmedAt. */
   confirm(confirmedAt: Date = new Date()): void {
     const nextConfirmedAt = copyValidDate(confirmedAt, "confirmedAt");
     if (this.transactionDeletedAt !== null) {
@@ -180,6 +197,7 @@ export class Transaction {
       id: this.transactionId,
       userId: this.transactionUserId,
       accountId: this.transactionAccountId,
+      destinationAccountId: this.transactionDestinationAccountId,
       categoryId: this.transactionCategoryId,
       recurringTransactionId: this.transactionRecurringTransactionId,
       recurrenceOccurrenceDate: this.transactionRecurrenceOccurrenceDate,

@@ -558,3 +558,250 @@ test("PrismaTransactionRepository executa atualização atômica de saldo em $tr
   assert.equal(await repository.softDelete(entity), true);
   assert.deepEqual(accountUpdates.at(-1)?.data.currentBalance, { increment: 150.25 });
 });
+
+test("TransactionsService cria TRANSFER com categoria padrão automática, sem notificação de orçamento, e valida conta de destino", async () => {
+  const accountRepo = new TestAccountRepository();
+  const originAccount = Account.create({
+    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    userId: ownerId,
+    name: "Conta Corrente",
+    type: AccountType.CHECKING,
+    initialBalance: 2000,
+  });
+  const destinationAccount = Account.create({
+    id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    userId: ownerId,
+    name: "Corretora",
+    type: AccountType.INVESTMENT,
+    initialBalance: 500,
+  });
+  const inactiveDestination = Account.create({
+    id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    userId: ownerId,
+    name: "Destino Inativo",
+    type: AccountType.SAVINGS,
+    initialBalance: 100,
+  });
+  inactiveDestination.deactivate();
+  accountRepo.items.push(originAccount, destinationAccount, inactiveDestination);
+
+  const categoryRepo = new TestCategoryRepository();
+  const transferDefaultCategory = new Category({
+    id: "77000000-0000-4000-8000-000000000015",
+    userId: null,
+    name: "Transferências",
+    color: "#881337",
+    icon: "arrow-left-right",
+    isDefault: true,
+    status: CategoryStatus.ACTIVE,
+    createdAt: new Date("2026-11-01T00:00:00.000Z"),
+    updatedAt: new Date("2026-11-01T00:00:00.000Z"),
+  });
+  categoryRepo.items.push(transferDefaultCategory);
+
+  const accountsService = new AccountsService(accountRepo, noopLogger);
+  const categoriesService = new CategoriesService(categoryRepo, noopLogger);
+
+  let createdInRepo: Transaction | null = null;
+  const txRepo: ITransactionRepository = {
+    create: async (tx) => {
+      createdInRepo = tx;
+      return tx;
+    },
+    findByIdAndUserId: async () => createdInRepo,
+    findDeletionImpact: async () => null,
+    findManyByUserId: async () => ({
+      items: [],
+      total: 0,
+      summary: { totalIncome: 0, totalExpense: 0, netResult: 0, pendingIncomeAmount: 0, pendingIncomeCount: 0 },
+    }),
+    confirm: async (tx) => tx,
+    softDelete: async () => true,
+  };
+
+  let budgetThresholdCalls = 0;
+  const notificationsService = {
+    checkBudgetThresholdsForExpense: async () => {
+      budgetThresholdCalls += 1;
+    },
+  };
+
+  const service = new TransactionsService(
+    txRepo,
+    accountsService,
+    categoriesService,
+    noopLogger,
+    notificationsService as never,
+  );
+
+  // Sem categoryId -> seleciona "Transferências" padrão automaticamente e não dispara alerta de orçamento.
+  const createdAuto = await service.createTransaction({
+    userId: ownerId,
+    accountId: originAccount.id,
+    destinationAccountId: destinationAccount.id,
+    description: "Aporte mensal corretora",
+    amount: 450,
+    type: TransactionType.TRANSFER,
+    transactionDate: "2026-11-15",
+  });
+  assert.equal(createdAuto.type, TransactionType.TRANSFER);
+  assert.equal(createdAuto.destinationAccountId, destinationAccount.id);
+  assert.equal(createdAuto.categoryId, transferDefaultCategory.id);
+  assert.equal(budgetThresholdCalls, 0);
+
+  // Com categoryId: null explícito -> respeita null.
+  const createdExplicitNull = await service.createTransaction({
+    userId: ownerId,
+    accountId: originAccount.id,
+    destinationAccountId: destinationAccount.id,
+    categoryId: null,
+    description: "Transferência sem categoria",
+    amount: 100,
+    type: TransactionType.TRANSFER,
+    transactionDate: "2026-11-15",
+  });
+  assert.equal(createdExplicitNull.categoryId, null);
+
+  // Conta de destino inativa -> 409 CONFLICT.
+  await assert.rejects(
+    () =>
+      service.createTransaction({
+        userId: ownerId,
+        accountId: originAccount.id,
+        destinationAccountId: inactiveDestination.id,
+        description: "Para inativa",
+        amount: 50,
+        type: TransactionType.TRANSFER,
+        transactionDate: "2026-11-15",
+      }),
+    (err: unknown) => err instanceof AppError && err.status === 409 && /destino/i.test(err.message),
+  );
+});
+
+test("PrismaTransactionRepository atualiza saldos em ordem determinística, usa OR em accountId e estorna TRANSFER no softDelete", async () => {
+  const highAccountId = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+  const lowAccountId = "11111111-1111-4111-8111-111111111112";
+  const updateSequence: Array<{ id: string; balanceDelta: unknown }> = [];
+  let capturedFindManyWhere: Record<string, unknown> | undefined;
+  let updateManyCount = 1;
+
+  const baseRecord = {
+    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaab",
+    userId: ownerId,
+    accountId: highAccountId,
+    destinationAccountId: lowAccountId,
+    categoryId: null,
+    description: "Transferência",
+    amount: "300.00",
+    type: "TRANSFER",
+    status: "CONFIRMED",
+    transactionDate: new Date("2026-11-15T00:00:00.000Z"),
+    notes: null,
+    confirmedAt: new Date("2026-11-15T10:00:00.000Z"),
+    createdAt: new Date("2026-11-15T10:00:00.000Z"),
+    updatedAt: new Date("2026-11-15T10:00:00.000Z"),
+    deletedAt: null,
+  };
+
+  const prismaMock = {
+    transaction: {
+      findFirst: async () => baseRecord,
+      findMany: async (args: { where: Record<string, unknown> }) => {
+        capturedFindManyWhere = args.where;
+        return [baseRecord];
+      },
+      count: async () => 1,
+      aggregate: async () => ({ _sum: { amount: "0.00" }, _count: { _all: 0 } }),
+      create: async () => baseRecord,
+      updateMany: async () => ({ count: 1 }),
+      findUniqueOrThrow: async () => baseRecord,
+    },
+    account: { update: async () => ({}) },
+    $transaction: async <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => {
+      const txScope = {
+        transaction: {
+          create: async () => baseRecord,
+          findFirst: async () => baseRecord,
+          updateMany: async () => ({ count: 1 }),
+          findUniqueOrThrow: async () => baseRecord,
+        },
+        account: {
+          updateMany: async (args: { where: { id: string }; data: { currentBalance: unknown } }) => {
+            updateSequence.push({ id: args.where.id, balanceDelta: args.data.currentBalance });
+            return { count: updateManyCount };
+          },
+          update: async (args: { where: { id: string }; data: { currentBalance: unknown } }) => {
+            updateSequence.push({ id: args.where.id, balanceDelta: args.data.currentBalance });
+            return {};
+          },
+        },
+      };
+      return fn(txScope);
+    },
+  } as unknown as PrismaTransactionClient;
+
+  const repository = new PrismaTransactionRepository(prismaMock);
+
+  const transfer = Transaction.create({
+    id: baseRecord.id,
+    userId: ownerId,
+    accountId: highAccountId,
+    destinationAccountId: lowAccountId,
+    description: "Transferência",
+    amount: 300,
+    type: TransactionType.TRANSFER,
+    status: TransactionStatus.CONFIRMED,
+    transactionDate: "2026-11-15",
+  });
+
+  // Criação CONFIRMED: lowAccountId deve ser atualizado antes de highAccountId (ordem determinística por UUID).
+  await repository.create(transfer);
+  assert.deepEqual(updateSequence, [
+    { id: lowAccountId, balanceDelta: { increment: 300 } },
+    { id: highAccountId, balanceDelta: { decrement: 300 } },
+  ]);
+
+  // Filtro accountId usa OR [{ accountId }, { destinationAccountId }].
+  await repository.findManyByUserId({
+    userId: ownerId,
+    page: 1,
+    pageSize: 20,
+    offset: 0,
+    accountId: lowAccountId,
+    sortBy: TransactionSortBy.TRANSACTION_DATE,
+    sortOrder: SortOrder.DESC,
+  });
+  assert.ok(
+    JSON.stringify(capturedFindManyWhere).includes(
+      JSON.stringify({ OR: [{ accountId: lowAccountId }, { destinationAccountId: lowAccountId }] }),
+    ),
+  );
+
+  // Soft delete de TRANSFER CONFIRMED estorna em ordem determinística (origin +300, destination -300).
+  updateSequence.length = 0;
+  transfer.softDelete();
+  assert.equal(await repository.softDelete(transfer), true);
+  assert.deepEqual(updateSequence, [
+    { id: lowAccountId, balanceDelta: { decrement: 300 } },
+    { id: highAccountId, balanceDelta: { increment: 300 } },
+  ]);
+
+  // Confirm com conta inativa (updateMany count === 0) lança 409 CONFLICT.
+  const pendingTransfer = Transaction.create({
+    id: baseRecord.id,
+    userId: ownerId,
+    accountId: highAccountId,
+    destinationAccountId: lowAccountId,
+    description: "Transferência pendente",
+    amount: 300,
+    type: TransactionType.TRANSFER,
+    status: TransactionStatus.PENDING,
+    transactionDate: "2026-11-15",
+  });
+  pendingTransfer.confirm();
+  updateManyCount = 0;
+  await assert.rejects(
+    () => repository.confirm(pendingTransfer),
+    (err: unknown) => err instanceof AppError && err.status === 409,
+  );
+});
