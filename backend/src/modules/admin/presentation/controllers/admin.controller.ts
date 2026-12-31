@@ -142,6 +142,7 @@ export class AdminController {
   }
 
   async listUsers(request: Request, response: Response): Promise<void> {
+    const ctx = getActionContext(request);
     const parsed = listAdminUsersQuerySchema.safeParse(request.query);
     if (!parsed.success) {
       throw validationError("Filtros de usuários inválidos.", parsed.error);
@@ -152,6 +153,7 @@ export class AdminController {
     });
     const result = await this.adminService.listUsers({
       ...pagination,
+      excludeUserId: ctx.actorUserId,
       ...(parsed.data.search ? { search: parsed.data.search } : {}),
       ...(parsed.data.status !== undefined ? { status: parsed.data.status } : {}),
       ...(parsed.data.role !== undefined ? { role: parsed.data.role } : {}),

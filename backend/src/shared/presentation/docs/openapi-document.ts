@@ -548,6 +548,19 @@ function buildComponentSchemas(): Record<string, OpenApiSchemaObject> {
         inactivatedAt: nullableString(),
         createdAt: { type: "string", format: "date-time" },
         updatedAt: { type: "string", format: "date-time" },
+        profileImage: {
+          anyOf: [
+            {
+              type: "object",
+              required: ["url", "expiresAt"],
+              properties: {
+                url: { type: "string", format: "uri" },
+                expiresAt: { type: "string", format: "date-time" },
+              },
+            },
+            { type: "null" },
+          ],
+        },
         deactivatedBy: { anyOf: [schemaRef("AdminUserSummary"), { type: "null" }] },
         onboardingCompletedAt: nullableString(),
         activeSessionsCount: { type: "integer" },

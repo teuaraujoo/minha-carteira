@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { KeyRound, ShieldCheck, ShieldOff, UserCheck } from "lucide-react";
 import {
   AdminErrorState,
@@ -33,6 +34,13 @@ interface AdminUserDetailDialogProps {
   onRequestRevokeSessions: (user: AdminUserDetailDto) => void;
 }
 
+function getUserInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "MC";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export function AdminUserDetailDialog({
   userId,
   currentUserId,
@@ -48,6 +56,7 @@ export function AdminUserDetailDialog({
     userId,
     open,
   );
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
 
   const isSelf = Boolean(user && currentUserId && user.id === currentUserId);
   const hasTelegram = Boolean(
@@ -84,8 +93,24 @@ export function AdminUserDetailDialog({
             </div>
           ) : (
             <>
-              <div className="flex flex-col gap-3 rounded-xl border border-border bg-muted/30 p-4 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0 space-y-1">
+              <div className="flex items-start gap-3.5 rounded-xl border border-border bg-muted/30 p-4">
+                <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-secondary text-sm font-semibold text-secondary-foreground">
+                  {user.profileImage?.url && user.profileImage.url !== failedAvatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={user.profileImage.url}
+                      alt={user.name}
+                      referrerPolicy="no-referrer"
+                      onError={() =>
+                        setFailedAvatarUrl(user.profileImage?.url ?? null)
+                      }
+                      className="size-full object-cover"
+                    />
+                  ) : (
+                    <span>{getUserInitials(user.name)}</span>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="truncate text-base font-semibold text-foreground">
                       {user.name}

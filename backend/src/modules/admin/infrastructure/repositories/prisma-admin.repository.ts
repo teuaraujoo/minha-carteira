@@ -481,6 +481,9 @@ export class PrismaAdminRepository implements IAdminRepository {
   ): Promise<{ items: AdminUserListItemDto[]; total: number }> {
     const filters: Prisma.UserWhereInput[] = [];
 
+    if (query.excludeUserId) {
+      filters.push({ id: { not: query.excludeUserId } });
+    }
     if (query.search) {
       const term = query.search.trim();
       filters.push({
@@ -1199,6 +1202,7 @@ export class PrismaAdminRepository implements IAdminRepository {
   ): AdminUserDetailDto {
     return {
       ...mapUserListItem(row),
+      profileImage: null,
       deactivatedBy: mapUserSummary(row.deactivatedBy),
       onboardingCompletedAt: row.onboarding?.completedAt
         ? row.onboarding.completedAt.toISOString()

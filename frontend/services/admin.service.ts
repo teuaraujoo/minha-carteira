@@ -129,6 +129,10 @@ export interface AdminUserListItemDto {
 }
 
 export interface AdminUserDetailDto extends AdminUserListItemDto {
+  profileImage: {
+    url: string;
+    expiresAt: string;
+  } | null;
   deactivatedBy: AdminUserSummaryDto | null;
   onboardingCompletedAt: string | null;
   activeSessionsCount: number;

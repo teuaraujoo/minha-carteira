@@ -33,6 +33,7 @@ export interface AdminInvitesQuery extends PaginationInput {
 }
 
 export interface AdminUsersQuery extends PaginationInput {
+  excludeUserId?: string;
   search?: string;
   status?: UserStatus;
   role?: UserRoles;

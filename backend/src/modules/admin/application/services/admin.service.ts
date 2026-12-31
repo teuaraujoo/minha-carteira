@@ -8,6 +8,8 @@ import type { AuthService, SendAccessInviteOutput } from "../../../auth/applicat
 import type { CategoryStatus } from "../../../categories/domain/enums/category.enums.js";
 import type { ProcessDueRecurringTransactionsService } from "../../../recurring-transactions/application/services/process-due-recurring-transactions.service.js";
 import type { ProcessDueRecurringResult } from "../../../recurring-transactions/domain/interfaces/recurring-processing.interfaces.js";
+import { StorageContextType } from "../../../storage/domain/enums/storage.enums.js";
+import type { StorageOperations } from "../../../storage/domain/interfaces/storage.interfaces.js";
 import type {
   PurgeInactiveAccountsService,
   PurgeInactiveAccountsSummary,
@@ -45,6 +47,7 @@ export interface AdminServiceDependencies {
   recurringJobLock: JobExecutionLock;
   purgeJobLock: JobExecutionLock;
   logger: AppLogger;
+  storageProvider?: Pick<StorageOperations, "getActiveFileUrl">;
 }
 
 export class AdminService {
@@ -223,7 +226,30 @@ export class AdminService {
         message: "Usuário não encontrado.",
       });
     }
-    return user;
+    return this.attachUserProfileImage(user);
+  }
+
+  private async attachUserProfileImage(user: AdminUserDetailDto): Promise<AdminUserDetailDto> {
+    if (!this.deps.storageProvider) {
+      return user;
+    }
+    try {
+      const image = await this.deps.storageProvider.getActiveFileUrl(
+        StorageContextType.USER_PROFILE,
+        user.id,
+      );
+      return {
+        ...user,
+        profileImage: image
+          ? { url: image.url, expiresAt: image.expiresAt.toISOString() }
+          : null,
+      };
+    } catch {
+      return {
+        ...user,
+        profileImage: null,
+      };
+    }
   }
 
   async deactivateUser(
@@ -281,7 +307,7 @@ export class AdminService {
       ipAddress: ctx.ipAddress,
     });
 
-    return result.user!;
+    return this.attachUserProfileImage(result.user!);
   }
 
   async reactivateUser(
@@ -316,7 +342,7 @@ export class AdminService {
       ipAddress: ctx.ipAddress,
     });
 
-    return result.user!;
+    return this.attachUserProfileImage(result.user!);
   }
 
   async revokeUserSessions(
@@ -377,7 +403,7 @@ export class AdminService {
       ipAddress: ctx.ipAddress,
     });
 
-    return updated;
+    return this.attachUserProfileImage(updated);
   }
 
   async listFailures(

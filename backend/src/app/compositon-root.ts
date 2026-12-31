@@ -304,6 +304,7 @@ export function createCompositionRoot() {
     recurringJobLock,
     purgeJobLock,
     logger,
+    storageProvider: storageService,
   });
   const adminRouter = createAdminRouter(
     adminService,

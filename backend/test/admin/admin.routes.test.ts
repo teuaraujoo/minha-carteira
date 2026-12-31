@@ -106,6 +106,7 @@ function createInMemoryAdminHarness(options?: {
         inactivatedAt: null,
         createdAt: now.toISOString(),
         updatedAt: now.toISOString(),
+        profileImage: null,
         deactivatedBy: null,
         onboardingCompletedAt: now.toISOString(),
         activeSessionsCount: 1,
@@ -128,6 +129,7 @@ function createInMemoryAdminHarness(options?: {
         inactivatedAt: null,
         createdAt: now.toISOString(),
         updatedAt: now.toISOString(),
+        profileImage: null,
         deactivatedBy: null,
         onboardingCompletedAt: null,
         activeSessionsCount: 1,
@@ -150,6 +152,7 @@ function createInMemoryAdminHarness(options?: {
         inactivatedAt: null,
         createdAt: now.toISOString(),
         updatedAt: now.toISOString(),
+        profileImage: null,
         deactivatedBy: null,
         onboardingCompletedAt: now.toISOString(),
         activeSessionsCount: 2,
@@ -360,6 +363,9 @@ function createInMemoryAdminHarness(options?: {
     },
     listUsers: async (query: AdminUsersQuery) => {
       let items = Array.from(users.values());
+      if (query.excludeUserId) {
+        items = items.filter((u) => u.id !== query.excludeUserId);
+      }
       if (query.search) {
         const s = query.search.toLowerCase();
         items = items.filter(
@@ -668,6 +674,15 @@ function createInMemoryAdminHarness(options?: {
     recurringJobLock,
     purgeJobLock,
     logger: noopLogger,
+    storageProvider: {
+      getActiveFileUrl: async (_contextType, contextId) =>
+        contextId === USER_1_ID
+          ? {
+              url: "https://cdn.example.com/avatars/joao.png",
+              expiresAt: new Date("2026-12-29T15:00:00.000Z"),
+            }
+          : null,
+    },
   });
 
   const jwtProvider = new JsonWebTokenProvider("segredo-admin-routes-test", "minha-carteira-api");
@@ -808,7 +823,18 @@ test("overview, settings, convites, usuários, falhas, saúde, categorias padrã
     });
     assert.equal(revokeOkRes.status, 200);
 
-    // 3. Gestão de Usuários (auto-desativação 409, último admin 409, suspensão, reativação, sessões, capabilities)
+    // 3. Gestão de Usuários (listagem exclui admin atual, auto-desativação 409, último admin 409, suspensão, reativação, sessões, capabilities)
+    const listUsersRes = await fetch(`${baseUrl}/api/v1/admin/users`, {
+      headers: adminHeaders,
+    });
+    assert.equal(listUsersRes.status, 200);
+    const listUsersBody = (await listUsersRes.json()) as {
+      data: Array<{ id: string }>;
+      meta: { total: number };
+    };
+    assert.equal(listUsersBody.data.some((item) => item.id === ADMIN_1_ID), false);
+    assert.equal(listUsersBody.meta.total, 2);
+
     const selfDeactivateRes = await fetch(`${baseUrl}/api/v1/admin/users/${ADMIN_1_ID}/deactivate`, {
       method: "POST",
       headers: adminHeaders,
@@ -873,6 +899,10 @@ test("overview, settings, convites, usuários, falhas, saúde, categorias padrã
     const detailBody = (await userDetailRes.json()) as { data: AdminUserDetailDto };
     assert.deepEqual(detailBody.data.capabilities, [UserCapabilities.TELEGRAM_MESSAGES]);
     assert.deepEqual(detailBody.data.counts, { accounts: 3, transactions: 12, recurringTransactions: 1 });
+    assert.deepEqual(detailBody.data.profileImage, {
+      url: "https://cdn.example.com/avatars/joao.png",
+      expiresAt: "2026-12-29T15:00:00.000Z",
+    });
 
     // 4. Falhas Operacionais (filtros, detalhe, resolver, reabrir, data inválida)
     const badRange = await fetch(
