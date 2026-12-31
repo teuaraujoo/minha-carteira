@@ -4,6 +4,7 @@ import { apiRequest } from "@/services/api-client";
 
 export type GoalStatus = "ACTIVE" | "PAUSED" | "COMPLETED" | "CONVERTED";
 export type ContributionKind = "CONTRIBUTION" | "REVERSAL";
+export type GoalContributionMode = "EXPENSE" | "TRANSFER" | "RECORD_ONLY";
 
 export interface PaginationMetaDto {
   page: number;
@@ -37,10 +38,14 @@ export interface GoalContributionDto {
   id: string;
   goalId: string;
   userId: string;
-  accountId: string;
-  accountName: string;
+  mode: GoalContributionMode;
+  accountId: string | null;
+  accountName: string | null;
+  destinationAccountId: string | null;
+  destinationAccountName: string | null;
   kind: ContributionKind;
   transactionId: string | null;
+  isReversed: boolean;
   amount: number;
   description: string | null;
   contributedAt: string;
@@ -78,7 +83,9 @@ export interface UpdateGoalPayload {
 }
 
 export interface CreateGoalContributionPayload {
-  accountId: string;
+  mode: GoalContributionMode;
+  accountId?: string | null;
+  destinationAccountId?: string | null;
   amount: number;
   description?: string | null;
   contributedAt?: string;
@@ -86,6 +93,11 @@ export interface CreateGoalContributionPayload {
 
 export interface CreateGoalContributionResultDto {
   contribution: GoalContributionDto;
+  goal: GoalSummaryDto;
+}
+
+export interface ReverseGoalContributionResultDto {
+  reversal: GoalContributionDto;
   goal: GoalSummaryDto;
 }
 
@@ -142,6 +154,19 @@ export const goalsService = {
       {
         method: "POST",
         body: payload,
+      },
+    );
+    return data;
+  },
+
+  async reverseContribution(
+    goalId: string,
+    contributionId: string,
+  ): Promise<ReverseGoalContributionResultDto> {
+    const { data } = await apiRequest<ReverseGoalContributionResultDto>(
+      `/api/v1/goals/${encodeURIComponent(goalId)}/contributions/${encodeURIComponent(contributionId)}/reverse`,
+      {
+        method: "POST",
       },
     );
     return data;

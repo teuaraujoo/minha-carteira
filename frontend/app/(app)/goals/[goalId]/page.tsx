@@ -34,6 +34,14 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DeadlineAlert } from "@/components/ui/deadline-alert";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   invalidateAfterGoalMutation,
   useAccountsQuery,
 } from "@/hooks/use-app-queries";
@@ -44,11 +52,45 @@ import {
   goalsService,
   type CreateGoalContributionPayload,
   type GoalContributionDto,
+  type GoalContributionMode,
   type GoalContributionsResponseDto,
   type GoalDetailDto,
   type GoalStatus,
   type UpdateGoalPayload,
 } from "@/services/goals.service";
+
+const CONTRIBUTION_MODE_META: Record<
+  GoalContributionMode,
+  { label: string; badgeClass: string }
+> = {
+  EXPENSE: {
+    label: "Despesa",
+    badgeClass:
+      "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300",
+  },
+  TRANSFER: {
+    label: "Transferência",
+    badgeClass:
+      "border-[#015363]/30 bg-teal-500/10 text-[#015363] dark:border-[#00C7C4]/30 dark:text-[#00C7C4]",
+  },
+  RECORD_ONLY: {
+    label: "Somente registro",
+    badgeClass:
+      "border-border bg-muted/60 text-muted-foreground",
+  },
+};
+
+function formatContributionOriginSummary(item: GoalContributionDto): string {
+  if (item.mode === "RECORD_ONLY") {
+    return "Sem movimentação em conta";
+  }
+  if (item.mode === "TRANSFER") {
+    return `${item.accountName ?? "Conta removida"} → ${
+      item.destinationAccountName ?? "Conta removida"
+    }`;
+  }
+  return `Conta: ${item.accountName ?? "Conta removida"}`;
+}
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -71,7 +113,10 @@ export default function GoalDetailPage() {
   const [contribOpen, setContribOpen] = useState(false);
   const [convertOpen, setConvertOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [contributionToReverse, setContributionToReverse] =
+    useState<GoalContributionDto | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [reversing, setReversing] = useState(false);
 
   const { activeAccounts: accounts } = useAccountsQuery(contribOpen);
 
@@ -189,13 +234,45 @@ export default function GoalDetailPage() {
         toast.success("Contribuição registrada com sucesso!");
       }
       setContribOpen(false);
-      await Promise.all([loadData(), invalidateAfterGoalMutation(queryClient, true)]);
+      await Promise.all([
+        loadData(),
+        invalidateAfterGoalMutation(
+          queryClient,
+          payload.mode !== "RECORD_ONLY",
+        ),
+      ]);
     } catch (error) {
       toast.error(
         error instanceof ApiClientError ? error.message : "Erro ao registrar contribuição.",
       );
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleConfirmReverseContribution() {
+    if (!contributionToReverse || reversing) return;
+    const target = contributionToReverse;
+    try {
+      setReversing(true);
+      await goalsService.reverseContribution(goalId, target.id);
+      toast.success("Contribuição estornada com sucesso.");
+      setContributionToReverse(null);
+      await Promise.all([
+        loadData(),
+        invalidateAfterGoalMutation(
+          queryClient,
+          target.mode !== "RECORD_ONLY",
+        ),
+      ]);
+    } catch (error) {
+      toast.error(
+        error instanceof ApiClientError
+          ? error.message
+          : "Não foi possível estornar a contribuição.",
+      );
+    } finally {
+      setReversing(false);
     }
   }
 
@@ -484,33 +561,62 @@ export default function GoalDetailPage() {
               <div className="space-y-2">
                 {contributions.map((item) => {
                   const isReversal = item.kind === "REVERSAL";
+                  const modeMeta = CONTRIBUTION_MODE_META[item.mode];
+                  const canReverse =
+                    !isReversal &&
+                    !item.isReversed &&
+                    goal.status !== "CONVERTED";
+
                   return (
                     <Card key={item.id}>
-                      <CardContent className="flex items-center justify-between gap-4 p-4">
-                        <div className="min-w-0">
+                      <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <p className="font-medium text-foreground">
-                              {item.description || (isReversal ? "Estorno de contribuição" : "Contribuição")}
+                              {item.description ||
+                                (isReversal
+                                  ? "Estorno de contribuição"
+                                  : "Contribuição")}
                             </p>
+                            <Badge variant="outline" className={modeMeta.badgeClass}>
+                              {modeMeta.label}
+                            </Badge>
                             {isReversal ? (
                               <Badge variant="destructive">Estorno</Badge>
+                            ) : item.isReversed ? (
+                              <Badge variant="muted">Estornado</Badge>
                             ) : null}
                           </div>
                           <p className="text-xs text-muted-foreground">
-                            Conta: {item.accountName} •{" "}
+                            {formatContributionOriginSummary(item)} •{" "}
                             {new Date(item.contributedAt).toLocaleDateString("pt-BR")}
                           </p>
                         </div>
-                        <p
-                          className={
-                            isReversal
-                              ? "shrink-0 font-semibold tabular-nums text-destructive"
-                              : "shrink-0 font-semibold tabular-nums text-emerald-600"
-                          }
-                        >
-                          {isReversal ? "-" : "+"}
-                          {formatCurrencyBRL(item.amount)}
-                        </p>
+
+                        <div className="flex items-center justify-between gap-3 sm:justify-end">
+                          <p
+                            className={
+                              isReversal
+                                ? "shrink-0 font-semibold tabular-nums text-destructive"
+                                : "shrink-0 font-semibold tabular-nums text-emerald-600"
+                            }
+                          >
+                            {isReversal ? "-" : "+"}
+                            {formatCurrencyBRL(item.amount)}
+                          </p>
+                          {canReverse ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="cursor-pointer border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              onClick={() => setContributionToReverse(item)}
+                            >
+                              <RotateCcw className="size-3.5" aria-hidden="true" />
+                              Estornar
+                            </Button>
+                          ) : null}
+                        </div>
                       </CardContent>
                     </Card>
                   );
@@ -559,6 +665,69 @@ export default function GoalDetailPage() {
           onConfirm={handleDeleteGoal}
         />
       )}
+
+      <Dialog
+        open={Boolean(contributionToReverse)}
+        onOpenChange={(open) => {
+          if (!open && !reversing) {
+            setContributionToReverse(null);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Estornar contribuição?</DialogTitle>
+            <DialogDescription>
+              {contributionToReverse ? (
+                contributionToReverse.mode === "RECORD_ONLY" ? (
+                  <>
+                    O valor de{" "}
+                    <strong className="text-foreground">
+                      {formatCurrencyBRL(contributionToReverse.amount)}
+                    </strong>{" "}
+                    será deduzido do acumulado desta meta sem alterar saldos de
+                    contas.
+                  </>
+                ) : (
+                  <>
+                    O valor de{" "}
+                    <strong className="text-foreground">
+                      {formatCurrencyBRL(contributionToReverse.amount)}
+                    </strong>{" "}
+                    será deduzido desta meta e a movimentação financeira
+                    associada (
+                    <strong className="text-foreground">
+                      {formatContributionOriginSummary(contributionToReverse)}
+                    </strong>
+                    ) será revertida automaticamente.
+                  </>
+                )
+              ) : null}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className="cursor-pointer"
+              disabled={reversing}
+              onClick={() => setContributionToReverse(null)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              className="cursor-pointer"
+              loading={reversing}
+              loadingText="Estornando..."
+              onClick={() => void handleConfirmReverseContribution()}
+            >
+              Confirmar estorno
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
