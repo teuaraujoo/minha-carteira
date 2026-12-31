@@ -52,8 +52,10 @@ const otherUserId = "22222222-2222-4222-8222-222222222222";
 const ownerSessionId = "33333333-3333-4333-8333-333333333333";
 const otherSessionId = "44444444-4444-4444-8444-444444444444";
 const activeAccountId = "55555555-5555-4555-8555-555555555555";
+const destinationActiveAccountId = "55555555-5555-4555-8555-555555555556";
 const inactiveAccountId = "66666666-6666-4666-8666-666666666666";
 const activeCategoryId = "77777777-7777-4777-8777-777777777777";
+const transferDefaultCategoryId = "77000000-0000-4000-8000-000000000015";
 const inactiveCategoryId = "88888888-8888-4888-8888-888888888888";
 
 class HttpMemoryAccountRepository implements IAccountRepository {
@@ -64,6 +66,13 @@ class HttpMemoryAccountRepository implements IAccountRepository {
       name: "Conta Corrente",
       type: AccountType.CHECKING,
       initialBalance: 1000,
+    }),
+    Account.create({
+      id: destinationActiveAccountId,
+      userId: ownerId,
+      name: "Corretora XP",
+      type: AccountType.INVESTMENT,
+      initialBalance: 500,
     }),
     (() => {
       const inactive = Account.create({
@@ -118,6 +127,17 @@ class HttpMemoryCategoryRepository implements ICategoryRepository {
       createdAt: new Date("2026-11-15T10:00:00.000Z"),
       updatedAt: new Date("2026-11-15T10:00:00.000Z"),
     }),
+    new Category({
+      id: transferDefaultCategoryId,
+      userId: null,
+      name: "Transferências",
+      color: "#881337",
+      icon: "arrow-left-right",
+      isDefault: true,
+      status: CategoryStatus.ACTIVE,
+      createdAt: new Date("2026-11-15T10:00:00.000Z"),
+      updatedAt: new Date("2026-11-15T10:00:00.000Z"),
+    }),
     (() => {
       const inactive = Category.create({
         id: inactiveCategoryId,
@@ -137,6 +157,16 @@ class HttpMemoryCategoryRepository implements ICategoryRepository {
     return this.items.find((item) => item.id === id && item.isAccessibleBy(userId)) ?? null;
   }
   async findByNormalizedNameForUser(): Promise<Category | null> { return null; }
+  async findDefaultActiveByNormalizedName(normalizedName: string): Promise<Category | null> {
+    return (
+      this.items.find(
+        (item) =>
+          item.isDefault &&
+          item.status === CategoryStatus.ACTIVE &&
+          item.normalizedName === normalizedName,
+      ) ?? null
+    );
+  }
   async findManyAccessibleByUserId(query: CategoryPaginationQuery): Promise<PaginatedCategoriesResult> {
     return { items: [], total: 0, summary: { activeCount: 0, inactiveCount: 0, customCount: 0 } };
   }
@@ -170,7 +200,13 @@ class HttpMemoryRecurringTransactionRepository implements IRecurringTransactionR
     const matching = owned.filter((item) => {
       if (query.status && item.status !== query.status) return false;
       if (query.type && item.type !== query.type) return false;
-      if (query.accountId && item.accountId !== query.accountId) return false;
+      if (
+        query.accountId &&
+        item.accountId !== query.accountId &&
+        item.destinationAccountId !== query.accountId
+      ) {
+        return false;
+      }
       if (query.categoryId && item.categoryId !== query.categoryId) return false;
       if (query.frequency && item.frequency !== query.frequency) return false;
       if (query.search) {
@@ -795,4 +831,58 @@ test("POST /api/v1/recurring-transactions/:recurringId/process-now exige CSRF/au
       server.close((err) => (err ? reject(err) : resolve())),
     );
   }
+});
+
+test("fluxo HTTP de recorrência TRANSFER: criação com auto-categoria, filtro OR por destino e limpeza ao editar para EXPENSE", async () => {
+  await withRecurringServer(async ({ baseUrl, ownerCookie, csrfToken }) => {
+    const createRes = await fetch(baseUrl, {
+      method: "POST",
+      headers: {
+        Origin: origin,
+        Cookie: ownerCookie,
+        "x-csrf-token": csrfToken,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        accountId: activeAccountId,
+        destinationAccountId: destinationActiveAccountId,
+        name: "Transferência programada",
+        amount: 350,
+        type: TransactionType.TRANSFER,
+        frequency: RecurringFrequency.MONTHLY,
+        startDate: "2027-02-10",
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const createdBody = (await createRes.json()) as {
+      data: { id: string; destinationAccountId: string | null; categoryId: string | null };
+    };
+    assert.equal(createdBody.data.destinationAccountId, destinationActiveAccountId);
+    assert.equal(createdBody.data.categoryId, transferDefaultCategoryId);
+
+    const listByDest = await fetch(
+      `${baseUrl}?accountId=${destinationActiveAccountId}&type=TRANSFER`,
+      { headers: { Cookie: ownerCookie } },
+    );
+    assert.equal(listByDest.status, 200);
+    const listBody = (await listByDest.json()) as { data: Array<{ id: string }> };
+    assert.equal(listBody.data.length, 1);
+
+    const patchRes = await fetch(`${baseUrl}/${createdBody.data.id}`, {
+      method: "PATCH",
+      headers: {
+        Origin: origin,
+        Cookie: ownerCookie,
+        "x-csrf-token": csrfToken,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ type: TransactionType.EXPENSE }),
+    });
+    assert.equal(patchRes.status, 200);
+    const patchedBody = (await patchRes.json()) as {
+      data: { type: string; destinationAccountId: string | null };
+    };
+    assert.equal(patchedBody.data.type, TransactionType.EXPENSE);
+    assert.equal(patchedBody.data.destinationAccountId, null);
+  });
 });

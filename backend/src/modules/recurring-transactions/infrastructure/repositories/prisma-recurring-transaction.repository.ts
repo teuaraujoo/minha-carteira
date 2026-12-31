@@ -41,6 +41,7 @@ export class PrismaRecurringTransactionRepository implements IRecurringTransacti
           id: recurringTransaction.id,
           userId: recurringTransaction.userId,
           accountId: recurringTransaction.accountId,
+          destinationAccountId: recurringTransaction.destinationAccountId,
           categoryId: recurringTransaction.categoryId,
           name: recurringTransaction.name,
           description: recurringTransaction.description,
@@ -93,7 +94,9 @@ export class PrismaRecurringTransactionRepository implements IRecurringTransacti
       conditions.push({ type: PrismaTransactionType[query.type] });
     }
     if (query.accountId !== undefined) {
-      conditions.push({ accountId: query.accountId });
+      conditions.push({
+        OR: [{ accountId: query.accountId }, { destinationAccountId: query.accountId }],
+      });
     }
     if (query.categoryId !== undefined) {
       conditions.push({ categoryId: query.categoryId });
@@ -179,6 +182,7 @@ export class PrismaRecurringTransactionRepository implements IRecurringTransacti
         },
         data: {
           accountId: recurringTransaction.accountId,
+          destinationAccountId: recurringTransaction.destinationAccountId,
           categoryId: recurringTransaction.categoryId,
           name: recurringTransaction.name,
           description: recurringTransaction.description,

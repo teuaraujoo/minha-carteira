@@ -356,3 +356,22 @@ test("resolveAction marca convites acionáveis como resolvidos e lidos", async (
   assert.equal(repo.notifications[0]!.actionResolved, true);
   assert.ok(repo.notifications[0]!.readAt !== null);
 });
+
+test("notifyRecurringTransactionGenerated gera título e texto específicos para TRANSFER", async () => {
+  const repo = new InMemoryNotificationRepository();
+  const service = new NotificationsService(repo, noopLogger);
+
+  await service.notifyRecurringTransactionGenerated({
+    userId: "u1",
+    recurringTransactionId: "rec-1",
+    recurringName: "Aporte mensal",
+    occurrenceDate: "2026-12-20",
+    count: 1,
+    totalAmount: 500,
+    type: "TRANSFER",
+  });
+
+  assert.equal(repo.notifications.length, 1);
+  assert.equal(repo.notifications[0]!.title, "Transferência recorrente gerada");
+  assert.match(repo.notifications[0]!.message, /transferência/i);
+});

@@ -47,13 +47,37 @@ export class RecurringTransactionsService {
     private readonly notificationsService?: NotificationsService,
   ) {}
 
-  /** Cria uma regra de transação recorrente validando conta ativa e categoria acessível ativa. */
+  /** Cria uma regra de transação recorrente validando conta(s) ativa(s) e categoria acessível ativa. */
   async createRecurringTransaction(
     input: CreateRecurringTransactionDto,
   ): Promise<RecurringTransactionResponseDto> {
-    const recurring = createDomainRecurringTransaction(input);
+    let resolvedCategoryId = input.categoryId;
+    if (
+      input.type === TransactionType.TRANSFER &&
+      resolvedCategoryId === undefined &&
+      typeof this.categoriesService.findDefaultActiveCategoryByName === "function"
+    ) {
+      const defaultTransferCategory = await this.categoriesService.findDefaultActiveCategoryByName(
+        "Transferências",
+      );
+      if (defaultTransferCategory) {
+        resolvedCategoryId = defaultTransferCategory.id;
+      }
+    }
+
+    const recurring = createDomainRecurringTransaction({
+      ...input,
+      ...(resolvedCategoryId !== undefined ? { categoryId: resolvedCategoryId } : {}),
+    });
 
     await this.assertActiveOwnedAccount(input.userId, input.accountId);
+    if (recurring.type === TransactionType.TRANSFER && recurring.destinationAccountId !== null) {
+      await this.assertActiveOwnedAccount(
+        input.userId,
+        recurring.destinationAccountId,
+        "A conta de destino selecionada está inativa e não aceita vínculos de recorrência.",
+      );
+    }
     if (recurring.categoryId !== null) {
       await this.assertActiveAccessibleCategory(input.userId, recurring.categoryId);
     }
@@ -181,6 +205,7 @@ export class RecurringTransactionsService {
   ): Promise<RecurringTransactionResponseDto> {
     const hasAtLeastOneField =
       input.accountId !== undefined ||
+      input.destinationAccountId !== undefined ||
       input.categoryId !== undefined ||
       input.name !== undefined ||
       input.description !== undefined ||
@@ -209,11 +234,23 @@ export class RecurringTransactionsService {
       });
     }
     const previousAccountId = recurring.accountId;
+    const previousDestinationAccountId = recurring.destinationAccountId;
     const previousCategoryId = recurring.categoryId;
 
     // Revalida vínculos alterados antes de mutar a entidade em memória.
     if (input.accountId !== undefined && input.accountId !== previousAccountId) {
       await this.assertActiveOwnedAccount(input.userId, input.accountId);
+    }
+    if (
+      input.destinationAccountId !== undefined &&
+      input.destinationAccountId !== null &&
+      input.destinationAccountId !== previousDestinationAccountId
+    ) {
+      await this.assertActiveOwnedAccount(
+        input.userId,
+        input.destinationAccountId,
+        "A conta de destino selecionada está inativa e não aceita vínculos de recorrência.",
+      );
     }
     if (
       input.categoryId !== undefined &&
@@ -226,6 +263,9 @@ export class RecurringTransactionsService {
     try {
       recurring.updateDetails({
         ...(input.accountId !== undefined ? { accountId: input.accountId } : {}),
+        ...(input.destinationAccountId !== undefined
+          ? { destinationAccountId: input.destinationAccountId }
+          : {}),
         ...(input.categoryId !== undefined ? { categoryId: input.categoryId } : {}),
         ...(input.name !== undefined ? { name: input.name } : {}),
         ...(input.description !== undefined ? { description: input.description } : {}),
@@ -312,8 +352,22 @@ export class RecurringTransactionsService {
         message: "Vincule uma conta ativa antes de reativar esta recorrência.",
       });
     }
+    if (recurring.type === TransactionType.TRANSFER && recurring.destinationAccountId === null) {
+      throw new AppError({
+        status: 409,
+        code: ErrorCode.CONFLICT,
+        message: "Vincule uma conta de destino ativa antes de reativar esta transferência recorrente.",
+      });
+    }
 
     await this.assertActiveOwnedAccount(input.userId, recurring.accountId);
+    if (recurring.type === TransactionType.TRANSFER && recurring.destinationAccountId !== null) {
+      await this.assertActiveOwnedAccount(
+        input.userId,
+        recurring.destinationAccountId,
+        "A conta de destino selecionada está inativa e não aceita vínculos de recorrência.",
+      );
+    }
     if (recurring.categoryId !== null) {
       await this.assertActiveAccessibleCategory(input.userId, recurring.categoryId);
     }
@@ -476,13 +530,17 @@ export class RecurringTransactionsService {
     return recurring;
   }
 
-  private async assertActiveOwnedAccount(userId: string, accountId: string): Promise<void> {
+  private async assertActiveOwnedAccount(
+    userId: string,
+    accountId: string,
+    inactiveMessage = "A conta selecionada está inativa e não aceita vínculos de recorrência.",
+  ): Promise<void> {
     const account = await this.accountsService.getAccountById({ userId, accountId });
     if (account.status !== AccountStatus.ACTIVE) {
       throw new AppError({
         status: 409,
         code: ErrorCode.CONFLICT,
-        message: "A conta selecionada está inativa e não aceita vínculos de recorrência.",
+        message: inactiveMessage,
       });
     }
   }
@@ -509,6 +567,9 @@ function createDomainRecurringTransaction(
     return RecurringTransaction.create({
       userId: input.userId,
       accountId: input.accountId,
+      ...(input.destinationAccountId !== undefined
+        ? { destinationAccountId: input.destinationAccountId }
+        : {}),
       name: input.name,
       amount: input.amount,
       type: input.type,

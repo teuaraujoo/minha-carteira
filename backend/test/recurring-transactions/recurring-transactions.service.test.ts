@@ -16,6 +16,7 @@ import {
 } from "../../src/modules/accounts/infrastructure/repositories/prisma-account.repository.js";
 import { CategoriesService } from "../../src/modules/categories/application/services/categories.service.js";
 import { Category } from "../../src/modules/categories/domain/entities/category.entity.js";
+import { CategoryStatus } from "../../src/modules/categories/domain/enums/category.enums.js";
 import type { ICategoryRepository } from "../../src/modules/categories/domain/interfaces/category-repository.interface.js";
 import type {
   CategoryPaginationQuery,
@@ -125,6 +126,17 @@ class TestCategoryRepository implements ICategoryRepository {
   }
 
   async findByNormalizedNameForUser(): Promise<Category | null> { return null; }
+
+  async findDefaultActiveByNormalizedName(normalizedName: string): Promise<Category | null> {
+    return (
+      this.items.find(
+        (item) =>
+          item.isDefault &&
+          item.status === CategoryStatus.ACTIVE &&
+          item.normalizedName === normalizedName,
+      ) ?? null
+    );
+  }
 
   async findManyAccessibleByUserId(query: CategoryPaginationQuery): Promise<PaginatedCategoriesResult> {
     const accessible = this.items.filter((item) => item.isAccessibleBy(query.userId));
@@ -653,21 +665,25 @@ test("exclusão física de conta ou categoria desativa e desvincula recorrência
 
   const accountRepository = new PrismaAccountRepository(accountPrismaMock);
   assert.equal(await accountRepository.deleteByIdAndUserId("acc-1", ownerId), true);
-  assert.equal(accountUpdates.length, 2);
+  assert.equal(accountUpdates.length, 3);
   assert.deepEqual(
     (accountUpdates[0]?.where as Record<string, unknown>).status,
     "ACTIVE",
+  );
+  assert.deepEqual(
+    (accountUpdates[0]?.where as Record<string, unknown>).OR,
+    [{ accountId: "acc-1" }, { destinationAccountId: "acc-1" }],
   );
   assert.equal(
     (accountUpdates[0]?.data as Record<string, unknown>).status,
     "INACTIVE",
   );
   assert.equal(
-    (accountUpdates[0]?.data as Record<string, unknown>).accountId,
+    (accountUpdates[1]?.data as Record<string, unknown>).accountId,
     null,
   );
   assert.equal(
-    (accountUpdates[1]?.data as Record<string, unknown>).accountId,
+    (accountUpdates[2]?.data as Record<string, unknown>).destinationAccountId,
     null,
   );
 
@@ -828,5 +844,127 @@ test("RecurringTransactionsService processa regra criada com startDate <= hoje, 
   await assert.rejects(
     service.reactivateRecurringTransaction({ userId: ownerId, recurringId: created.id }),
     (err: unknown) => err instanceof AppError && err.status === 409,
+  );
+});
+
+test("RecurringTransactionsService suporta TRANSFER com categoria padrão automática, filtro OR e notificação específica", async () => {
+  const accountRepo = new TestAccountRepository();
+  const originAccount = Account.create({
+    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+    userId: ownerId,
+    name: "Conta Corrente",
+    type: AccountType.CHECKING,
+    initialBalance: 1000,
+  });
+  const destAccount = Account.create({
+    id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+    userId: ownerId,
+    name: "Corretora",
+    type: AccountType.INVESTMENT,
+    initialBalance: 500,
+  });
+  const inactiveDest = Account.create({
+    id: "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+    userId: ownerId,
+    name: "Poupança Inativa",
+    type: AccountType.SAVINGS,
+    initialBalance: 0,
+  });
+  inactiveDest.deactivate();
+  accountRepo.items.push(originAccount, destAccount, inactiveDest);
+
+  const categoryRepo = new TestCategoryRepository();
+  const transferCat = new Category({
+    id: "77000000-0000-4000-8000-000000000015",
+    userId: null,
+    name: "Transferências",
+    color: "#881337",
+    icon: "arrow-left-right",
+    isDefault: true,
+    status: CategoryStatus.ACTIVE,
+    createdAt: new Date("2026-11-01T00:00:00.000Z"),
+    updatedAt: new Date("2026-11-01T00:00:00.000Z"),
+  });
+  categoryRepo.items.push(transferCat);
+
+  const recurringRepo = new TestRecurringTransactionRepository();
+  const accountsService = new AccountsService(accountRepo, noopLogger);
+  const categoriesService = new CategoriesService(categoryRepo, noopLogger);
+  const service = new RecurringTransactionsService(
+    recurringRepo,
+    accountsService,
+    categoriesService,
+    noopLogger,
+  );
+
+  // Destino inativo -> 409
+  await assert.rejects(
+    () =>
+      service.createRecurringTransaction({
+        userId: ownerId,
+        accountId: originAccount.id,
+        destinationAccountId: inactiveDest.id,
+        name: "Para inativa",
+        amount: 200,
+        type: TransactionType.TRANSFER,
+        frequency: RecurringFrequency.MONTHLY,
+        startDate: "2027-02-01",
+      }),
+    (err: unknown) => err instanceof AppError && err.status === 409 && /destino/i.test(err.message),
+  );
+
+  // Criação com auto-categoria "Transferências"
+  const created = await service.createRecurringTransaction({
+    userId: ownerId,
+    accountId: originAccount.id,
+    destinationAccountId: destAccount.id,
+    name: "Aporte mensal",
+    amount: 400,
+    type: TransactionType.TRANSFER,
+    frequency: RecurringFrequency.MONTHLY,
+    startDate: "2027-02-01",
+  });
+  assert.equal(created.type, TransactionType.TRANSFER);
+  assert.equal(created.destinationAccountId, destAccount.id);
+  assert.equal(created.categoryId, transferCat.id);
+
+  // Edição para EXPENSE limpa destinationAccountId
+  const edited = await service.updateRecurringTransaction({
+    userId: ownerId,
+    recurringId: created.id,
+    type: TransactionType.EXPENSE,
+  });
+  assert.equal(edited.type, TransactionType.EXPENSE);
+  assert.equal(edited.destinationAccountId, null);
+
+  // PrismaRecurringTransactionRepository usa OR no filtro accountId
+  let capturedWhere: Record<string, unknown> | undefined;
+  const prismaRepo = new PrismaRecurringTransactionRepository({
+    recurringTransaction: {
+      create: async () => ({}),
+      findFirst: async () => null,
+      findMany: async (args: { where: Record<string, unknown> }) => {
+        capturedWhere = args.where;
+        return [];
+      },
+      count: async () => 0,
+      aggregate: async () => ({ _sum: { amount: "0.00" } }),
+      updateMany: async () => ({ count: 1 }),
+      findUniqueOrThrow: async () => ({}),
+    },
+  } as unknown as PrismaRecurringTransactionClient);
+  await prismaRepo.findManyByUserId({
+    userId: ownerId,
+    page: 1,
+    pageSize: 20,
+    offset: 0,
+    accountId: destAccount.id,
+    sortBy: RecurringTransactionSortBy.NEXT_RUN_DATE,
+    sortOrder: SortOrder.ASC,
+  });
+  assert.ok(
+    JSON.stringify(capturedWhere).includes(
+      JSON.stringify({ OR: [{ accountId: destAccount.id }, { destinationAccountId: destAccount.id }] }),
+    ),
   );
 });

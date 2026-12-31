@@ -13,6 +13,7 @@ import type { RecurringTransactionListSummary } from "../../domain/interfaces/re
 export interface CreateRecurringTransactionDto {
   userId: string;
   accountId: string;
+  destinationAccountId?: string | null | undefined;
   categoryId?: string | null | undefined;
   name: string;
   description?: string | null | undefined;
@@ -28,6 +29,7 @@ export interface UpdateRecurringTransactionDto {
   userId: string;
   recurringId: string;
   accountId?: string | undefined;
+  destinationAccountId?: string | null | undefined;
   categoryId?: string | null | undefined;
   name?: string | undefined;
   description?: string | null | undefined;
@@ -83,6 +85,7 @@ export interface ProcessRecurringTransactionNowResponseDto {
 export interface RecurringTransactionResponseDto {
   id: string;
   accountId: string | null;
+  destinationAccountId: string | null;
   categoryId: string | null;
   name: string;
   description: string | null;
