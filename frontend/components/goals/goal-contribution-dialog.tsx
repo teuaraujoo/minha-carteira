@@ -3,6 +3,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { ArrowDownLeft, ArrowLeftRight, BookmarkCheck } from "lucide-react";
 import toast from "react-hot-toast";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import {
@@ -82,6 +83,7 @@ function GoalContributionDialogInner({
   const [mode, setMode] = useState<GoalContributionMode>("EXPENSE");
   const [accountId, setAccountId] = useState("");
   const [destinationAccountId, setDestinationAccountId] = useState("");
+  const [referenceAccountId, setReferenceAccountId] = useState("NONE");
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [contributedAt, setContributedAt] = useState(() =>
@@ -132,6 +134,31 @@ function GoalContributionDialogInner({
     [destinationAccounts],
   );
 
+  const resolvedReferenceAccountId = useMemo(() => {
+    if (
+      referenceAccountId !== "NONE" &&
+      accounts.some((acc) => acc.id === referenceAccountId)
+    ) {
+      return referenceAccountId;
+    }
+    return "NONE";
+  }, [referenceAccountId, accounts]);
+
+  const referenceAccountItems = useMemo(
+    () => ({
+      NONE: "Nenhuma conta",
+      ...Object.fromEntries(
+        accounts.map((acc) => [
+          acc.id,
+          acc.type === "INVESTMENT"
+            ? `${acc.name} · Investimento (${formatCurrencyBRL(acc.currentBalance)})`
+            : `${acc.name} (${formatCurrencyBRL(acc.currentBalance)})`,
+        ]),
+      ),
+    }),
+    [accounts],
+  );
+
   const activeModeOption =
     MODE_OPTIONS.find((item) => item.value === mode) ?? MODE_OPTIONS[0];
 
@@ -166,7 +193,12 @@ function GoalContributionDialogInner({
 
     await onSubmit({
       mode,
-      accountId: mode === "RECORD_ONLY" ? null : resolvedAccountId,
+      accountId:
+        mode === "RECORD_ONLY"
+          ? resolvedReferenceAccountId === "NONE"
+            ? null
+            : resolvedReferenceAccountId
+          : resolvedAccountId,
       destinationAccountId:
         mode === "TRANSFER" ? resolvedDestinationAccountId : null,
       amount: Math.round(numericAmount * 100) / 100,
@@ -292,10 +324,49 @@ function GoalContributionDialogInner({
               ) : null}
             </div>
           ) : (
-            <p className="rounded-xl border border-border/80 bg-muted/35 px-3 py-2.5 text-xs text-muted-foreground">
-              Este modo registra apenas a evolução da meta no histórico e no
-              acumulado, sem gerar transação ou alterar saldos de contas.
-            </p>
+            <div className="space-y-2.5">
+              <div className="space-y-1.5">
+                <Label>Conta de referência (opcional)</Label>
+                <Select
+                  value={resolvedReferenceAccountId}
+                  items={referenceAccountItems}
+                  onValueChange={(value) => {
+                    if (typeof value === "string") {
+                      setReferenceAccountId(value);
+                    }
+                  }}
+                >
+                  <SelectTrigger aria-label="Selecionar conta de referência opcional">
+                    <SelectValue placeholder="Nenhuma conta" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="NONE">Nenhuma conta</SelectItem>
+                    {accounts.map((acc) => (
+                      <SelectItem key={acc.id} value={acc.id}>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>{acc.name}</span>
+                          {acc.type === "INVESTMENT" ? (
+                            <Badge
+                              variant="outline"
+                              className="border-[#015363]/30 bg-teal-500/10 px-1.5 py-0 text-[10px] text-[#015363] dark:border-[#00C7C4]/30 dark:text-[#00C7C4]"
+                            >
+                              Investimento
+                            </Badge>
+                          ) : null}
+                          <span className="text-muted-foreground">
+                            ({formatCurrencyBRL(acc.currentBalance)})
+                          </span>
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <p className="rounded-xl border border-border/80 bg-muted/35 px-3 py-2.5 text-xs text-muted-foreground">
+                O saldo da conta selecionada <strong>não</strong> será debitado
+                e nenhuma transação financeira será criada.
+              </p>
+            </div>
           )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

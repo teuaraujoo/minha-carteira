@@ -82,7 +82,9 @@ const CONTRIBUTION_MODE_META: Record<
 
 function formatContributionOriginSummary(item: GoalContributionDto): string {
   if (item.mode === "RECORD_ONLY") {
-    return "Sem movimentação em conta";
+    return item.accountName
+      ? `Conta de referência: ${item.accountName}`
+      : "Sem conta vinculada";
   }
   if (item.mode === "TRANSFER") {
     return `${item.accountName ?? "Conta removida"} → ${
@@ -256,14 +258,11 @@ export default function GoalDetailPage() {
     try {
       setReversing(true);
       await goalsService.reverseContribution(goalId, target.id);
-      toast.success("Contribuição estornada com sucesso.");
+      toast.success("Registro manual estornado com sucesso.");
       setContributionToReverse(null);
       await Promise.all([
         loadData(),
-        invalidateAfterGoalMutation(
-          queryClient,
-          target.mode !== "RECORD_ONLY",
-        ),
+        invalidateAfterGoalMutation(queryClient, false),
       ]);
     } catch (error) {
       toast.error(
@@ -565,7 +564,13 @@ export default function GoalDetailPage() {
                   const canReverse =
                     !isReversal &&
                     !item.isReversed &&
+                    item.mode === "RECORD_ONLY" &&
+                    item.transactionId === null &&
                     goal.status !== "CONVERTED";
+                  const isLinkedToTransaction =
+                    !isReversal &&
+                    !item.isReversed &&
+                    item.transactionId !== null;
 
                   return (
                     <Card key={item.id}>
@@ -591,6 +596,18 @@ export default function GoalDetailPage() {
                             {formatContributionOriginSummary(item)} •{" "}
                             {new Date(item.contributedAt).toLocaleDateString("pt-BR")}
                           </p>
+                          {isLinkedToTransaction ? (
+                            <p className="text-[11px] text-muted-foreground">
+                              Estorno disponível ao excluir a transação vinculada em{" "}
+                              <Link
+                                href="/transactions"
+                                className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
+                              >
+                                Transações
+                              </Link>
+                              .
+                            </p>
+                          ) : null}
                         </div>
 
                         <div className="flex items-center justify-between gap-3 sm:justify-end">
@@ -676,32 +693,17 @@ export default function GoalDetailPage() {
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Estornar contribuição?</DialogTitle>
+            <DialogTitle>Estornar registro manual?</DialogTitle>
             <DialogDescription>
               {contributionToReverse ? (
-                contributionToReverse.mode === "RECORD_ONLY" ? (
-                  <>
-                    O valor de{" "}
-                    <strong className="text-foreground">
-                      {formatCurrencyBRL(contributionToReverse.amount)}
-                    </strong>{" "}
-                    será deduzido do acumulado desta meta sem alterar saldos de
-                    contas.
-                  </>
-                ) : (
-                  <>
-                    O valor de{" "}
-                    <strong className="text-foreground">
-                      {formatCurrencyBRL(contributionToReverse.amount)}
-                    </strong>{" "}
-                    será deduzido desta meta e a movimentação financeira
-                    associada (
-                    <strong className="text-foreground">
-                      {formatContributionOriginSummary(contributionToReverse)}
-                    </strong>
-                    ) será revertida automaticamente.
-                  </>
-                )
+                <>
+                  O estorno reverte o registro manual de{" "}
+                  <strong className="text-foreground">
+                    {formatCurrencyBRL(contributionToReverse.amount)}
+                  </strong>{" "}
+                  na meta, reduzindo o saldo acumulado sem alterar saldos
+                  bancários, pois não há transação associada.
+                </>
               ) : null}
             </DialogDescription>
           </DialogHeader>
