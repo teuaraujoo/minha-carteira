@@ -193,6 +193,7 @@ test("UserService.findAuthStatusByEmail propaga status e inactivatedAt sem expor
     email: "inativo@example.com",
     status: UserStatus.INACTIVE,
     inactivatedAt,
+    deactivatedByType: null,
   });
   assert.equal(await userService.findAuthStatusByEmail("ausente@example.com"), null);
 });
@@ -290,6 +291,7 @@ test("POST /api/v1/auth/identify expõe reason=ACCOUNT_INACTIVE e inactivatedAt 
       email: "inativo@example.com",
       status: UserStatus.INACTIVE,
       inactivatedAt,
+      deactivatedByType: null,
     });
     assert.equal(await userService.findAuthStatusByEmail("ausente@example.com"), null);
 

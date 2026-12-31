@@ -81,4 +81,10 @@ export interface IRecurringProcessingRepository {
     userId: string,
     recurringIds: string[],
   ): Promise<Map<string, string>>;
+
+  recordRuleFailure?(params: {
+    recurringId: string;
+    errorMessage: string;
+    at: Date;
+  }): Promise<void>;
 }

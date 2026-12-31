@@ -1,5 +1,12 @@
 import type { EmailProvider } from "../../../../shared/application/contracts/email-provider.contract.js";
 import type { AppLogger } from "../../../../shared/application/logging/app-logger.js";
+import {
+  OperationalFailureSeverity,
+  OperationalFailureSource,
+  extractOperationalErrorCode,
+  sanitizeOperationalErrorMessage,
+  type IOperationalFailureRecorder,
+} from "../../../../shared/application/observability/operational-failure-recorder.js";
 import type { StorageOperations } from "../../../storage/domain/interfaces/storage.interfaces.js";
 import type { IInactiveAccountPurgeRepository } from "../../domain/interfaces/inactive-account-purge.repository.interface.js";
 
@@ -22,6 +29,7 @@ export class PurgeInactiveAccountsService {
     private readonly storage: Pick<StorageOperations, "delete">,
     private readonly emailProvider: Pick<EmailProvider, "sendAccountDeleted">,
     private readonly logger: AppLogger,
+    private readonly failureRecorder?: IOperationalFailureRecorder,
   ) {}
 
   async purgeExpiredAccounts(now: Date = new Date()): Promise<PurgeInactiveAccountsSummary> {
@@ -69,6 +77,19 @@ export class PurgeInactiveAccountsService {
             message: `Falha ao remover arquivos no R2 para o usuário ${candidate.id}; exclusão adiada para o próximo ciclo.`,
             error,
           });
+          await this.failureRecorder?.record({
+            source: OperationalFailureSource.ACCOUNT_PURGE,
+            severity: OperationalFailureSeverity.ERROR,
+            operation: "storage_deferred",
+            userId: candidate.id,
+            entityType: "user",
+            entityId: candidate.id,
+            errorCode: extractOperationalErrorCode(error),
+            errorMessage: sanitizeOperationalErrorMessage(error),
+            metadata: {
+              inactivatedAt: candidate.inactivatedAt.toISOString(),
+            },
+          });
           continue;
         }
 
@@ -85,6 +106,19 @@ export class PurgeInactiveAccountsService {
             message: `Falha ao excluir definitivamente a conta ${candidate.id} no banco de dados.`,
             error,
           });
+          await this.failureRecorder?.record({
+            source: OperationalFailureSource.ACCOUNT_PURGE,
+            severity: OperationalFailureSeverity.ERROR,
+            operation: "db_failed",
+            userId: candidate.id,
+            entityType: "user",
+            entityId: candidate.id,
+            errorCode: extractOperationalErrorCode(error),
+            errorMessage: sanitizeOperationalErrorMessage(error),
+            metadata: {
+              inactivatedAt: candidate.inactivatedAt.toISOString(),
+            },
+          });
           continue;
         }
 
@@ -100,6 +134,21 @@ export class PurgeInactiveAccountsService {
             module: "users",
             message: `Conta ${candidate.id} excluída, mas falhou o envio do e-mail de notificação.`,
             error,
+          });
+          // userId é mantido nulo porque a linha do usuário já foi excluída do banco nesta etapa.
+          await this.failureRecorder?.record({
+            source: OperationalFailureSource.ACCOUNT_PURGE,
+            severity: OperationalFailureSeverity.WARNING,
+            operation: "email_failed",
+            userId: null,
+            entityType: "user",
+            entityId: candidate.id,
+            errorCode: extractOperationalErrorCode(error),
+            errorMessage: sanitizeOperationalErrorMessage(error),
+            metadata: {
+              deletedUserId: candidate.id,
+              inactivatedAt: candidate.inactivatedAt.toISOString(),
+            },
           });
         }
       }

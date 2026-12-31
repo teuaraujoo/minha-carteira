@@ -197,7 +197,7 @@ export function createAuthRouter(
   router.get("/me", authenticate, (request, response) => {
     const context = request.auth;
     if (!context) throw new AppError({ status: 401, code: ErrorCode.UNAUTHORIZED, message: "Autenticação obrigatória." });
-    sendSuccess(response, { userId: context.userId, sessionId: context.sessionId });
+    sendSuccess(response, { userId: context.userId, sessionId: context.sessionId, role: context.role });
   });
 
   router.get("/onboarding", async (request, response) => {
@@ -353,6 +353,7 @@ function isAccountAccessRestrictedAppError(error: unknown): error is AppError {
   const reason = (error.details as { reason?: unknown }).reason;
   return (
     reason === "ACCOUNT_INACTIVE" ||
+    reason === "ACCOUNT_SUSPENDED_BY_ADMIN" ||
     reason === "INVITE_ONLY" ||
     reason === "INVITE_EXPIRED"
   );

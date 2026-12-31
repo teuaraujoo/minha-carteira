@@ -1,6 +1,7 @@
 import "dotenv/config";
 import prisma from "../../../src/shared/infrastructure/database/prisma-client.js";
 import { createPinoAppLogger } from "../../../src/shared/infrastructure/logging/pino-app-logger.js";
+import { PrismaOperationalFailureRecorder } from "../../../src/shared/infrastructure/observability/prisma-operational-failure.recorder.js";
 import {
   NotificationsService,
   PrismaNotificationRepository,
@@ -13,17 +14,20 @@ import {
 } from "../../../src/modules/recurring-transactions/index.js";
 
 const logger = createPinoAppLogger({ pretty: false });
+const failureRecorder = new PrismaOperationalFailureRecorder(prisma, logger);
 
 try {
   const notificationsService = new NotificationsService(
     new PrismaNotificationRepository(prisma),
     logger,
+    failureRecorder,
   );
   const service = new ProcessDueRecurringTransactionsService(
     new PrismaRecurringProcessingRepository(prisma),
     new InProcessBoundedDispatcher(RECURRING_BATCH_CONCURRENCY),
     logger,
     notificationsService,
+    failureRecorder,
   );
 
   const summary = await service.execute(new Date());

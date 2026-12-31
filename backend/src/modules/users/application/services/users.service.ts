@@ -8,13 +8,14 @@ import type { RegisterUserInput, RegisterUserOutput } from "../dto/register-user
 import { User } from "../../domain/entities/users.entity.js";
 import { mapRegisterUserOutput } from "../mappers/register-user.mapper.js";
 import type { AccountReactivationRecipient, AuthUser, AuthUserCredentials, PasswordResetRecipient, UserAuthEmailStatus } from "../../domain/interfaces/users.interfaces.js";
-import { UserRoles, UserStatus } from "../../domain/enums/users.enums.js";
+import { UserDeactivationSource, UserRoles, UserStatus } from "../../domain/enums/users.enums.js";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
 import type { Prisma, PrismaClient } from "../../../../../generated/prisma/client.js";
 import {
   ChallengePurpose as PrismaChallengePurpose,
   ChallengeStatus as PrismaChallengeStatus,
   ChallengeSubjectType as PrismaChallengeSubjectType,
+  UserDeactivationSource as PrismaUserDeactivationSource,
   UserStatus as PrismaUserStatus,
 } from "../../../../../generated/prisma/enums.js";
 import { RefreshTokenRevokeReason } from "../../../auth/domain/enums/auth.enums.js";
@@ -38,7 +39,14 @@ export class UserService {
 
       const updated = await transaction.user.updateMany({
         where: { id: userId, status: PrismaUserStatus.ACTIVE },
-        data: { status: PrismaUserStatus.INACTIVE, inactivatedAt: deactivatedAt, updatedAt: deactivatedAt },
+        data: {
+          status: PrismaUserStatus.INACTIVE,
+          inactivatedAt: deactivatedAt,
+          deactivatedByType: PrismaUserDeactivationSource.SELF,
+          deactivatedByUserId: userId,
+          deactivationReason: null,
+          updatedAt: deactivatedAt,
+        },
       });
       if (updated.count !== 1) return false;
 
@@ -70,7 +78,14 @@ export class UserService {
       if (reactivated) {
         const updated = await transaction.user.updateMany({
           where: { id: userId, status: PrismaUserStatus.INACTIVE },
-          data: { status: PrismaUserStatus.ACTIVE, inactivatedAt: null, updatedAt: reactivatedAt },
+          data: {
+            status: PrismaUserStatus.ACTIVE,
+            inactivatedAt: null,
+            deactivatedByType: null,
+            deactivatedByUserId: null,
+            deactivationReason: null,
+            updatedAt: reactivatedAt,
+          },
         });
         if (updated.count !== 1) return { found: false, reactivated: false };
 
@@ -241,8 +256,13 @@ export class UserService {
 
   async findInactiveAccountReactivationRecipient(email: string): Promise<AccountReactivationRecipient | null> {
     const user = await this.userRepository.findByEmail(email.trim().toLowerCase());
-    if (!user || user.isActive()) return null;
-    return { id: user.id, email: user.email };
+    if (!user || user.isActive() || user.deactivatedByType === UserDeactivationSource.ADMIN) {
+      return null;
+    }
+    return {
+      id: user.id,
+      email: user.email,
+    };
   }
 
   async findAuthStatusByEmail(email: string): Promise<UserAuthEmailStatus | null> {
@@ -253,7 +273,13 @@ export class UserService {
       email: user.email,
       status: user.status,
       inactivatedAt: user.inactivatedAt,
+      deactivatedByType: user.deactivatedByType,
     };
+  }
+
+  async findDeactivationSourceById(userId: string): Promise<UserDeactivationSource | null> {
+    const user = await this.userRepository.findById(userId);
+    return user?.deactivatedByType ?? null;
   }
 
   async changePasswordHash(userId: string, passwordHash: string): Promise<void> {

@@ -1,3 +1,4 @@
+import { JobExecutionLock } from "../../../../shared/application/concurrency/job-execution-lock.js";
 import type { AppLogger } from "../../../../shared/application/logging/app-logger.js";
 import type { PurgeInactiveAccountsService } from "../../application/services/purge-inactive-accounts.service.js";
 
@@ -36,12 +37,12 @@ export function getSaoPauloClockParts(now: Date): {
 
 export class InactiveAccountsPurgeScheduler {
   private timer: ReturnType<typeof setInterval> | null = null;
-  private isRunning = false;
   private lastRunDateKey: string | null = null;
 
   constructor(
     private readonly purgeService: Pick<PurgeInactiveAccountsService, "purgeExpiredAccounts">,
     private readonly logger: AppLogger,
+    private readonly executionLock: JobExecutionLock = new JobExecutionLock(),
   ) {}
 
   start(): void {
@@ -65,14 +66,14 @@ export class InactiveAccountsPurgeScheduler {
   }
 
   async runIfDue(now: Date = new Date()): Promise<boolean> {
-    if (this.isRunning) return false;
+    if (this.executionLock.isRunning) return false;
 
     const { dateKey, day, hour } = getSaoPauloClockParts(now);
     if (!SCHEDULE_DAYS.has(day) || hour !== SCHEDULE_HOUR || this.lastRunDateKey === dateKey) {
       return false;
     }
 
-    this.isRunning = true;
+    if (!this.executionLock.tryAcquire()) return false;
     this.lastRunDateKey = dateKey;
     try {
       await this.purgeService.purgeExpiredAccounts(now);
@@ -86,7 +87,7 @@ export class InactiveAccountsPurgeScheduler {
       });
       return false;
     } finally {
-      this.isRunning = false;
+      this.executionLock.release();
     }
   }
 }

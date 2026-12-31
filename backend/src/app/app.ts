@@ -33,6 +33,7 @@ export interface CreateAppOptions {
   groupsRouter?: Router;
   recurringTransactionsRouter?: Router;
   notificationsRouter?: Router;
+  adminRouter?: Router;
   allowedOrigins: string[];
   enableSwagger?: boolean;
 }
@@ -85,6 +86,9 @@ export function createApp(options: CreateAppOptions) {
   }
   if (options.notificationsRouter) {
     app.use("/api/v1/notifications", options.notificationsRouter);
+  }
+  if (options.adminRouter) {
+    app.use("/api/v1/admin", options.adminRouter);
   }
 
   app.get("/", (_request, response) => {

@@ -1,4 +1,4 @@
-import { UserCapabilities, UserRoles, UserStatus } from "../enums/users.enums.js";
+import { UserCapabilities, UserDeactivationSource, UserRoles, UserStatus } from "../enums/users.enums.js";
 
 export interface UserProps {
   id: string;
@@ -15,6 +15,9 @@ export interface UserProps {
   createdAt: Date;
   updatedAt: Date;
   inactivatedAt: Date | null;
+  deactivatedByType?: UserDeactivationSource | null;
+  deactivatedByUserId?: string | null;
+  deactivationReason?: string | null;
 }
 
 export interface UserCreationProps {
@@ -43,6 +46,9 @@ export class User {
   private readonly userCreatedAt: Date;
   private userUpdatedAt: Date;
   private userInactivatedAt: Date | null;
+  private userDeactivatedByType: UserDeactivationSource | null;
+  private userDeactivatedByUserId: string | null;
+  private userDeactivationReason: string | null;
 
   constructor(props: UserProps) {
     this.userId = User.normalizeRequired(props.id, "ID");
@@ -67,6 +73,9 @@ export class User {
     this.userInactivatedAt = props.inactivatedAt === null
       ? null
       : User.copyValidDate(props.inactivatedAt, "inactivatedAt");
+    this.userDeactivatedByType = props.deactivatedByType ?? null;
+    this.userDeactivatedByUserId = props.deactivatedByUserId ?? null;
+    this.userDeactivationReason = props.deactivationReason ?? null;
 
     if (this.userUpdatedAt < this.userCreatedAt) {
       throw new RangeError("updatedAt não pode ser anterior a createdAt.");
@@ -164,6 +173,18 @@ export class User {
       : new Date(this.userInactivatedAt.getTime());
   }
 
+  get deactivatedByType(): UserDeactivationSource | null {
+    return this.userDeactivatedByType;
+  }
+
+  get deactivatedByUserId(): string | null {
+    return this.userDeactivatedByUserId;
+  }
+
+  get deactivationReason(): string | null {
+    return this.userDeactivationReason;
+  }
+
   toJSON(): Omit<UserProps, "passwordHash"> {
     return {
       id: this.id,
@@ -205,10 +226,20 @@ export class User {
     this.validateMutationDate(at);
     this.userStatus = UserStatus.ACTIVE;
     this.userInactivatedAt = null;
+    this.userDeactivatedByType = null;
+    this.userDeactivatedByUserId = null;
+    this.userDeactivationReason = null;
     this.touch(at);
   }
 
-  deactivate(at: Date = new Date()): void {
+  deactivate(
+    at: Date = new Date(),
+    options?: {
+      byType?: UserDeactivationSource;
+      byUserId?: string | null;
+      reason?: string | null;
+    },
+  ): void {
     if (this.userStatus === UserStatus.INACTIVE) {
       return;
     }
@@ -216,6 +247,9 @@ export class User {
     this.validateMutationDate(at);
     this.userStatus = UserStatus.INACTIVE;
     this.userInactivatedAt = new Date(at.getTime());
+    this.userDeactivatedByType = options?.byType ?? UserDeactivationSource.SELF;
+    this.userDeactivatedByUserId = options?.byUserId ?? this.userId;
+    this.userDeactivationReason = options?.reason ?? null;
     this.touch(at);
   }
 

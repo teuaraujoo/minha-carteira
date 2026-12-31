@@ -86,7 +86,7 @@ test("isSwaggerEnabledForEnvironment permite apenas development e staging", () =
   assert.equal(isSwaggerEnabledForEnvironment("PRODUCTION"), false);
 });
 
-test("GET /api/docs/openapi.json expõe documento OpenAPI 3.1 completo com todas as 94 rotas e Cache-Control: no-store", async () => {
+test("GET /api/docs/openapi.json expõe documento OpenAPI 3.1 completo com todas as 119 rotas e Cache-Control: no-store", async () => {
   await withServer(buildTestApp(true), async (baseUrl) => {
     const response = await fetch(`${baseUrl}/api/docs/openapi.json`);
     assert.equal(response.status, 200);
@@ -97,7 +97,7 @@ test("GET /api/docs/openapi.json expõe documento OpenAPI 3.1 completo com todas
     const document = JSON.parse(rawBody) as OpenApiDocument;
 
     assert.equal(document.openapi, "3.1.0");
-    assert.equal(document.tags.length, 13);
+    assert.equal(document.tags.length, 14);
 
     const expectedTagNames = [
       "Sistema",
@@ -113,6 +113,7 @@ test("GET /api/docs/openapi.json expõe documento OpenAPI 3.1 completo com todas
       "Amizades",
       "Grupos",
       "Notificações",
+      "Admin",
     ];
     assert.deepEqual(
       document.tags.map((tag) => tag.name),
@@ -120,7 +121,7 @@ test("GET /api/docs/openapi.json expõe documento OpenAPI 3.1 completo com todas
     );
 
     const operations = collectOperations(document);
-    assert.equal(operations.length, 94, `Esperado 94 operações OpenAPI, obtido ${operations.length}`);
+    assert.equal(operations.length, 119, `Esperado 119 operações OpenAPI, obtido ${operations.length}`);
 
     const operationIds = operations.map((op) => op.operationId);
     assert.equal(
@@ -168,6 +169,9 @@ test("GET /api/docs/openapi.json expõe documento OpenAPI 3.1 completo com todas
     assert.ok(document.paths["/api/v1/transactions/{transactionId}/deletion-impact"]?.get);
     assert.ok(document.paths["/api/v1/auth/invites"]?.post);
     assert.ok(document.paths["/api/v1/recurring-transactions/{recurringId}/process-now"]?.post);
+    assert.ok(document.paths["/api/v1/admin/overview"]?.get);
+    assert.ok(document.paths["/api/v1/admin/jobs/recurring/run"]?.post);
+    assert.ok(document.paths["/api/v1/admin/default-categories/{categoryId}/status"]?.patch);
 
     // Garante que nenhum nome de variável sensível vaze no documento
     assert.equal(rawBody.includes("DATABASE_URL"), false);

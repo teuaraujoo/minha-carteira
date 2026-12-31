@@ -2,6 +2,7 @@ import "dotenv/config";
 import { Resend } from "resend";
 import prisma from "../../../src/shared/infrastructure/database/prisma-client.js";
 import { createPinoAppLogger } from "../../../src/shared/infrastructure/logging/pino-app-logger.js";
+import { PrismaOperationalFailureRecorder } from "../../../src/shared/infrastructure/observability/prisma-operational-failure.recorder.js";
 import { ResendEmailProvider } from "../../../src/shared/infrastructure/providers/email/resend-email.provider.js";
 import {
   PrismaStoredFileRepository,
@@ -23,6 +24,7 @@ function requiredEnv(name: string): string {
 }
 
 const logger = createPinoAppLogger({ pretty: false });
+const failureRecorder = new PrismaOperationalFailureRecorder(prisma, logger);
 
 try {
   const r2 = createR2Client({
@@ -38,12 +40,15 @@ try {
   const emailProvider = new ResendEmailProvider(
     new Resend(requiredEnv("RESEND_API_KEY")),
     requiredEnv("RESEND_FROM_EMAIL"),
+    undefined,
+    failureRecorder,
   );
   const purgeService = new PurgeInactiveAccountsService(
     new PrismaInactiveAccountPurgeRepository(prisma),
     storageService,
     emailProvider,
     logger,
+    failureRecorder,
   );
 
   const summary = await purgeService.purgeExpiredAccounts(new Date());

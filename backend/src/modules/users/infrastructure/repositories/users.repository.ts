@@ -1,5 +1,5 @@
 import { type NewUserProps, User } from "../../domain/entities/users.entity.js";
-import { UserCapabilities, UserRoles, UserStatus } from "../../domain/enums/users.enums.js";
+import { UserCapabilities, UserDeactivationSource, UserRoles, UserStatus } from "../../domain/enums/users.enums.js";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
 import type { IUsersRepository } from "../../domain/interfaces/users-repository.interface.js";
 import { createPaginationMeta } from "../../../../shared/presentation/http/pagination.js";
@@ -21,6 +21,9 @@ interface UserRecord {
   createdAt: Date;
   updatedAt: Date;
   inactivatedAt: Date | null;
+  deactivatedByType?: UserDeactivationSource | null;
+  deactivatedByUserId?: string | null;
+  deactivationReason?: string | null;
 }
 
 export type PrismaUsersClient = Pick<PrismaClient, "user">;
@@ -90,6 +93,9 @@ export class PrismaUsersRepository implements IUsersRepository {
           allowGroupInvites: user.allowGroupInvites,
           updatedAt: user.updatedAt,
           inactivatedAt: user.inactivatedAt,
+          deactivatedByType: user.deactivatedByType,
+          deactivatedByUserId: user.deactivatedByUserId,
+          deactivationReason: user.deactivationReason,
         } as Prisma.UserUncheckedUpdateInput,
       });
       return this.toDomain(updated as UserRecord)!;

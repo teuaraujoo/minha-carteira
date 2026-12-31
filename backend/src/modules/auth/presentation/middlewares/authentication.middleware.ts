@@ -33,7 +33,7 @@ export function createAuthenticationMiddleware(
       const user = await dependencies.userService.findActiveUserById(verified.userId);
       if (!user || user.status !== "ACTIVE") throw unauthorized();
 
-      request.auth = { userId: verified.userId, sessionId: verified.sessionId };
+      request.auth = { userId: verified.userId, sessionId: verified.sessionId, role: user.role };
       next();
     } catch (error) {
       next(error);

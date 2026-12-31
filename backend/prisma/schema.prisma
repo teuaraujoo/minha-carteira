@@ -21,8 +21,13 @@ model User {
   createdAt              DateTime                @default(now()) @map("created_at")
   updatedAt              DateTime                @updatedAt @map("updated_at")
   inactivatedAt          DateTime?               @map("inactivated_at")
+  deactivatedByType      UserDeactivationSource? @map("deactivated_by_type")
+  deactivatedByUserId    String?                 @map("deactivated_by_user_id") @db.Uuid
+  deactivationReason     String?                 @map("deactivation_reason") @db.VarChar(300)
   allowFriendRequests    Boolean                 @default(true) @map("allow_friend_requests")
   allowGroupInvites      Boolean                 @default(true) @map("allow_group_invites")
+  deactivatedBy          User?                   @relation("UserDeactivatedBy", fields: [deactivatedByUserId], references: [id], onDelete: SetNull)
+  deactivatedUsers       User[]                  @relation("UserDeactivatedBy")
   accounts               Account[]
   budgets                Budget[]
   categories             Category[]
@@ -43,8 +48,12 @@ model User {
   onboarding             UserOnboarding?
   sentAccessInvites      AccessInvite[]          @relation("AccessInviteInvitedBy")
   usedAccessInvites      AccessInvite[]          @relation("AccessInviteUsedBy")
+  operationalFailures    OperationalFailure[]    @relation("OperationalFailureUser")
+  resolvedOperationalFailures OperationalFailure[] @relation("OperationalFailureResolver")
+  adminAuditLogs         AdminAuditLog[]         @relation("AdminAuditActor")
 
   @@index([status, inactivatedAt])
+  @@index([status, deactivatedByType, inactivatedAt])
   @@index([phone])
   @@map("users")
 }
@@ -360,21 +369,26 @@ model RecurringTransaction {
   interval      Int                        @default(1)
   startDate     DateTime                   @map("start_date") @db.Date
   endDate       DateTime?                  @map("end_date") @db.Date
-  nextRunDate   DateTime                   @map("next_run_date") @db.Date
-  status        RecurringTransactionStatus @default(ACTIVE)
-  inactivatedAt DateTime?                  @map("inactivated_at")
-  deletedAt     DateTime?                  @map("deleted_at")
-  createdAt     DateTime                   @default(now()) @map("created_at")
-  updatedAt     DateTime                   @updatedAt @map("updated_at")
-  account       Account?                   @relation(fields: [accountId], references: [id])
-  category      Category?                  @relation(fields: [categoryId], references: [id])
-  user          User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  transactions  Transaction[]
+  nextRunDate         DateTime                   @map("next_run_date") @db.Date
+  status              RecurringTransactionStatus @default(ACTIVE)
+  inactivatedAt       DateTime?                  @map("inactivated_at")
+  deletedAt           DateTime?                  @map("deleted_at")
+  lastProcessedAt     DateTime?                  @map("last_processed_at")
+  lastErrorAt         DateTime?                  @map("last_error_at")
+  lastErrorMessage    String?                    @map("last_error_message") @db.VarChar(500)
+  consecutiveFailures Int                        @default(0) @map("consecutive_failures")
+  createdAt           DateTime                   @default(now()) @map("created_at")
+  updatedAt           DateTime                   @updatedAt @map("updated_at")
+  account             Account?                   @relation(fields: [accountId], references: [id])
+  category            Category?                  @relation(fields: [categoryId], references: [id])
+  user                User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions        Transaction[]
 
   @@index([userId, deletedAt, status])
   @@index([userId, deletedAt, nextRunDate])
   @@index([userId, accountId, deletedAt])
   @@index([nextRunDate, id], map: "idx_recurring_transactions_due_active", where: raw("((status = 'ACTIVE'::\"RecurringTransactionStatus\") AND (deleted_at IS NULL))"))
+  @@index([lastErrorAt(sort: Desc), id], map: "idx_recurring_transactions_failing", where: raw("((last_error_at IS NOT NULL) AND (deleted_at IS NULL))"))
   @@map("recurring_transactions")
 }
 
@@ -628,4 +642,83 @@ model AccessInvite {
   @@index([email, status, expiresAt])
   @@index([email], map: "uq_access_invites_pending_email", where: raw("(status = 'PENDING'::\"AccessInviteStatus\")"))
   @@map("access_invites")
+}
+
+enum UserDeactivationSource {
+  SELF
+  ADMIN
+}
+
+enum OperationalFailureSource {
+  EMAIL
+  NOTIFICATION
+  RECURRING_PROCESSING
+  ACCOUNT_PURGE
+}
+
+enum OperationalFailureSeverity {
+  WARNING
+  ERROR
+}
+
+enum AdminAuditAction {
+  USER_DEACTIVATED
+  USER_REACTIVATED
+  USER_SESSIONS_REVOKED
+  USER_CAPABILITIES_UPDATED
+  SYSTEM_SETTING_UPDATED
+  INVITE_CREATED
+  INVITE_RESENT
+  INVITE_REVOKED
+  FAILURE_RESOLVED
+  FAILURE_REOPENED
+  JOB_RECURRING_TRIGGERED
+  JOB_PURGE_TRIGGERED
+  DEFAULT_CATEGORY_CREATED
+  DEFAULT_CATEGORY_UPDATED
+  DEFAULT_CATEGORY_STATUS_CHANGED
+}
+
+model OperationalFailure {
+  id               String                     @id @default(uuid()) @db.Uuid
+  source           OperationalFailureSource
+  severity         OperationalFailureSeverity @default(ERROR)
+  operation        String                     @db.VarChar(80)
+  userId           String?                    @map("user_id") @db.Uuid
+  entityType       String?                    @map("entity_type") @db.VarChar(50)
+  entityId         String?                    @map("entity_id") @db.Uuid
+  errorCode        String?                    @map("error_code") @db.VarChar(80)
+  errorMessage     String                     @map("error_message") @db.VarChar(500)
+  metadata         Json?
+  resolvedAt       DateTime?                  @map("resolved_at")
+  resolvedByUserId String?                    @map("resolved_by_user_id") @db.Uuid
+  resolutionNote   String?                    @map("resolution_note") @db.VarChar(300)
+  createdAt        DateTime                   @default(now()) @map("created_at")
+  user             User?                      @relation("OperationalFailureUser", fields: [userId], references: [id], onDelete: SetNull)
+  resolvedBy       User?                      @relation("OperationalFailureResolver", fields: [resolvedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([resolvedAt, createdAt(sort: Desc)])
+  @@index([source, resolvedAt, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([entityType, entityId])
+  @@map("operational_failures")
+}
+
+model AdminAuditLog {
+  id          String           @id @default(uuid()) @db.Uuid
+  actorUserId String?          @map("actor_user_id") @db.Uuid
+  action      AdminAuditAction
+  targetType  String           @map("target_type") @db.VarChar(50)
+  targetId    String?          @map("target_id") @db.VarChar(100)
+  reason      String?          @db.VarChar(300)
+  metadata    Json?
+  ipAddress   String?          @map("ip_address") @db.VarChar(64)
+  createdAt   DateTime         @default(now()) @map("created_at")
+  actorUser   User?            @relation("AdminAuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([actorUserId, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
+  @@index([targetType, targetId])
+  @@map("admin_audit_logs")
 }
