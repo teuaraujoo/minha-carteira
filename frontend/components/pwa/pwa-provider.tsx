@@ -154,6 +154,38 @@ export function PwaProvider({ children }: { children: ReactNode }) {
           // Falha silenciosa caso o navegador ou contexto bloqueie Service Workers.
         });
     }
+
+    // Bloqueia gesto de pinça no iOS Safari/PWA (onde user-scalable=no pode ser ignorado),
+    // mantendo rolagem com um dedo e toques rápidos intactos.
+    const preventGestureZoom = (event: Event) => {
+      event.preventDefault();
+    };
+
+    const preventMultiTouchPinch = (event: TouchEvent) => {
+      if (event.touches.length > 1) {
+        event.preventDefault();
+      }
+    };
+
+    document.addEventListener("gesturestart", preventGestureZoom, {
+      passive: false,
+    });
+    document.addEventListener("gesturechange", preventGestureZoom, {
+      passive: false,
+    });
+    document.addEventListener("gestureend", preventGestureZoom, {
+      passive: false,
+    });
+    document.addEventListener("touchmove", preventMultiTouchPinch, {
+      passive: false,
+    });
+
+    return () => {
+      document.removeEventListener("gesturestart", preventGestureZoom);
+      document.removeEventListener("gesturechange", preventGestureZoom);
+      document.removeEventListener("gestureend", preventGestureZoom);
+      document.removeEventListener("touchmove", preventMultiTouchPinch);
+    };
   }, []);
 
   const promptInstall = useCallback(async (): Promise<PwaInstallOutcome> => {
