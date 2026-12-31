@@ -1,4 +1,5 @@
 export {
+  BUDGET_AUTO_RENEWAL_TIMEZONE,
   BUDGET_WARNING_THRESHOLD_PERCENT,
   Budget,
   MAX_BUDGET_LIMIT_AMOUNT,
@@ -8,6 +9,8 @@ export {
   MIN_BUDGET_MONTH,
   MIN_BUDGET_YEAR,
   calculateBudgetMetrics,
+  formatBudgetCompetence,
+  getCurrentSaoPauloCompetence,
   getPreviousCompetence,
   roundCurrency,
   validateBudgetMonth,
@@ -20,6 +23,8 @@ export {
   SortOrder,
 } from "./domain/enums/budget.enums.js";
 export type {
+  AutoRenewBudgetsResult,
+  BatchAutoRenewBudgetsResult,
   BudgetCategorySnapshot,
   BudgetListQuery,
   BudgetMonthSummary,
@@ -49,6 +54,7 @@ export {
   type BudgetCategoryRecord,
   type BudgetRecord,
 } from "./application/mappers/budget.mapper.js";
+export { AutoRenewBudgetsService } from "./application/services/auto-renew-budgets.service.js";
 export { BudgetsService } from "./application/services/budgets.service.js";
 export {
   PrismaBudgetRepository,
@@ -56,4 +62,8 @@ export {
   sortBudgetEntries,
   type PrismaBudgetClient,
 } from "./infrastructure/repositories/prisma-budget.repository.js";
+export {
+  BudgetAutoRenewalScheduler,
+  getBudgetRenewalSaoPauloClockParts,
+} from "./infrastructure/schedulers/budget-auto-renewal.scheduler.js";
 export { createBudgetsRouter } from "./presentation/routes/budgets.routes.js";

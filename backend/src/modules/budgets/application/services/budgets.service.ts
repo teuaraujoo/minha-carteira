@@ -28,12 +28,17 @@ import type {
   UpdateBudgetDto,
 } from "../dto/budget.dto.js";
 import { BudgetMapper } from "../mappers/budget.mapper.js";
+import type { AutoRenewBudgetsService } from "./auto-renew-budgets.service.js";
 
 export class BudgetsService {
   constructor(
     private readonly budgetRepository: IBudgetRepository,
     private readonly categoriesService: CategoriesService,
     private readonly logger: AppLogger,
+    private readonly autoRenewBudgetsService?: Pick<
+      AutoRenewBudgetsService,
+      "renewForUserIfCurrentCompetence"
+    >,
   ) {}
 
   /** Cria um orçamento mensal para uma categoria ativa e acessível, garantindo unicidade na competência. */
@@ -99,6 +104,28 @@ export class BudgetsService {
       ...(trimmedSearch ? { search: trimmedSearch } : {}),
     };
 
+    if (this.autoRenewBudgetsService) {
+      try {
+        await this.autoRenewBudgetsService.renewForUserIfCurrentCompetence(
+          input.userId,
+          year,
+          month,
+          now,
+        );
+      } catch (error) {
+        this.logger.error({
+          event: "budgets.auto_renewal.fallback_failed",
+          module: "budgets",
+          message: "Falha ao executar renovação automática sob demanda na listagem de orçamentos.",
+          context: {
+            userId: input.userId,
+            operation: "listBudgets",
+          },
+          error,
+        });
+      }
+    }
+
     const result = await this.budgetRepository.findManyByUserId(query);
     const pagination = createPaginationMeta(
       { page: input.page, pageSize: input.pageSize, offset: input.offset },
@@ -159,6 +186,7 @@ export class BudgetsService {
           month: target.month,
           limitAmount: item.budget.limitAmount,
           notes: item.budget.notes,
+          autoRenew: item.budget.autoRenew,
           now,
         }),
       );
@@ -194,9 +222,13 @@ export class BudgetsService {
     };
   }
 
-  /** Atualiza exclusivamente o limite mensal e/ou observações de um orçamento existente. */
+  /** Atualiza limite mensal, observações e/ou repetição automática de um orçamento existente. */
   async updateBudget(input: UpdateBudgetDto): Promise<BudgetResponseDto> {
-    if (input.limitAmount === undefined && input.notes === undefined) {
+    if (
+      input.limitAmount === undefined &&
+      input.notes === undefined &&
+      input.autoRenew === undefined
+    ) {
       throw new AppError({
         status: 400,
         code: ErrorCode.VALIDATION_ERROR,
@@ -211,6 +243,7 @@ export class BudgetsService {
       budget.updateDetails({
         ...(input.limitAmount !== undefined ? { limitAmount: input.limitAmount } : {}),
         ...(input.notes !== undefined ? { notes: input.notes } : {}),
+        ...(input.autoRenew !== undefined ? { autoRenew: input.autoRenew } : {}),
       });
     } catch (error) {
       throw mapBudgetDomainError(error);
@@ -288,6 +321,7 @@ function createDomainBudget(input: CreateBudgetDto): Budget {
       month: input.month,
       limitAmount: input.limitAmount,
       ...(input.notes !== undefined ? { notes: input.notes } : {}),
+      autoRenew: input.autoRenew ?? false,
     });
   } catch (error) {
     throw mapBudgetDomainError(error);

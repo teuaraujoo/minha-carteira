@@ -68,6 +68,10 @@ export const budgetIdParamSchema = z.object({
   budgetId: z.string().trim().uuid("ID do orçamento inválido."),
 });
 
+const optionalAutoRenewSchema = z
+  .boolean({ error: "A opção de repetição mensal deve ser booleana." })
+  .optional();
+
 export const createBudgetSchema = z
   .object({
     categoryId: z.string().trim().uuid("ID da categoria inválido."),
@@ -75,6 +79,7 @@ export const createBudgetSchema = z
     month: budgetMonthSchema,
     limitAmount: budgetLimitAmountSchema,
     notes: optionalNotesSchema,
+    autoRenew: optionalAutoRenewSchema,
   })
   .strict();
 
@@ -89,11 +94,18 @@ export const updateBudgetSchema = z
   .object({
     limitAmount: budgetLimitAmountSchema.optional(),
     notes: optionalNotesSchema,
+    autoRenew: optionalAutoRenewSchema,
   })
   .strict()
-  .refine((data) => data.limitAmount !== undefined || data.notes !== undefined, {
-    message: "Informe ao menos um campo para atualizar o orçamento.",
-  });
+  .refine(
+    (data) =>
+      data.limitAmount !== undefined ||
+      data.notes !== undefined ||
+      data.autoRenew !== undefined,
+    {
+      message: "Informe ao menos um campo para atualizar o orçamento.",
+    },
+  );
 
 export const listBudgetsQuerySchema = z
   .object({

@@ -10,6 +10,8 @@ export interface BudgetProps {
   month: number;
   limitAmount: number;
   notes: string | null;
+  autoRenew: boolean;
+  autoRenewedToCompetence: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -22,12 +24,28 @@ export interface CreateBudgetProps {
   month: number;
   limitAmount: number;
   notes?: string | null | undefined;
+  autoRenew?: boolean | undefined;
+  autoRenewedToCompetence?: string | null | undefined;
   now?: Date | undefined;
 }
 
 export interface UpdateBudgetDetailsProps {
   limitAmount?: number | undefined;
   notes?: string | null | undefined;
+  autoRenew?: boolean | undefined;
+}
+
+export interface AutoRenewBudgetsResult {
+  createdCount: number;
+  markedSourceCount: number;
+}
+
+export interface BatchAutoRenewBudgetsResult {
+  targetCompetence: string;
+  processedUsers: number;
+  createdCount: number;
+  markedSourceCount: number;
+  failedUsers: number;
 }
 
 export interface BudgetCategorySnapshot {

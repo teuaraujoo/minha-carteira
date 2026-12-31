@@ -5,6 +5,8 @@ import {
   Budget,
   MAX_BUDGET_LIMIT_AMOUNT,
   calculateBudgetMetrics,
+  formatBudgetCompetence,
+  getCurrentSaoPauloCompetence,
   getPreviousCompetence,
 } from "../../src/modules/budgets/domain/entities/budget.entity.js";
 import { BudgetAlertStatus } from "../../src/modules/budgets/domain/enums/budget.enums.js";
@@ -193,4 +195,47 @@ test("Budget e schemas Zod suportam valores altos com 2 casas decimais e rejeita
     false,
   );
   assert.equal(updateBudgetSchema.safeParse({}).success, false);
+  assert.equal(updateBudgetSchema.safeParse({ autoRenew: true }).success, true);
+  assert.equal(updateBudgetSchema.safeParse({ autoRenew: "true" }).success, false);
+  assert.equal(
+    createBudgetSchema.safeParse({
+      categoryId,
+      year: 2026,
+      month: 12,
+      limitAmount: 500,
+      autoRenew: true,
+    }).success,
+    true,
+  );
+});
+
+test("Budget suporta autoRenew, formatBudgetCompetence e fuso America/Sao_Paulo na virada do mês", () => {
+  const created = Budget.create({
+    userId,
+    categoryId,
+    year: 2026,
+    month: 1,
+    limitAmount: 800,
+    now,
+  });
+  assert.equal(created.autoRenew, false);
+  assert.equal(created.autoRenewedToCompetence, null);
+
+  created.updateDetails({ autoRenew: true }, new Date("2026-12-06T12:00:00.000Z"));
+  assert.equal(created.autoRenew, true);
+  assert.equal(created.toJSON().autoRenew, true);
+
+  assert.equal(formatBudgetCompetence(2026, 1), "2026-01");
+  assert.equal(formatBudgetCompetence(2026, 12), "2026-12");
+
+  // 2026-02-01 02:30 UTC ainda é 2026-01-31 23:30 em America/Sao_Paulo (-03:00).
+  assert.deepEqual(
+    getCurrentSaoPauloCompetence(new Date("2026-02-01T02:30:00.000Z")),
+    { year: 2026, month: 1, competence: "2026-01" },
+  );
+  // 2026-02-01 03:00 UTC já é 2026-02-01 00:00 em America/Sao_Paulo.
+  assert.deepEqual(
+    getCurrentSaoPauloCompetence(new Date("2026-02-01T03:00:00.000Z")),
+    { year: 2026, month: 2, competence: "2026-02" },
+  );
 });

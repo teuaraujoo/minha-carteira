@@ -41,6 +41,8 @@ import {
   createGoalsRouter,
 } from "../modules/goals/index.js";
 import {
+  AutoRenewBudgetsService,
+  BudgetAutoRenewalScheduler,
   BudgetsService,
   PrismaBudgetRepository,
   createBudgetsRouter,
@@ -200,7 +202,13 @@ export function createCompositionRoot() {
     allowedOrigins,
   );
   const budgetRepository = new PrismaBudgetRepository(prisma);
-  const budgetsService = new BudgetsService(budgetRepository, categoriesService, logger);
+  const autoRenewBudgetsService = new AutoRenewBudgetsService(budgetRepository, logger);
+  const budgetsService = new BudgetsService(
+    budgetRepository,
+    categoriesService,
+    logger,
+    autoRenewBudgetsService,
+  );
   const budgetsRouter = createBudgetsRouter(
     budgetsService,
     jwtProvider,
@@ -262,6 +270,12 @@ export function createCompositionRoot() {
   );
   const recurringJobLock = new JobExecutionLock();
   const purgeJobLock = new JobExecutionLock();
+  const budgetAutoRenewalLock = new JobExecutionLock();
+  const budgetAutoRenewalScheduler = new BudgetAutoRenewalScheduler(
+    autoRenewBudgetsService,
+    logger,
+    budgetAutoRenewalLock,
+  );
   const processDueRecurringTransactionsService = new ProcessDueRecurringTransactionsService(
     recurringProcessingRepository,
     new InProcessBoundedDispatcher(RECURRING_BATCH_CONCURRENCY),
@@ -338,6 +352,7 @@ export function createCompositionRoot() {
     logger,
     inactiveAccountsPurgeScheduler,
     recurringTransactionsScheduler,
+    budgetAutoRenewalScheduler,
   };
 }
 

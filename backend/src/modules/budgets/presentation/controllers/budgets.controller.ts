@@ -28,6 +28,9 @@ export class BudgetsController {
       month: parsedBody.data.month,
       limitAmount: parsedBody.data.limitAmount,
       ...(parsedBody.data.notes !== undefined ? { notes: parsedBody.data.notes } : {}),
+      ...(parsedBody.data.autoRenew !== undefined
+        ? { autoRenew: parsedBody.data.autoRenew }
+        : {}),
     });
 
     sendCreated(response, created);
@@ -103,6 +106,9 @@ export class BudgetsController {
         ? { limitAmount: parsedBody.data.limitAmount }
         : {}),
       ...(parsedBody.data.notes !== undefined ? { notes: parsedBody.data.notes } : {}),
+      ...(parsedBody.data.autoRenew !== undefined
+        ? { autoRenew: parsedBody.data.autoRenew }
+        : {}),
     });
 
     sendSuccess(response, updated);

@@ -220,13 +220,14 @@ function buildComponentSchemas(): Record<string, OpenApiSchemaObject> {
     },
     Budget: {
       type: "object",
-      required: ["id", "categoryId", "year", "month", "limitAmount", "spentAmount", "alertStatus"],
+      required: ["id", "categoryId", "year", "month", "limitAmount", "autoRenew", "spentAmount", "alertStatus"],
       properties: {
         id: { type: "string", format: "uuid" },
         categoryId: { type: "string", format: "uuid" },
         year: { type: "integer" },
         month: { type: "integer" },
         limitAmount: { type: "number" },
+        autoRenew: { type: "boolean" },
         spentAmount: { type: "number" },
         remainingAmount: { type: "number" },
         usagePercentage: { type: "number" },

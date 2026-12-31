@@ -150,6 +150,8 @@ async function withDashboardServer(
       throw new Error("não utilizado");
     },
     deleteByIdAndUserId: async () => false,
+    autoRenewEligibleBudgetsForUser: async () => ({ createdCount: 0, markedSourceCount: 0 }),
+    findActiveUserIdsWithPendingAutoRenewal: async () => [],
   };
 
   const budgetsService = new BudgetsService(
