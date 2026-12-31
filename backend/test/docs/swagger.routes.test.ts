@@ -86,7 +86,7 @@ test("isSwaggerEnabledForEnvironment permite apenas development e staging", () =
   assert.equal(isSwaggerEnabledForEnvironment("PRODUCTION"), false);
 });
 
-test("GET /api/docs/openapi.json expõe documento OpenAPI 3.1 completo com todas as 119 rotas e Cache-Control: no-store", async () => {
+test("GET /api/docs/openapi.json expõe documento OpenAPI 3.1 completo com todas as 120 rotas e Cache-Control: no-store", async () => {
   await withServer(buildTestApp(true), async (baseUrl) => {
     const response = await fetch(`${baseUrl}/api/docs/openapi.json`);
     assert.equal(response.status, 200);
@@ -121,7 +121,7 @@ test("GET /api/docs/openapi.json expõe documento OpenAPI 3.1 completo com todas
     );
 
     const operations = collectOperations(document);
-    assert.equal(operations.length, 119, `Esperado 119 operações OpenAPI, obtido ${operations.length}`);
+    assert.equal(operations.length, 120, `Esperado 120 operações OpenAPI, obtido ${operations.length}`);
 
     const operationIds = operations.map((op) => op.operationId);
     assert.equal(
@@ -167,6 +167,7 @@ test("GET /api/docs/openapi.json expõe documento OpenAPI 3.1 completo com todas
     );
 
     assert.ok(document.paths["/api/v1/transactions/{transactionId}/deletion-impact"]?.get);
+    assert.ok(document.paths["/api/v1/goals/{goalId}/contributions/{contributionId}/reverse"]?.post);
     assert.ok(document.paths["/api/v1/auth/invites"]?.post);
     assert.ok(document.paths["/api/v1/recurring-transactions/{recurringId}/process-now"]?.post);
     assert.ok(document.paths["/api/v1/admin/overview"]?.get);

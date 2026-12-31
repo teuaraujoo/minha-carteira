@@ -39,8 +39,8 @@ export const transactionsPaths: Record<string, OpenApiPathItem> = {
       parameters: mergeQueryParams(
         zodObjectToQueryParams(listTransactionsQuerySchema, {
           status: "Filtra por status da transação.",
-          type: "Filtra por tipo (INCOME ou EXPENSE).",
-          accountId: "Filtra por UUID da conta.",
+          type: "Filtra por tipo (INCOME, EXPENSE ou TRANSFER).",
+          accountId: "Filtra por UUID da conta (origem ou destino em transferências).",
           categoryId: "Filtra por UUID da categoria.",
           dateFrom: "Data inicial (YYYY-MM-DD).",
           dateTo: "Data final (YYYY-MM-DD).",

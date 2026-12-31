@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  contributionIdParamSchema,
   createGoalContributionSchema,
   createGoalSchema,
   updateGoalSchema,
 } from "../../../src/modules/goals/presentation/schemas/goal.schemas.js";
+import { GoalContributionMode } from "../../../src/modules/goals/domain/enums/goal.enums.js";
 
 const validAccountId = "11111111-1111-4111-8111-111111111111";
 
@@ -82,4 +84,85 @@ test("goal.schemas rejeita booleanos, números, formatos inválidos e datas inex
       `createGoalContributionSchema deveria rejeitar contributedAt=${JSON.stringify(invalidDate)}`,
     );
   }
+});
+
+test("createGoalContributionSchema e contributionIdParamSchema validam modos EXPENSE, TRANSFER e RECORD_ONLY", () => {
+  const destId = "22222222-2222-4222-8222-222222222222";
+
+  // Default sem mode -> EXPENSE (exige accountId)
+  const legacyExpense = createGoalContributionSchema.safeParse({
+    accountId: validAccountId,
+    amount: 100,
+  });
+  assert.equal(legacyExpense.success, true);
+  if (legacyExpense.success) {
+    assert.equal(legacyExpense.data.mode, GoalContributionMode.EXPENSE);
+  }
+  assert.equal(
+    createGoalContributionSchema.safeParse({ mode: GoalContributionMode.EXPENSE, amount: 100 }).success,
+    false,
+  );
+  assert.equal(
+    createGoalContributionSchema.safeParse({
+      mode: GoalContributionMode.EXPENSE,
+      accountId: validAccountId,
+      destinationAccountId: destId,
+      amount: 100,
+    }).success,
+    false,
+  );
+
+  // TRANSFER exige origem e destino distintos
+  assert.equal(
+    createGoalContributionSchema.safeParse({
+      mode: GoalContributionMode.TRANSFER,
+      accountId: validAccountId,
+      destinationAccountId: destId,
+      amount: 250,
+    }).success,
+    true,
+  );
+  assert.equal(
+    createGoalContributionSchema.safeParse({
+      mode: GoalContributionMode.TRANSFER,
+      accountId: validAccountId,
+      destinationAccountId: validAccountId,
+      amount: 250,
+    }).success,
+    false,
+  );
+
+  // RECORD_ONLY permite accountId opcional ou null, proíbe destinationAccountId
+  assert.equal(
+    createGoalContributionSchema.safeParse({
+      mode: GoalContributionMode.RECORD_ONLY,
+      amount: 300,
+    }).success,
+    true,
+  );
+  assert.equal(
+    createGoalContributionSchema.safeParse({
+      mode: GoalContributionMode.RECORD_ONLY,
+      accountId: validAccountId,
+      amount: 300,
+    }).success,
+    true,
+  );
+  assert.equal(
+    createGoalContributionSchema.safeParse({
+      mode: GoalContributionMode.RECORD_ONLY,
+      accountId: validAccountId,
+      destinationAccountId: destId,
+      amount: 300,
+    }).success,
+    false,
+  );
+
+  assert.equal(
+    contributionIdParamSchema.safeParse({
+      goalId: validAccountId,
+      contributionId: destId,
+    }).success,
+    true,
+  );
 });

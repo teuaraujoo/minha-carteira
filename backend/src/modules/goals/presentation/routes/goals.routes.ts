@@ -40,6 +40,12 @@ export function createGoalsRouter(
   router.get("/:goalId/contributions", authenticate, (request, response) =>
     controller.listContributions(request, response),
   );
+  router.post(
+    "/:goalId/contributions/:contributionId/reverse",
+    authenticate,
+    validateCsrf,
+    (request, response) => controller.reverseContribution(request, response),
+  );
 
   return router;
 }

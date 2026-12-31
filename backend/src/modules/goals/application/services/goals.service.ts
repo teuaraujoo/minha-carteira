@@ -2,13 +2,15 @@ import { randomUUID } from "node:crypto";
 import type { PaginationMeta } from "../../../../shared/application/contracts/pagination.contract.js";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
 import { createPaginationMeta } from "../../../../shared/presentation/http/pagination.js";
+import type { CategoriesService } from "../../../categories/application/services/categories.service.js";
+import { CategoryStatus } from "../../../categories/domain/enums/category.enums.js";
 import type { NotificationsService } from "../../../notifications/application/services/notifications.service.js";
 import {
   NotificationCategory,
   NotificationType,
 } from "../../../notifications/domain/enums/notification.enums.js";
 import type { Goal } from "../../domain/entities/goal.entity.js";
-import { GoalStatus } from "../../domain/enums/goal.enums.js";
+import { GoalContributionMode, GoalStatus } from "../../domain/enums/goal.enums.js";
 import type {
   GoalContributionWithAccount,
   IGoalContributionRepository,
@@ -20,6 +22,7 @@ import type {
   GoalContributionsResponseDto,
   GoalDetailDto,
   GoalSummaryDto,
+  ReverseGoalContributionResultDto,
 } from "../dto/goal.dto.js";
 
 function toGoalSummaryDto(goal: Goal): GoalSummaryDto {
@@ -44,15 +47,19 @@ function toGoalSummaryDto(goal: Goal): GoalSummaryDto {
 }
 
 function toContributionDto(record: GoalContributionWithAccount): GoalContributionDto {
-  const { contribution, account } = record;
+  const { contribution, account, destinationAccount, isReversed } = record;
   return {
     id: contribution.id,
     goalId: contribution.goalId,
     userId: contribution.userId,
+    mode: contribution.mode,
     accountId: contribution.accountId,
     accountName: account?.name ?? null,
+    destinationAccountId: contribution.destinationAccountId,
+    destinationAccountName: destinationAccount?.name ?? null,
     kind: contribution.kind,
     transactionId: contribution.transactionId,
+    isReversed: Boolean(isReversed),
     amount: contribution.amount,
     description: contribution.description,
     contributedAt: contribution.contributedAt.toISOString(),
@@ -65,6 +72,7 @@ export class GoalsService {
     private readonly goalRepository: IGoalRepository,
     private readonly goalContributionRepository: IGoalContributionRepository,
     private readonly notificationsService?: NotificationsService,
+    private readonly categoriesService?: CategoriesService,
   ) {}
 
   async createGoal(params: {
@@ -234,7 +242,10 @@ export class GoalsService {
   async contribute(params: {
     goalId: string;
     userId: string;
-    accountId: string;
+    mode?: GoalContributionMode;
+    accountId?: string | null;
+    destinationAccountId?: string | null;
+    categoryId?: string | null;
     amount: number;
     description?: string | null;
     contributedAt?: Date;
@@ -256,16 +267,54 @@ export class GoalsService {
       });
     }
 
+    const mode = params.mode ?? GoalContributionMode.EXPENSE;
     const cleanDescription = params.description?.trim() || null;
     const contributedAt = params.contributedAt ?? new Date();
-    const transactionDescription = `Contribuição para meta: ${goal.name}`.slice(0, 120);
+    const transactionDescription =
+      mode === GoalContributionMode.TRANSFER
+        ? `Transferência para meta: ${goal.name}`.slice(0, 120)
+        : `Contribuição para meta: ${goal.name}`.slice(0, 120);
+
+    let resolvedCategoryId: string | null = params.categoryId ?? null;
+    if (
+      mode === GoalContributionMode.TRANSFER &&
+      params.categoryId === undefined &&
+      this.categoriesService &&
+      typeof this.categoriesService.findDefaultActiveCategoryByName === "function"
+    ) {
+      const defaultTransferCategory = await this.categoriesService.findDefaultActiveCategoryByName(
+        "Transferências",
+      );
+      resolvedCategoryId = defaultTransferCategory?.id ?? null;
+    } else if (
+      mode !== GoalContributionMode.RECORD_ONLY &&
+      params.categoryId !== undefined &&
+      params.categoryId !== null &&
+      this.categoriesService
+    ) {
+      const category = await this.categoriesService.getCategoryById({
+        userId: params.userId,
+        categoryId: params.categoryId,
+      });
+      if (category.status !== CategoryStatus.ACTIVE) {
+        throw new AppError({
+          status: 409,
+          code: ErrorCode.CONFLICT,
+          message: "A categoria selecionada está inativa e não pode ser vinculada.",
+        });
+      }
+    }
 
     const result = await this.goalContributionRepository.recordContributionWithTransaction({
       contributionId: randomUUID(),
-      transactionId: randomUUID(),
+      transactionId: mode === GoalContributionMode.RECORD_ONLY ? null : randomUUID(),
       goalId: params.goalId,
       userId: params.userId,
-      accountId: params.accountId,
+      mode,
+      accountId: params.accountId ?? null,
+      destinationAccountId:
+        mode === GoalContributionMode.TRANSFER ? (params.destinationAccountId ?? null) : null,
+      categoryId: mode === GoalContributionMode.RECORD_ONLY ? null : resolvedCategoryId,
       amount: params.amount,
       description: cleanDescription,
       transactionDescription,
@@ -286,6 +335,33 @@ export class GoalsService {
 
     return {
       contribution: toContributionDto(result.contribution),
+      goal: toGoalSummaryDto(result.updatedGoal),
+    };
+  }
+
+  async reverseContribution(params: {
+    goalId: string;
+    contributionId: string;
+    userId: string;
+  }): Promise<ReverseGoalContributionResultDto> {
+    if (!this.goalContributionRepository.reverseContribution) {
+      throw new AppError({
+        status: 500,
+        code: ErrorCode.INTERNAL_ERROR,
+        message: "Estorno direto de contribuição não suportado pelo repositório.",
+      });
+    }
+
+    const result = await this.goalContributionRepository.reverseContribution({
+      reversalId: randomUUID(),
+      goalId: params.goalId,
+      contributionId: params.contributionId,
+      userId: params.userId,
+      reversedAt: new Date(),
+    });
+
+    return {
+      reversal: toContributionDto(result.reversal),
       goal: toGoalSummaryDto(result.updatedGoal),
     };
   }

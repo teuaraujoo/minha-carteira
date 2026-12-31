@@ -16,7 +16,9 @@ export interface DualAccountTransferParams {
   direction: "apply" | "revert";
   updatedAt: Date;
   requireActiveAccounts: boolean;
+  requireOriginSufficientBalance?: boolean;
   inactiveAccountMessage?: string;
+  insufficientBalanceMessage?: string;
 }
 
 /**
@@ -46,8 +48,17 @@ export async function applyDualAccountTransferBalances(
       : { decrement: normalizedAmount };
 
   const operations = [
-    { accountId: params.originAccountId, balanceDelta: originDelta },
-    { accountId: params.destinationAccountId, balanceDelta: destinationDelta },
+    {
+      accountId: params.originAccountId,
+      balanceDelta: originDelta,
+      checkBalance:
+        params.direction === "apply" && Boolean(params.requireOriginSufficientBalance),
+    },
+    {
+      accountId: params.destinationAccountId,
+      balanceDelta: destinationDelta,
+      checkBalance: false,
+    },
   ].sort((a, b) => (a.accountId < b.accountId ? -1 : a.accountId > b.accountId ? 1 : 0));
 
   for (const op of operations) {
@@ -57,6 +68,7 @@ export async function applyDualAccountTransferBalances(
           id: op.accountId,
           userId: params.userId,
           status: PrismaAccountStatus.ACTIVE,
+          ...(op.checkBalance ? { currentBalance: { gte: normalizedAmount } } : {}),
         },
         data: {
           currentBalance: op.balanceDelta,
@@ -67,9 +79,11 @@ export async function applyDualAccountTransferBalances(
         throw new AppError({
           status: 409,
           code: ErrorCode.CONFLICT,
-          message:
-            params.inactiveAccountMessage ??
-            "Uma das contas vinculadas à transferência está inativa ou não foi encontrada.",
+          message: op.checkBalance
+            ? (params.insufficientBalanceMessage ??
+              "Conta ativa não encontrada ou saldo insuficiente para esta transferência.")
+            : (params.inactiveAccountMessage ??
+              "Uma das contas vinculadas à transferência está inativa ou não foi encontrada."),
         });
       }
       continue;

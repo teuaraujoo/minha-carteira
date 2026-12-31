@@ -1,16 +1,25 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { PrismaClient } from "../../../generated/prisma/client.js";
 import { GoalsService } from "../../../src/modules/goals/application/services/goals.service.js";
 import { GoalContribution } from "../../../src/modules/goals/domain/entities/goal-contribution.entity.js";
 import { Goal } from "../../../src/modules/goals/domain/entities/goal.entity.js";
-import { GoalStatus } from "../../../src/modules/goals/domain/enums/goal.enums.js";
+import {
+  ContributionKind,
+  GoalContributionMode,
+  GoalStatus,
+} from "../../../src/modules/goals/domain/enums/goal.enums.js";
 import type {
   GoalContributionSeriesItem,
   GoalContributionWithAccount,
   IGoalContributionRepository,
   RecordGoalContributionInput,
   RecordGoalContributionResult,
+  ReverseGoalContributionInput,
+  ReverseGoalContributionResult,
 } from "../../../src/modules/goals/domain/interfaces/goal-contribution-repository.interface.js";
+import { PrismaGoalContributionRepository } from "../../../src/modules/goals/infrastructure/repositories/prisma-goal-contribution.repository.js";
+import { AppError } from "../../../src/shared/presentation/http/app-error.js";
 import type {
   CreateGoalInput,
   IGoalRepository,
@@ -134,14 +143,20 @@ class InMemoryGoalContributionRepository implements IGoalContributionRepository 
         id: input.contributionId,
         goalId: input.goalId,
         userId: input.userId,
+        mode: input.mode ?? GoalContributionMode.EXPENSE,
         accountId: input.accountId,
+        destinationAccountId: input.destinationAccountId ?? null,
         transactionId: input.transactionId,
         amount: input.amount,
         description: input.description,
         contributedAt: input.contributedAt,
         createdAt: new Date(),
       }),
-      account: { id: input.accountId, name: "Conta Principal" },
+      account: input.accountId ? { id: input.accountId, name: "Conta Principal" } : null,
+      destinationAccount: input.destinationAccountId
+        ? { id: input.destinationAccountId, name: "Corretora" }
+        : null,
+      isReversed: false,
     };
     this.contributions.push(record);
 
@@ -149,6 +164,55 @@ class InMemoryGoalContributionRepository implements IGoalContributionRepository 
       contribution: record,
       updatedGoal,
     };
+  }
+
+  async reverseContribution(
+    input: ReverseGoalContributionInput,
+  ): Promise<ReverseGoalContributionResult> {
+    const target = this.contributions.find(
+      (item) =>
+        item.contribution.id === input.contributionId &&
+        item.contribution.goalId === input.goalId &&
+        item.contribution.userId === input.userId,
+    );
+    if (!target) {
+      throw new AppError({ status: 404, code: "NOT_FOUND" as never, message: "Contribuição não encontrada." });
+    }
+    if (target.contribution.transactionId !== null || target.isReversed) {
+      throw new AppError({ status: 409, code: "CONFLICT" as never, message: "Não é possível estornar esta contribuição." });
+    }
+    target.isReversed = true;
+    const goal = this.goalRepo.items.get(input.goalId)!;
+    const nextAmount = Math.max(0, Math.round((goal.currentAmount - target.contribution.amount) * 100) / 100);
+    const updatedGoal = new Goal({
+      ...goal,
+      currentAmount: nextAmount,
+      updatedAt: input.reversedAt,
+    });
+    this.goalRepo.items.set(updatedGoal.id, updatedGoal);
+
+    const reversal: GoalContributionWithAccount = {
+      contribution: new GoalContribution({
+        id: input.reversalId,
+        goalId: input.goalId,
+        userId: input.userId,
+        mode: GoalContributionMode.RECORD_ONLY,
+        accountId: target.contribution.accountId,
+        destinationAccountId: null,
+        kind: ContributionKind.REVERSAL,
+        transactionId: null,
+        reversedContributionId: target.contribution.id,
+        amount: target.contribution.amount,
+        description: "Estorno de aporte registrado manualmente",
+        contributedAt: input.reversedAt,
+        createdAt: input.reversedAt,
+      }),
+      account: target.account,
+      destinationAccount: null,
+      isReversed: false,
+    };
+    this.contributions.push(reversal);
+    return { reversal, updatedGoal };
   }
 
   async listByGoal(params: {
@@ -413,5 +477,269 @@ test("bloqueia edição e novas contribuições para metas com status CONVERTED 
         amount: 100,
       }),
     /metas ativas/,
+  );
+});
+
+test("PrismaGoalContributionRepository suporta RECORD_ONLY, TRANSFER (anti-deadlock) e estorno direto preservando conclusão", async () => {
+  const userId = "11111111-1111-4111-8111-111111111111";
+  const goalId = "22222222-2222-4222-8222-222222222222";
+  const originAccountId = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+  const destAccountId = "33333333-3333-4333-8333-333333333333";
+
+  const state = {
+    goal: {
+      id: goalId,
+      userId,
+      name: "Reserva Híbrida",
+      description: null,
+      color: null,
+      icon: null,
+      targetAmount: 500,
+      currentAmount: 0,
+      targetDate: null,
+      status: "ACTIVE",
+      completedAt: null as Date | null,
+      convertedGroupId: null,
+      createdAt: new Date("2026-12-01T00:00:00.000Z"),
+      updatedAt: new Date("2026-12-01T00:00:00.000Z"),
+    },
+    accounts: new Map<string, { id: string; userId: string; name: string; status: string; currentBalance: number }>([
+      [originAccountId, { id: originAccountId, userId, name: "Corrente", status: "ACTIVE", currentBalance: 1000 }],
+      [destAccountId, { id: destAccountId, userId, name: "Corretora", status: "ACTIVE", currentBalance: 200 }],
+    ]),
+    transactions: [] as Array<Record<string, unknown>>,
+    contributions: [] as Array<{
+      id: string;
+      goalId: string;
+      userId: string;
+      mode: string;
+      accountId: string | null;
+      destinationAccountId: string | null;
+      kind: string;
+      transactionId: string | null;
+      reversedContributionId: string | null;
+      amount: number;
+      description: string | null;
+      contributedAt: Date;
+      createdAt: Date;
+    }>,
+    accountUpdateOrder: [] as string[],
+  };
+
+  const prismaMock = {
+    $transaction: async <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => {
+      const tx = {
+        goal: {
+          findFirst: async ({ where }: { where: { id: string; userId: string } }) =>
+            state.goal.id === where.id && state.goal.userId === where.userId ? state.goal : null,
+          findUniqueOrThrow: async () => state.goal,
+          updateMany: async ({
+            where,
+            data,
+          }: {
+            where: { status?: string };
+            data: { currentAmount?: { increment: number }; status?: string; completedAt?: Date };
+          }) => {
+            if (where.status && state.goal.status !== where.status) return { count: 0 };
+            if (data.currentAmount?.increment) {
+              state.goal.currentAmount = Number((state.goal.currentAmount + data.currentAmount.increment).toFixed(2));
+            }
+            if (data.status) state.goal.status = data.status;
+            if (data.completedAt) state.goal.completedAt = data.completedAt;
+            return { count: 1 };
+          },
+          update: async ({ data }: { data: { currentAmount: string } }) => {
+            state.goal.currentAmount = Number(data.currentAmount);
+            return state.goal;
+          },
+        },
+        account: {
+          findFirst: async ({ where }: { where: { id: string; userId: string; status: string } }) => {
+            const acc = state.accounts.get(where.id);
+            if (!acc || acc.userId !== where.userId || acc.status !== where.status) return null;
+            return { id: acc.id };
+          },
+          updateMany: async ({
+            where,
+            data,
+          }: {
+            where: { id: string; userId: string; status: string; currentBalance?: { gte: number } };
+            data: { currentBalance: { increment?: number; decrement?: number } };
+          }) => {
+            const acc = state.accounts.get(where.id);
+            if (!acc || acc.userId !== where.userId || acc.status !== where.status) return { count: 0 };
+            if (where.currentBalance?.gte !== undefined && acc.currentBalance < where.currentBalance.gte) {
+              return { count: 0 };
+            }
+            state.accountUpdateOrder.push(acc.id);
+            if (data.currentBalance.increment !== undefined) {
+              acc.currentBalance = Number((acc.currentBalance + data.currentBalance.increment).toFixed(2));
+            }
+            if (data.currentBalance.decrement !== undefined) {
+              acc.currentBalance = Number((acc.currentBalance - data.currentBalance.decrement).toFixed(2));
+            }
+            return { count: 1 };
+          },
+          update: async () => ({}),
+        },
+        transaction: {
+          create: async ({ data }: { data: Record<string, unknown> }) => {
+            state.transactions.push(data);
+            return data;
+          },
+        },
+        goalContribution: {
+          findFirst: async ({
+            where,
+          }: {
+            where: { id: string; goalId: string; userId: string };
+          }) => {
+            const row = state.contributions.find(
+              (c) => c.id === where.id && c.goalId === where.goalId && c.userId === where.userId,
+            );
+            if (!row) return null;
+            const reversal = state.contributions.find((c) => c.reversedContributionId === row.id) ?? null;
+            return {
+              ...row,
+              account: row.accountId ? { id: row.accountId, name: state.accounts.get(row.accountId)!.name } : null,
+              destinationAccount: row.destinationAccountId
+                ? { id: row.destinationAccountId, name: state.accounts.get(row.destinationAccountId)!.name }
+                : null,
+              reversal: reversal ? { id: reversal.id } : null,
+            };
+          },
+          create: async ({
+            data,
+          }: {
+            data: {
+              id: string;
+              goalId: string;
+              userId: string;
+              mode: string;
+              accountId: string | null;
+              destinationAccountId: string | null;
+              kind?: string;
+              transactionId: string | null;
+              reversedContributionId?: string | null;
+              amount: number | string;
+              description: string | null;
+              contributedAt: Date;
+            };
+          }) => {
+            const row = {
+              id: data.id,
+              goalId: data.goalId,
+              userId: data.userId,
+              mode: data.mode,
+              accountId: data.accountId,
+              destinationAccountId: data.destinationAccountId,
+              kind: data.kind ?? "CONTRIBUTION",
+              transactionId: data.transactionId,
+              reversedContributionId: data.reversedContributionId ?? null,
+              amount: Number(data.amount),
+              description: data.description,
+              contributedAt: data.contributedAt,
+              createdAt: data.contributedAt,
+            };
+            state.contributions.push(row);
+            return {
+              ...row,
+              account: row.accountId ? { id: row.accountId, name: state.accounts.get(row.accountId)!.name } : null,
+              destinationAccount: row.destinationAccountId
+                ? { id: row.destinationAccountId, name: state.accounts.get(row.destinationAccountId)!.name }
+                : null,
+              reversal: null,
+            };
+          },
+        },
+      };
+      return fn(tx);
+    },
+  } as unknown as PrismaClient;
+
+  const repo = new PrismaGoalContributionRepository(prismaMock);
+
+  // 1) RECORD_ONLY com conta de referência não altera saldo nem cria Transaction
+  const recordOnlyId = "44444444-4444-4444-8444-444444444441";
+  const recordOnlyRes = await repo.recordContributionWithTransaction({
+    contributionId: recordOnlyId,
+    transactionId: null,
+    goalId,
+    userId,
+    mode: GoalContributionMode.RECORD_ONLY,
+    accountId: destAccountId,
+    destinationAccountId: null,
+    amount: 200,
+    description: "Saldo já separado na corretora",
+    transactionDescription: "Contribuição",
+    contributedAt: new Date("2026-12-10T10:00:00.000Z"),
+  });
+  assert.equal(recordOnlyRes.contribution.contribution.mode, GoalContributionMode.RECORD_ONLY);
+  assert.equal(recordOnlyRes.contribution.contribution.transactionId, null);
+  assert.equal(state.transactions.length, 0);
+  assert.equal(state.accounts.get(destAccountId)?.currentBalance, 200);
+  assert.equal(state.goal.currentAmount, 200);
+
+  // 2) TRANSFER debita origem, credita destino em ordem UUID, cria Transaction(TRANSFER) e conclui meta (200 + 300 = 500)
+  const transferContribId = "44444444-4444-4444-8444-444444444442";
+  const transferRes = await repo.recordContributionWithTransaction({
+    contributionId: transferContribId,
+    transactionId: "55555555-5555-4555-8555-555555555551",
+    goalId,
+    userId,
+    mode: GoalContributionMode.TRANSFER,
+    accountId: originAccountId,
+    destinationAccountId: destAccountId,
+    categoryId: "77000000-0000-4000-8000-000000000015",
+    amount: 300,
+    description: "Aporte via transferência",
+    transactionDescription: "Transferência para meta: Reserva Híbrida",
+    contributedAt: new Date("2026-12-11T10:00:00.000Z"),
+  });
+  assert.equal(transferRes.contribution.contribution.mode, GoalContributionMode.TRANSFER);
+  assert.equal(transferRes.updatedGoal.status, GoalStatus.COMPLETED);
+  assert.deepEqual(state.accountUpdateOrder, [destAccountId, originAccountId]);
+  assert.equal(state.accounts.get(originAccountId)?.currentBalance, 700);
+  assert.equal(state.accounts.get(destAccountId)?.currentBalance, 500);
+  assert.equal(state.transactions[0]?.type, "TRANSFER");
+  assert.equal(state.transactions[0]?.destinationAccountId, destAccountId);
+
+  // 3) Estorno direto em contribuição vinculada à transação deve lançar 409
+  await assert.rejects(
+    () =>
+      repo.reverseContribution({
+        reversalId: "66666666-6666-4666-8666-666666666661",
+        goalId,
+        contributionId: transferContribId,
+        userId,
+        reversedAt: new Date("2026-12-12T10:00:00.000Z"),
+      }),
+    (err: unknown) => err instanceof AppError && err.status === 409,
+  );
+
+  // 4) Estorno direto em RECORD_ONLY cria REVERSAL, decrementa meta e preserva COMPLETED
+  const reversalRes = await repo.reverseContribution({
+    reversalId: "66666666-6666-4666-8666-666666666662",
+    goalId,
+    contributionId: recordOnlyId,
+    userId,
+    reversedAt: new Date("2026-12-12T10:00:00.000Z"),
+  });
+  assert.equal(reversalRes.reversal.contribution.kind, ContributionKind.REVERSAL);
+  assert.equal(reversalRes.reversal.contribution.reversedContributionId, recordOnlyId);
+  assert.equal(reversalRes.updatedGoal.currentAmount, 300);
+  assert.equal(reversalRes.updatedGoal.status, GoalStatus.COMPLETED);
+
+  // 5) Reestornar o mesmo aporte -> 409
+  await assert.rejects(
+    () =>
+      repo.reverseContribution({
+        reversalId: "66666666-6666-4666-8666-666666666663",
+        goalId,
+        contributionId: recordOnlyId,
+        userId,
+        reversedAt: new Date("2026-12-12T10:05:00.000Z"),
+      }),
+    (err: unknown) => err instanceof AppError && err.status === 409,
   );
 });

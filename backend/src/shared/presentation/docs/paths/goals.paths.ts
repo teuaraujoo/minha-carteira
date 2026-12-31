@@ -90,12 +90,12 @@ export const goalsPaths: Record<string, OpenApiPathItem> = {
     post: {
       operationId: "createGoalContribution",
       tags: ["Metas"],
-      summary: "Registra uma contribuição para a meta",
+      summary: "Registra uma contribuição para a meta (EXPENSE, TRANSFER ou RECORD_ONLY)",
       security: authAndCsrfSecurity,
       parameters: [uuidPathParam("goalId", "UUID da meta financeira.")],
       requestBody: jsonRequestBody(
         createGoalContributionSchema,
-        "Dados da contribuição e conta de origem.",
+        "Dados da contribuição híbrida para a meta.",
       ),
       responses: {
         201: successResponse("Contribuição registrada com sucesso.", schemaRef("GoalContribution")),
@@ -117,6 +117,29 @@ export const goalsPaths: Record<string, OpenApiPathItem> = {
           schemaRef("GoalContribution"),
         ),
         ...standardErrorResponses([400, 401, 404]),
+      },
+    },
+  },
+  "/api/v1/goals/{goalId}/contributions/{contributionId}/reverse": {
+    post: {
+      operationId: "reverseGoalContribution",
+      tags: ["Metas"],
+      summary: "Estorna diretamente um aporte registrado apenas em meta (RECORD_ONLY)",
+      security: authAndCsrfSecurity,
+      parameters: [
+        uuidPathParam("goalId", "UUID da meta financeira."),
+        uuidPathParam("contributionId", "UUID da contribuição sem transação associada."),
+      ],
+      responses: {
+        200: successResponse("Estorno registrado com sucesso.", {
+          type: "object",
+          required: ["reversal", "goal"],
+          properties: {
+            reversal: schemaRef("GoalContribution"),
+            goal: schemaRef("Goal"),
+          },
+        }),
+        ...standardErrorResponses([400, 401, 403, 404, 409]),
       },
     },
   },

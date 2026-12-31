@@ -190,6 +190,7 @@ export function createCompositionRoot() {
     goalRepository,
     goalContributionRepository,
     notificationsService,
+    categoriesService,
   );
   const goalsRouter = createGoalsRouter(
     goalsService,
