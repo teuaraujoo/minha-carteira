@@ -96,6 +96,8 @@ export const viewport: Viewport = {
 
 const themeInitScript = `(function(){try{var s=localStorage.getItem("mc-theme");var d=s==="dark";var r=document.documentElement;var m=document.querySelector('meta[name="color-scheme"]');var tc=d?"#07111E":"#F8FAFC";r.classList.toggle("dark",d);r.classList.toggle("light",!d);if(m)m.setAttribute("content",d?"dark":"light");document.querySelectorAll('meta[name="theme-color"]').forEach(function(el){el.setAttribute("content",tc);});}catch(e){}})();`;
 
+const pwaInstallCaptureScript = `(function(){try{window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__mcDeferredInstallPrompt=e;});window.addEventListener("appinstalled",function(){window.__mcDeferredInstallPrompt=null;});}catch(e){}})();`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -107,6 +109,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <meta name="color-scheme" content="light dark" />
         <meta name="theme-color" content="#F8FAFC" />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: pwaInstallCaptureScript }} />
       </head>
       <body className="min-h-full">
         <AppBootSplash />

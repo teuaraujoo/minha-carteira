@@ -19,17 +19,64 @@ interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
 }
 
+declare global {
+  interface Window {
+    __mcDeferredInstallPrompt?: BeforeInstallPromptEvent | null;
+  }
+}
+
 export type PwaInstallOutcome = "accepted" | "dismissed" | "unavailable";
 
 interface PwaInstallContextValue {
   isInstalled: boolean;
   canPromptInstall: boolean;
+  isIosDevice: boolean;
   isIosSafari: boolean;
   isInstalling: boolean;
   promptInstall: () => Promise<PwaInstallOutcome>;
 }
 
 const PwaInstallContext = createContext<PwaInstallContextValue | null>(null);
+
+const deferredPromptListeners = new Set<() => void>();
+
+function notifyDeferredPromptChange(): void {
+  deferredPromptListeners.forEach((listener) => listener());
+}
+
+function readDeferredPrompt(): BeforeInstallPromptEvent | null {
+  if (typeof window === "undefined") return null;
+  return window.__mcDeferredInstallPrompt ?? null;
+}
+
+function subscribeDeferredPrompt(listener: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+
+  deferredPromptListeners.add(listener);
+
+  const handleBeforeInstallPrompt = (event: Event) => {
+    event.preventDefault();
+    window.__mcDeferredInstallPrompt = event as BeforeInstallPromptEvent;
+    notifyDeferredPromptChange();
+  };
+
+  const handleAppInstalled = () => {
+    window.__mcDeferredInstallPrompt = null;
+    notifyDeferredPromptChange();
+  };
+
+  window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+  window.addEventListener("appinstalled", handleAppInstalled);
+
+  return () => {
+    deferredPromptListeners.delete(listener);
+    window.removeEventListener(
+      "beforeinstallprompt",
+      handleBeforeInstallPrompt,
+    );
+    window.removeEventListener("appinstalled", handleAppInstalled);
+  };
+}
 
 function readIsStandalone(): boolean {
   if (typeof window === "undefined") return false;
@@ -52,16 +99,20 @@ function subscribeStandalone(listener: () => void): () => void {
   };
 }
 
-function readIsIosSafari(): boolean {
+function readIsIosDevice(): boolean {
   if (typeof window === "undefined") return false;
   const ua = window.navigator.userAgent;
-  const isIosDevice =
+  return (
     /iPad|iPhone|iPod/i.test(ua) ||
     (window.navigator.platform === "MacIntel" &&
-      window.navigator.maxTouchPoints > 1);
-  if (!isIosDevice) return false;
-  const isSafari = /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
-  return isSafari;
+      window.navigator.maxTouchPoints > 1)
+  );
+}
+
+function readIsIosSafari(): boolean {
+  if (!readIsIosDevice()) return false;
+  const ua = window.navigator.userAgent;
+  return /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
 }
 
 function subscribeNoop(): () => void {
@@ -69,13 +120,21 @@ function subscribeNoop(): () => void {
 }
 
 export function PwaProvider({ children }: { children: ReactNode }) {
-  const [deferredPrompt, setDeferredPrompt] =
-    useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalling, setIsInstalling] = useState(false);
 
+  const deferredPrompt = useSyncExternalStore(
+    subscribeDeferredPrompt,
+    readDeferredPrompt,
+    () => null,
+  );
   const isInstalled = useSyncExternalStore(
     subscribeStandalone,
     readIsStandalone,
+    () => false,
+  );
+  const isIosDevice = useSyncExternalStore(
+    subscribeNoop,
+    readIsIosDevice,
     () => false,
   );
   const isIosSafari = useSyncExternalStore(
@@ -95,39 +154,23 @@ export function PwaProvider({ children }: { children: ReactNode }) {
           // Falha silenciosa caso o navegador ou contexto bloqueie Service Workers.
         });
     }
-
-    const handleBeforeInstallPrompt = (event: Event) => {
-      event.preventDefault();
-      setDeferredPrompt(event as BeforeInstallPromptEvent);
-    };
-
-    const handleAppInstalled = () => {
-      setDeferredPrompt(null);
-      setIsInstalling(false);
-    };
-
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-    window.addEventListener("appinstalled", handleAppInstalled);
-
-    return () => {
-      window.removeEventListener(
-        "beforeinstallprompt",
-        handleBeforeInstallPrompt,
-      );
-      window.removeEventListener("appinstalled", handleAppInstalled);
-    };
   }, []);
 
   const promptInstall = useCallback(async (): Promise<PwaInstallOutcome> => {
-    if (!deferredPrompt || isInstalling) {
+    const activePrompt = deferredPrompt ?? readDeferredPrompt();
+
+    if (!activePrompt || isInstalling) {
       return "unavailable";
     }
 
     setIsInstalling(true);
     try {
-      await deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice;
-      setDeferredPrompt(null);
+      await activePrompt.prompt();
+      const choice = await activePrompt.userChoice;
+      if (typeof window !== "undefined") {
+        window.__mcDeferredInstallPrompt = null;
+      }
+      notifyDeferredPromptChange();
       return choice.outcome;
     } catch {
       return "unavailable";
@@ -141,6 +184,7 @@ export function PwaProvider({ children }: { children: ReactNode }) {
       value={{
         isInstalled,
         canPromptInstall: !isInstalled && deferredPrompt !== null,
+        isIosDevice,
         isIosSafari,
         isInstalling,
         promptInstall,
@@ -157,6 +201,7 @@ export function usePwaInstall(): PwaInstallContextValue {
     return {
       isInstalled: false,
       canPromptInstall: false,
+      isIosDevice: false,
       isIosSafari: false,
       isInstalling: false,
       promptInstall: async () => "unavailable",
