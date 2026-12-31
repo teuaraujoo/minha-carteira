@@ -34,13 +34,7 @@ export function DashboardBudgetsCard({
   hideValues,
 }: DashboardBudgetsCardProps) {
   const { summary, items } = budgets;
-  const overallWidth = Math.min(100, Math.max(0, summary.overallPercentage));
-  const overallBarColor =
-    summary.exceededCount > 0 || summary.overallPercentage >= 100
-      ? "bg-rose-600 dark:bg-rose-500"
-      : summary.warningCount > 0 || summary.overallPercentage >= 80
-        ? "bg-amber-500 dark:bg-amber-400"
-        : "bg-emerald-600 dark:bg-emerald-500";
+  const showConsolidatedSummary = summary.totalBudgets > 1;
 
   return (
     <Card className="min-w-0">
@@ -92,10 +86,10 @@ export function DashboardBudgetsCard({
           </div>
         ) : (
           <>
-            {/* Resumo consolidado do mês */}
-            <div className="space-y-2 rounded-xl border border-border/80 bg-muted/30 p-3.5">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="text-xs font-medium text-muted-foreground">
+            {/* Resumo compacto exibido apenas quando há 2 ou mais orçamentos no mês */}
+            {showConsolidatedSummary ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
+                <p className="text-xs text-muted-foreground">
                   Consumido{" "}
                   <span className="font-semibold text-foreground tabular-nums">
                     {formatDisplayCurrency(summary.totalSpent, hideValues)}
@@ -103,58 +97,44 @@ export function DashboardBudgetsCard({
                   de{" "}
                   <span className="font-semibold text-foreground tabular-nums">
                     {formatDisplayCurrency(summary.totalLimit, hideValues)}
+                  </span>{" "}
+                  <span className="font-semibold text-foreground tabular-nums">
+                    · {formatBudgetPercentage(summary.overallPercentage)}
                   </span>
                 </p>
-                <span className="text-xs font-semibold text-foreground tabular-nums">
-                  {formatBudgetPercentage(summary.overallPercentage)}
-                </span>
-              </div>
-              <div
-                role="progressbar"
-                aria-label="Uso total dos orçamentos do mês"
-                aria-valuenow={Math.round(summary.overallPercentage)}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                className="h-2 w-full overflow-hidden rounded-full bg-muted"
-              >
-                <div
-                  className={cn(
-                    "h-full rounded-full transition-all",
-                    overallBarColor,
-                  )}
-                  style={{ width: `${overallWidth}%` }}
-                />
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                {summary.onTrackCount > 0 ? (
-                  <Badge variant="success">
-                    {summary.onTrackCount} no limite
-                  </Badge>
-                ) : null}
-                {summary.warningCount > 0 ? (
-                  <Badge variant="warning">
-                    {summary.warningCount} em atenção
-                  </Badge>
-                ) : null}
-                {summary.exceededCount > 0 ? (
-                  <Badge variant="destructive">
-                    {summary.exceededCount} estourado(s)
-                  </Badge>
-                ) : null}
-              </div>
-            </div>
 
-            {/* Top 5 categorias por maior uso */}
-            <ul className="space-y-3">
+                {summary.warningCount > 0 || summary.exceededCount > 0 ? (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {summary.warningCount > 0 ? (
+                      <Badge variant="warning">
+                        {summary.warningCount} em atenção
+                      </Badge>
+                    ) : null}
+                    {summary.exceededCount > 0 ? (
+                      <Badge variant="destructive">
+                        {summary.exceededCount}{" "}
+                        {summary.exceededCount === 1
+                          ? "estourado"
+                          : "estourados"}
+                      </Badge>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* Top 5 categorias por maior uso em formato compacto */}
+            <ul className="space-y-3.5">
               {items.map((item) => {
                 const statusMeta = BUDGET_ALERT_STATUS_META[item.alertStatus];
                 const barWidth = Math.min(100, Math.max(0, item.usagePercentage));
                 const categoryColor = item.categoryColor ?? "#64748B";
                 const categoryIcon = resolveCategoryIconByKey(item.categoryIcon);
+                const showAlertBadge = item.alertStatus !== "ON_TRACK";
 
                 return (
                   <li key={item.id} className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                       <div className="flex min-w-0 items-center gap-2">
                         <span
                           className="flex size-6 shrink-0 items-center justify-center rounded-md text-white"
@@ -166,19 +146,31 @@ export function DashboardBudgetsCard({
                         <span className="truncate text-sm font-medium text-foreground">
                           {item.categoryName}
                         </span>
-                        <Badge variant={statusMeta.badgeVariant}>
-                          {statusMeta.label}
-                        </Badge>
+                        {showAlertBadge ? (
+                          <Badge variant={statusMeta.badgeVariant}>
+                            {statusMeta.label}
+                          </Badge>
+                        ) : null}
                       </div>
-                      <span
-                        className={cn(
-                          "shrink-0 text-xs font-semibold tabular-nums",
-                          statusMeta.percentClassName,
-                        )}
-                      >
-                        {formatBudgetPercentage(item.usagePercentage)}
-                      </span>
+
+                      <div className="flex shrink-0 items-baseline gap-1.5 text-xs tabular-nums">
+                        <span className="font-medium text-foreground">
+                          {formatDisplayCurrency(item.spentAmount, hideValues)}
+                        </span>
+                        <span className="text-muted-foreground">
+                          / {formatDisplayCurrency(item.limitAmount, hideValues)}
+                        </span>
+                        <span
+                          className={cn(
+                            "font-semibold",
+                            statusMeta.percentClassName,
+                          )}
+                        >
+                          · {formatBudgetPercentage(item.usagePercentage)}
+                        </span>
+                      </div>
                     </div>
+
                     <div
                       role="progressbar"
                       aria-label={`Uso do orçamento de ${item.categoryName}`}
@@ -194,14 +186,6 @@ export function DashboardBudgetsCard({
                         )}
                         style={{ width: `${barWidth}%` }}
                       />
-                    </div>
-                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
-                      <span>
-                        Gasto: {formatDisplayCurrency(item.spentAmount, hideValues)}
-                      </span>
-                      <span>
-                        Limite: {formatDisplayCurrency(item.limitAmount, hideValues)}
-                      </span>
                     </div>
                   </li>
                 );
