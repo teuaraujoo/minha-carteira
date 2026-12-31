@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import toast from "react-hot-toast";
 import { z } from "zod";
 
@@ -17,6 +17,7 @@ import {
   type TransactionKind,
 } from "@/services/transactions.service";
 import { Button } from "@/components/ui/button";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import {
   Dialog,
   DialogContent,
@@ -34,17 +35,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { parseCurrencyInput } from "@/lib/currency-input";
 import { cn } from "@/lib/utils";
 
 function parsePositiveCurrencyInput(raw: string): number {
-  const cleaned = raw.trim().replace(/\s+/g, "").replace("R$", "");
-  if (!cleaned) return Number.NaN;
-
-  const normalized = cleaned.includes(",")
-    ? cleaned.replace(/\./g, "").replace(",", ".")
-    : cleaned;
-
-  return Number(normalized);
+  return parseCurrencyInput(raw);
 }
 
 const transactionFormSchema = z.object({
@@ -349,14 +344,26 @@ export function TransactionFormDialog({
           {/* Valor e Data */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor={amountId}>Valor (R$)</Label>
-              <Input
-                id={amountId}
-                inputMode="decimal"
-                placeholder="Ex.: 1.250,00"
-                aria-invalid={Boolean(errors.amountText)}
-                aria-describedby={errors.amountText ? amountErrorId : undefined}
-                {...register("amountText")}
+              <Label htmlFor={amountId}>Valor</Label>
+              <Controller
+                control={control}
+                name="amountText"
+                render={({ field: { onChange, onBlur, value, name, ref } }) => (
+                  <CurrencyInput
+                    id={amountId}
+                    name={name}
+                    ref={ref}
+                    value={value ?? ""}
+                    onValueChange={onChange}
+                    onBlur={onBlur}
+                    allowEmpty
+                    placeholder="0,00"
+                    aria-invalid={Boolean(errors.amountText)}
+                    aria-describedby={
+                      errors.amountText ? amountErrorId : undefined
+                    }
+                  />
+                )}
               />
               {errors.amountText ? (
                 <p id={amountErrorId} className="text-xs text-destructive">
@@ -494,11 +501,16 @@ export function TransactionFormDialog({
             <Button
               type="button"
               variant="outline"
+              disabled={isSubmitting}
               onClick={() => onOpenChange(false)}
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
+            <Button
+              type="submit"
+              loading={isSubmitting}
+              loadingText="Salvando..."
+            >
               {isIncome ? "Salvar receita" : "Salvar despesa"}
             </Button>
           </DialogFooter>

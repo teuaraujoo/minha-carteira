@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { GROUP_ICON_OPTIONS } from "@/components/groups/group-catalog";
 import { Button } from "@/components/ui/button";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { IconPicker } from "@/components/ui/icon-picker";
 import {
   Dialog,
@@ -15,6 +16,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  formatNumberToCurrencyInput,
+  parseCurrencyInput,
+} from "@/lib/currency-input";
 import type { CreateGroupPayload, GroupStatus, GroupSummaryDto, UpdateGroupPayload } from "@/services/groups.service";
 
 const GROUP_STATUS_ITEMS: Record<GroupStatus, string> = {
@@ -51,7 +56,7 @@ function GroupFormFields({
   const [description, setDescription] = useState(editingGroup?.description ?? "");
   const [icon, setIcon] = useState<string>(editingGroup?.icon ?? GROUP_ICON_OPTIONS[0].key);
   const [goal, setGoal] = useState(
-    editingGroup && editingGroup.goal !== null ? String(editingGroup.goal) : "",
+    formatNumberToCurrencyInput(editingGroup?.goal, { emptyWhenZero: true }),
   );
   const [targetDate, setTargetDate] = useState(
     editingGroup?.targetDate ? editingGroup.targetDate.slice(0, 10) : "",
@@ -60,7 +65,11 @@ function GroupFormFields({
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    const parsedGoal = goal.trim() ? Number(goal.replace(",", ".")) : null;
+    const parsedCandidate = goal.trim() ? parseCurrencyInput(goal) : null;
+    const parsedGoal =
+      parsedCandidate !== null && Number.isFinite(parsedCandidate) && parsedCandidate > 0
+        ? Math.round(parsedCandidate * 100) / 100
+        : null;
     const parsedDate = targetDate.trim() ? new Date(`${targetDate}T12:00:00.000Z`).toISOString() : null;
 
     if (editingGroup && onSubmitUpdate) {
@@ -110,15 +119,13 @@ function GroupFormFields({
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">
-          <Label htmlFor="group-goal">Meta em R$ (opcional)</Label>
-          <Input
+          <Label htmlFor="group-goal">Meta (opcional)</Label>
+          <CurrencyInput
             id="group-goal"
-            type="number"
-            step="0.01"
-            min="0.01"
             value={goal}
-            onChange={(e) => setGoal(e.target.value)}
-            placeholder="Ex: 5000.00"
+            onValueChange={setGoal}
+            allowEmpty
+            placeholder="0,00"
           />
         </div>
         <div className="space-y-1.5">
@@ -160,11 +167,16 @@ function GroupFormFields({
       )}
 
       <DialogFooter className="sticky -bottom-4 -mx-4 border-t border-border/70 bg-card px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:pt-2">
-        <Button type="button" variant="outline" onClick={onCancel}>
+        <Button type="button" variant="outline" disabled={submitting} onClick={onCancel}>
           Cancelar
         </Button>
-        <Button type="submit" disabled={submitting || name.trim().length < 2}>
-          {submitting ? "Salvando..." : editingGroup ? "Salvar alterações" : "Criar grupo"}
+        <Button
+          type="submit"
+          loading={submitting}
+          loadingText="Salvando..."
+          disabled={name.trim().length < 2}
+        >
+          {editingGroup ? "Salvar alterações" : "Criar grupo"}
         </Button>
       </DialogFooter>
     </form>

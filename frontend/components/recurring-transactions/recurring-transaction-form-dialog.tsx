@@ -5,7 +5,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowDownLeft, ArrowUpRight, Info } from "lucide-react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import toast from "react-hot-toast";
-import { NumericFormat } from "react-number-format";
 import { z } from "zod";
 
 import {
@@ -17,6 +16,7 @@ import {
   type RecurrencePresetKey,
 } from "@/components/recurring-transactions/recurring-catalog";
 import { Button } from "@/components/ui/button";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import {
   Dialog,
   DialogContent,
@@ -34,6 +34,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  formatNumberToCurrencyInput,
+  parseCurrencyInput,
+} from "@/lib/currency-input";
 import { cn } from "@/lib/utils";
 import type { AccountDto } from "@/services/accounts.service";
 import { ApiClientError } from "@/services/api-client";
@@ -47,28 +51,12 @@ import {
 
 const MAX_RECURRING_AMOUNT = 999_999_999_999.99;
 
-// Padrões não ambíguos: canônico (gerado pelo NumericFormat, ponto decimal com até 2 casas)
-// ou formato brasileiro explícito com vírgula decimal. Rejeita valores ambíguos como "1.500".
-const CANONICAL_DECIMAL_PATTERN = /^\d+(?:\.\d{1,2})?$/;
-const BRL_DECIMAL_PATTERN = /^(?:\d{1,3}(?:\.\d{3})+|\d+),\d{1,2}$/;
-
 export function parsePositiveCurrencyInput(raw: string): number {
-  const cleaned = raw.trim().replace(/\s+/g, "").replace(/^R\$/i, "");
-  if (!cleaned) return Number.NaN;
-
-  if (CANONICAL_DECIMAL_PATTERN.test(cleaned)) {
-    return Number(cleaned);
-  }
-
-  if (BRL_DECIMAL_PATTERN.test(cleaned)) {
-    return Number(cleaned.replace(/\./g, "").replace(",", "."));
-  }
-
-  return Number.NaN;
+  return parseCurrencyInput(raw);
 }
 
 function formatAmountForInput(amount: number): string {
-  return Number.isFinite(amount) ? amount.toFixed(2) : "";
+  return formatNumberToCurrencyInput(amount);
 }
 
 function getTodayCivilDate(): string {
@@ -566,35 +554,24 @@ export function RecurringTransactionFormDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor={amountId}>Valor (R$)</Label>
+              <Label htmlFor={amountId}>Valor</Label>
               <Controller
                 control={control}
                 name="amountText"
                 render={({ field: { onChange, onBlur, value, name, ref } }) => (
-                  <NumericFormat
+                  <CurrencyInput
                     id={amountId}
                     name={name}
-                    getInputRef={ref}
-                    customInput={Input}
+                    ref={ref}
                     value={value ?? ""}
-                    thousandSeparator="."
-                    decimalSeparator=","
-                    allowedDecimalSeparators={[","]}
-                    decimalScale={2}
-                    fixedDecimalScale={false}
-                    allowNegative={false}
-                    allowLeadingZeros={false}
-                    inputMode="decimal"
-                    placeholder="Ex.: 1.250,00"
-                    className="text-base md:text-[15px]"
+                    onValueChange={onChange}
+                    onBlur={onBlur}
+                    allowEmpty
+                    placeholder="0,00"
                     aria-invalid={Boolean(errors.amountText)}
                     aria-describedby={
                       errors.amountText ? amountErrorId : undefined
                     }
-                    onBlur={onBlur}
-                    onValueChange={(values) => {
-                      onChange(values.value);
-                    }}
                   />
                 )}
               />
@@ -855,6 +832,7 @@ export function RecurringTransactionFormDialog({
             <Button
               type="button"
               variant="outline"
+              disabled={isSubmitting}
               onClick={() => onOpenChange(false)}
               className="w-full sm:w-auto"
             >
@@ -862,9 +840,9 @@ export function RecurringTransactionFormDialog({
             </Button>
             <Button
               type="submit"
-              disabled={
-                isSubmitting || (!isEditing && selectableAccounts.length === 0)
-              }
+              loading={isSubmitting}
+              loadingText={isEditing ? "Salvando..." : "Criando..."}
+              disabled={!isEditing && selectableAccounts.length === 0}
               className="w-full sm:w-auto"
             >
               {isEditing ? "Salvar alterações" : "Criar recorrência"}

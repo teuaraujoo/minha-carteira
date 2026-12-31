@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import toast from "react-hot-toast";
 import { z } from "zod";
 
@@ -18,6 +18,7 @@ import { ApiClientError } from "@/services/api-client";
 import { accountsService, type AccountDto } from "@/services/accounts.service";
 import { Button } from "@/components/ui/button";
 import { ColorPalettePicker } from "@/components/ui/color-palette-picker";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import {
   Dialog,
   DialogContent,
@@ -28,19 +29,11 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  formatNumberToCurrencyInput,
+  parseCurrencyInput,
+} from "@/lib/currency-input";
 import { cn } from "@/lib/utils";
-
-function parseCurrencyInput(raw: string): number {
-  const cleaned = raw.trim().replace(/\s+/g, "").replace("R$", "");
-  if (!cleaned) return Number.NaN;
-
-  // Aceita tanto formato brasileiro (1.250,50) quanto decimal com ponto (1250.50).
-  const normalized = cleaned.includes(",")
-    ? cleaned.replace(/\./g, "").replace(",", ".")
-    : cleaned;
-
-  return Number(normalized);
-}
 
 const accountFormSchema = z.object({
   name: z
@@ -91,7 +84,9 @@ function buildDefaultValues(account?: AccountDto | null): AccountFormValues {
   return {
     name: account.name,
     type: account.type,
-    initialBalanceText: account.initialBalance.toFixed(2).replace(".", ","),
+    initialBalanceText: formatNumberToCurrencyInput(account.initialBalance, {
+      allowNegative: true,
+    }),
     brand: account.brand ?? "",
     institution: account.institution ?? "",
     color: account.color ?? DEFAULT_ACCOUNT_COLOR,
@@ -263,16 +258,26 @@ export function AccountFormDialog({
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor={balanceId}>Saldo inicial (R$)</Label>
-                  <Input
-                    id={balanceId}
-                    inputMode="decimal"
-                    disabled={isEditing}
-                    aria-invalid={Boolean(errors.initialBalanceText)}
-                    aria-describedby={
-                      errors.initialBalanceText ? balanceErrorId : undefined
-                    }
-                    {...register("initialBalanceText")}
+                  <Label htmlFor={balanceId}>Saldo inicial</Label>
+                  <Controller
+                    control={control}
+                    name="initialBalanceText"
+                    render={({ field: { onChange, onBlur, value, name, ref } }) => (
+                      <CurrencyInput
+                        id={balanceId}
+                        name={name}
+                        ref={ref}
+                        value={value ?? "0,00"}
+                        onValueChange={onChange}
+                        onBlur={onBlur}
+                        allowNegative
+                        disabled={isEditing}
+                        aria-invalid={Boolean(errors.initialBalanceText)}
+                        aria-describedby={
+                          errors.initialBalanceText ? balanceErrorId : undefined
+                        }
+                      />
+                    )}
                   />
                   {isEditing ? (
                     <p className="text-[11px] text-muted-foreground">
@@ -440,11 +445,16 @@ export function AccountFormDialog({
             <Button
               type="button"
               variant="outline"
+              disabled={isSubmitting}
               onClick={() => onOpenChange(false)}
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
+            <Button
+              type="submit"
+              loading={isSubmitting}
+              loadingText={isEditing ? "Salvando..." : "Criando..."}
+            >
               {isEditing ? "Salvar alterações" : "Criar conta"}
             </Button>
           </DialogFooter>

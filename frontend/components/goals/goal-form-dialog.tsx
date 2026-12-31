@@ -7,6 +7,7 @@ import {
   GOAL_ICON_OPTIONS,
 } from "@/components/goals/goal-catalog";
 import { Button } from "@/components/ui/button";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { IconPicker } from "@/components/ui/icon-picker";
 import {
   Dialog,
@@ -18,6 +19,10 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  formatNumberToCurrencyInput,
+  parseCurrencyInput,
+} from "@/lib/currency-input";
 import { formatCurrencyBRL } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import type {
@@ -53,9 +58,9 @@ function GoalFormDialogInner({
   const [name, setName] = useState(editingGoal?.name ?? "");
   const [description, setDescription] = useState(editingGoal?.description ?? "");
   const [targetAmount, setTargetAmount] = useState(
-    editingGoal?.targetAmount !== null && editingGoal?.targetAmount !== undefined
-      ? String(editingGoal.targetAmount)
-      : "",
+    formatNumberToCurrencyInput(editingGoal?.targetAmount, {
+      emptyWhenZero: true,
+    }),
   );
   const [targetDate, setTargetDate] = useState(
     editingGoal?.targetDate ? editingGoal.targetDate.slice(0, 10) : "",
@@ -70,7 +75,7 @@ function GoalFormDialogInner({
   );
 
   const parsedPreviewAmount = targetAmount.trim()
-    ? Number(targetAmount.replace(",", "."))
+    ? parseCurrencyInput(targetAmount)
     : null;
 
   const willAutoCompleteOnEdit = Boolean(
@@ -87,7 +92,7 @@ function GoalFormDialogInner({
 
     let parsedTarget: number | null = null;
     if (targetAmount.trim()) {
-      const numeric = Number(targetAmount.replace(",", "."));
+      const numeric = parseCurrencyInput(targetAmount);
       if (!Number.isFinite(numeric) || numeric <= 0) {
         toast.error("Informe um valor-alvo válido maior que zero.");
         return;
@@ -180,16 +185,14 @@ function GoalFormDialogInner({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="goal-target-amount">
-                Valor-alvo em R$ {reopening && wasTargetReached ? "(obrigatório)" : "(opcional)"}
+                Valor-alvo {reopening && wasTargetReached ? "(obrigatório)" : "(opcional)"}
               </Label>
-              <Input
+              <CurrencyInput
                 id="goal-target-amount"
-                type="number"
-                step="0.01"
-                min="0.01"
                 value={targetAmount}
-                onChange={(e) => setTargetAmount(e.target.value)}
-                placeholder="Ex: 5000.00"
+                onValueChange={setTargetAmount}
+                allowEmpty
+                placeholder="0,00"
                 required={reopening && wasTargetReached}
               />
             </div>
@@ -255,14 +258,17 @@ function GoalFormDialogInner({
             >
               Cancelar
             </Button>
-            <Button type="submit" className="cursor-pointer" disabled={submitting}>
-              {submitting
-                ? "Salvando..."
-                : reopening
-                  ? "Reabrir meta"
-                  : editingGoal
-                    ? "Salvar alterações"
-                    : "Criar meta"}
+            <Button
+              type="submit"
+              className="cursor-pointer"
+              loading={submitting}
+              loadingText="Salvando..."
+            >
+              {reopening
+                ? "Reabrir meta"
+                : editingGoal
+                  ? "Salvar alterações"
+                  : "Criar meta"}
             </Button>
           </DialogFooter>
         </form>

@@ -26,6 +26,7 @@ import {
 } from "@/components/onboarding/onboarding-catalog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import {
   Dialog,
   DialogContent,
@@ -44,6 +45,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { invalidateAccountsAndDashboard } from "@/hooks/use-app-queries";
+import { parseCurrencyInput } from "@/lib/currency-input";
 import { queryKeys } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 import { accountsService } from "@/services/accounts.service";
@@ -72,15 +74,8 @@ const ACCOUNT_TYPE_ITEMS: Record<AccountType, string> = {
 };
 
 function parseOptionalInitialBalance(raw: string): number {
-  const cleaned = raw.trim().replace(/\s+/g, "").replace(/^R\$/i, "");
-  if (!cleaned) return 0;
-  if (/^\d+(?:\.\d{1,2})?$/.test(cleaned)) {
-    return Number(cleaned);
-  }
-  if (/^(?:\d{1,3}(?:\.\d{3})+|\d+),\d{1,2}$/.test(cleaned)) {
-    return Number(cleaned.replace(/\./g, "").replace(",", "."));
-  }
-  return Number.NaN;
+  if (!raw.trim()) return 0;
+  return parseCurrencyInput(raw);
 }
 
 function getFirstName(fullName?: string | null): string {
@@ -410,11 +405,11 @@ export function OnboardingWelcomeModal({
                   <Label htmlFor="onboarding-account-balance">
                     Saldo atual (opcional)
                   </Label>
-                  <Input
+                  <CurrencyInput
                     id="onboarding-account-balance"
-                    inputMode="decimal"
                     value={balanceText}
-                    onChange={(event) => setBalanceText(event.target.value)}
+                    onValueChange={setBalanceText}
+                    allowEmpty
                     placeholder="0,00"
                   />
                 </div>
@@ -516,6 +511,8 @@ export function OnboardingWelcomeModal({
                 <Button
                   type="button"
                   variant="outline"
+                  loading={busyAction === "skip"}
+                  loadingText="Abrindo Home..."
                   disabled={Boolean(busyAction)}
                   onClick={() => void finishWelcome({ startTourAfter: false })}
                   className="w-full cursor-pointer sm:w-auto"

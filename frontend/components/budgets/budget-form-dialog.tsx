@@ -4,13 +4,13 @@ import { createElement, useEffect, useId, useMemo, useRef } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import toast from "react-hot-toast";
-import { NumericFormat } from "react-number-format";
 import { z } from "zod";
 
 import { formatCompetenceLabel } from "@/components/budgets/budget-catalog";
 import { resolveCategoryIconByKey } from "@/components/categories/category-catalog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import {
   Dialog,
   DialogContent,
@@ -19,7 +19,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -28,6 +27,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  formatNumberToCurrencyInput,
+  parseCurrencyInput,
+} from "@/lib/currency-input";
 import { cn } from "@/lib/utils";
 import { ApiClientError } from "@/services/api-client";
 import { budgetsService, type BudgetDto } from "@/services/budgets.service";
@@ -36,20 +39,8 @@ import type { CategoryDto } from "@/services/categories.service";
 const MAX_BUDGET_LIMIT_AMOUNT = 999_999_999_999.99;
 const MAX_BUDGET_NOTES_LENGTH = 300;
 
-const CANONICAL_DECIMAL_PATTERN = /^\d+(?:\.\d{1,2})?$/;
-const BRL_DECIMAL_PATTERN = /^(?:\d{1,3}(?:\.\d{3})+|\d+),\d{1,2}$/;
-
 export function parseBudgetCurrencyInput(raw: string): number {
-  const cleaned = raw.trim().replace(/\s+/g, "").replace(/^R\$/i, "");
-  if (!cleaned) return Number.NaN;
-
-  if (CANONICAL_DECIMAL_PATTERN.test(cleaned)) {
-    return Number(cleaned);
-  }
-  if (BRL_DECIMAL_PATTERN.test(cleaned)) {
-    return Number(cleaned.replace(/\./g, "").replace(",", "."));
-  }
-  return Number.NaN;
+  return parseCurrencyInput(raw);
 }
 
 const budgetFormSchema = z.object({
@@ -117,7 +108,7 @@ function buildDefaultValues(
 
   return {
     categoryId: budgetToEdit.categoryId,
-    limitAmountText: budgetToEdit.limitAmount.toFixed(2),
+    limitAmountText: formatNumberToCurrencyInput(budgetToEdit.limitAmount),
     notes: budgetToEdit.notes ?? "",
   };
 }
@@ -327,37 +318,26 @@ export function BudgetFormDialog({
             )}
           </div>
 
-          {/* Limite mensal (R$) com NumericFormat */}
+          {/* Limite mensal (máscara PIX direita -> esquerda) */}
           <div className="space-y-1.5">
-            <Label htmlFor={limitId}>Limite mensal (R$)</Label>
+            <Label htmlFor={limitId}>Limite mensal</Label>
             <Controller
               control={control}
               name="limitAmountText"
               render={({ field: { onChange, onBlur, value, name, ref } }) => (
-                <NumericFormat
+                <CurrencyInput
                   id={limitId}
                   name={name}
-                  getInputRef={ref}
-                  customInput={Input}
+                  ref={ref}
                   value={value ?? ""}
-                  thousandSeparator="."
-                  decimalSeparator=","
-                  allowedDecimalSeparators={[","]}
-                  decimalScale={2}
-                  fixedDecimalScale={false}
-                  allowNegative={false}
-                  allowLeadingZeros={false}
-                  inputMode="decimal"
-                  placeholder="Ex.: 1.200,00"
-                  className="text-base sm:text-[15px]"
+                  onValueChange={onChange}
+                  onBlur={onBlur}
+                  allowEmpty
+                  placeholder="0,00"
                   aria-invalid={Boolean(errors.limitAmountText)}
                   aria-describedby={
                     errors.limitAmountText ? limitErrorId : undefined
                   }
-                  onBlur={onBlur}
-                  onValueChange={(values) => {
-                    onChange(values.value);
-                  }}
                 />
               )}
             />
@@ -402,6 +382,7 @@ export function BudgetFormDialog({
             <Button
               type="button"
               variant="outline"
+              disabled={isSubmitting}
               onClick={() => onOpenChange(false)}
               className="w-full sm:w-auto"
             >
@@ -409,9 +390,9 @@ export function BudgetFormDialog({
             </Button>
             <Button
               type="submit"
-              disabled={
-                isSubmitting || (!isEditing && availableCategories.length === 0)
-              }
+              loading={isSubmitting}
+              loadingText={isEditing ? "Salvando..." : "Criando..."}
+              disabled={!isEditing && availableCategories.length === 0}
               className="w-full sm:w-auto"
             >
               {isEditing ? "Salvar alterações" : "Criar orçamento"}

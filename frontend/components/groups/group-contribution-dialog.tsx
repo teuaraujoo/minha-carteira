@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import {
   Dialog,
   DialogContent,
@@ -13,6 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { parseCurrencyInput } from "@/lib/currency-input";
 import { formatCurrencyBRL } from "@/lib/formatters";
 import type { AccountDto } from "@/services/accounts.service";
 import type { CreateContributionPayload } from "@/services/groups.service";
@@ -42,14 +44,14 @@ export function GroupContributionDialog({
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    const numericAmount = Number(amount.replace(",", "."));
+    const numericAmount = parseCurrencyInput(amount);
     if (!accountId || !Number.isFinite(numericAmount) || numericAmount <= 0) {
       return;
     }
 
     await onSubmit({
       accountId,
-      amount: numericAmount,
+      amount: Math.round(numericAmount * 100) / 100,
       description: description.trim() || null,
     });
     setAmount("");
@@ -83,15 +85,13 @@ export function GroupContributionDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="contrib-amount">Valor (R$)</Label>
-            <Input
+            <Label htmlFor="contrib-amount">Valor</Label>
+            <CurrencyInput
               id="contrib-amount"
-              type="number"
-              step="0.01"
-              min="0.01"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="Ex: 150.00"
+              onValueChange={setAmount}
+              allowEmpty
+              placeholder="0,00"
               required
             />
           </div>
@@ -108,11 +108,16 @@ export function GroupContributionDialog({
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" disabled={submitting} onClick={() => onOpenChange(false)}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={submitting || !accountId || !amount}>
-              {submitting ? "Registrando..." : "Confirmar contribuição"}
+            <Button
+              type="submit"
+              loading={submitting}
+              loadingText="Registrando..."
+              disabled={!accountId || !amount}
+            >
+              Confirmar contribuição
             </Button>
           </DialogFooter>
         </form>

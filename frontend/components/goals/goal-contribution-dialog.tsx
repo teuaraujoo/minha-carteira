@@ -3,6 +3,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import {
   Dialog,
   DialogContent,
@@ -20,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { parseCurrencyInput } from "@/lib/currency-input";
 import { formatCurrencyBRL } from "@/lib/formatters";
 import type { AccountDto } from "@/services/accounts.service";
 import type { CreateGoalContributionPayload } from "@/services/goals.service";
@@ -50,7 +52,7 @@ export function GoalContributionDialog({
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    const numericAmount = Number(amount.replace(",", "."));
+    const numericAmount = parseCurrencyInput(amount);
     if (!accountId) {
       toast.error("Selecione uma conta financeira de origem.");
       return;
@@ -102,15 +104,13 @@ export function GoalContributionDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="goal-contrib-amount">Valor (R$)</Label>
-              <Input
+              <Label htmlFor="goal-contrib-amount">Valor</Label>
+              <CurrencyInput
                 id="goal-contrib-amount"
-                type="number"
-                step="0.01"
-                min="0.01"
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                placeholder="Ex: 250.00"
+                onValueChange={setAmount}
+                allowEmpty
+                placeholder="0,00"
                 required
               />
             </div>
@@ -146,8 +146,14 @@ export function GoalContributionDialog({
             >
               Cancelar
             </Button>
-            <Button type="submit" className="cursor-pointer" disabled={submitting || accounts.length === 0}>
-              {submitting ? "Registrando..." : "Confirmar contribuição"}
+            <Button
+              type="submit"
+              className="cursor-pointer"
+              loading={submitting}
+              loadingText="Registrando..."
+              disabled={accounts.length === 0}
+            >
+              Confirmar contribuição
             </Button>
           </DialogFooter>
         </form>

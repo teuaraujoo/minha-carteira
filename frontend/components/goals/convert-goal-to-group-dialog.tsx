@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 import { Info, Loader2, Users } from "lucide-react";
 import { GROUP_ICON_OPTIONS } from "@/components/groups/group-catalog";
 import { Button } from "@/components/ui/button";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { IconPicker } from "@/components/ui/icon-picker";
 import {
   Dialog,
@@ -19,6 +20,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { invalidateAfterGoalMutation, useFriendsQuery } from "@/hooks/use-app-queries";
+import {
+  formatNumberToCurrencyInput,
+  parseCurrencyInput,
+} from "@/lib/currency-input";
 import { formatCurrencyBRL } from "@/lib/formatters";
 import { ApiClientError } from "@/services/api-client";
 import type { GoalDetailDto } from "@/services/goals.service";
@@ -48,7 +53,7 @@ function ConvertGoalToGroupDialogInner({
   const [description, setDescription] = useState(goal.description ?? "");
   const [icon, setIcon] = useState<string>(goal.icon ?? GROUP_ICON_OPTIONS[0].key);
   const [targetAmount, setTargetAmount] = useState(
-    goal.targetAmount !== null ? String(goal.targetAmount) : "",
+    formatNumberToCurrencyInput(goal.targetAmount, { emptyWhenZero: true }),
   );
   const [targetDate, setTargetDate] = useState(
     goal.targetDate ? goal.targetDate.slice(0, 10) : "",
@@ -80,11 +85,11 @@ function ConvertGoalToGroupDialogInner({
       return;
     }
 
-    const normalizedAmountText = targetAmount.trim().replace(",", ".");
+    const trimmedAmountText = targetAmount.trim();
     let parsedGoal: number | null = null;
 
-    if (normalizedAmountText.length > 0) {
-      const candidate = Number(normalizedAmountText);
+    if (trimmedAmountText.length > 0) {
+      const candidate = parseCurrencyInput(trimmedAmountText);
       if (
         !Number.isFinite(candidate) ||
         candidate <= 0 ||
@@ -219,22 +224,16 @@ function ConvertGoalToGroupDialogInner({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="convert-goal-amount">
-                Valor-alvo do grupo (R$)
+                Valor-alvo do grupo
                 {goal.status === "COMPLETED" ? " *" : " (opcional)"}
               </Label>
-              <Input
+              <CurrencyInput
                 id="convert-goal-amount"
-                type="number"
-                step="0.01"
-                min="0.01"
                 value={targetAmount}
-                onChange={(event) => setTargetAmount(event.target.value)}
+                onValueChange={setTargetAmount}
+                allowEmpty
                 required={goal.status === "COMPLETED"}
-                placeholder={
-                  goal.status === "COMPLETED"
-                    ? `Maior que ${formatCurrencyBRL(goal.currentAmount)}`
-                    : "Ex.: 2000.00"
-                }
+                placeholder="0,00"
                 disabled={submitting}
               />
               {goal.status === "COMPLETED" && (
