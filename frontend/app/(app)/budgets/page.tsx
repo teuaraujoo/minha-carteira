@@ -536,7 +536,7 @@ export default function BudgetsPage() {
                   }}
                   placeholder="Buscar por categoria ou observação..."
                   aria-label="Buscar orçamento por categoria ou observação"
-                  className="pl-9 text-base sm:text-sm"
+                  className="pl-9"
                 />
               </div>
 

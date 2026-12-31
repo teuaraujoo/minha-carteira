@@ -384,7 +384,7 @@ export function BudgetFormDialog({
               aria-invalid={Boolean(errors.notes)}
               aria-describedby={errors.notes ? notesErrorId : undefined}
               className={cn(
-                "flex w-full min-w-0 resize-none rounded-xl border border-input bg-background px-3.5 py-2.5 text-base text-foreground shadow-xs transition-[color,box-shadow,border-color] outline-none sm:text-[15px]",
+                "flex w-full min-w-0 resize-none rounded-xl border border-input bg-background px-3.5 py-2.5 text-base text-foreground shadow-xs transition-[color,box-shadow,border-color] outline-none md:text-[15px]",
                 "placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground",
                 "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40",
                 "aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/25",

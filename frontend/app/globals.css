@@ -178,3 +178,12 @@
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+
+/* Impede zoom automático ao focar campos de formulário em dispositivos móveis/touch (ex.: iOS Safari/PWA) mantendo pinch-to-zoom acessível */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="color"]):not(.text-lg):not(.text-xl):not(.text-2xl):not(.text-3xl):not([class*="text-[18px]"]),
+  textarea:not(.text-lg):not(.text-xl):not(.text-2xl):not(.text-3xl),
+  select:not(.text-lg):not(.text-xl):not(.text-2xl):not(.text-3xl) {
+    font-size: 16px;
+  }
+}

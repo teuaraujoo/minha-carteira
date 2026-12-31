@@ -103,7 +103,7 @@ export function ColorPalettePicker({
           placeholder="#012048"
           maxLength={7}
           aria-label="Código hexadecimal da cor"
-          className="h-8 w-28 font-mono text-xs uppercase"
+          className="h-9 w-32 font-mono text-base uppercase md:h-8 md:w-28 md:text-xs"
         />
         <span className="text-xs text-muted-foreground">
           Escolha um padrão ou personalize no seletor

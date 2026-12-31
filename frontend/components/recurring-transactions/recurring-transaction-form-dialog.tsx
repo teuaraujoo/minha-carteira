@@ -553,7 +553,7 @@ export function RecurringTransactionFormDialog({
               <Input
                 id={nameId}
                 placeholder="Ex.: Salário mensal, Aluguel, Academia..."
-                className="text-base sm:text-[15px]"
+                className="text-base md:text-[15px]"
                 aria-invalid={Boolean(errors.name)}
                 aria-describedby={errors.name ? nameErrorId : undefined}
                 {...register("name")}
@@ -586,7 +586,7 @@ export function RecurringTransactionFormDialog({
                     allowLeadingZeros={false}
                     inputMode="decimal"
                     placeholder="Ex.: 1.250,00"
-                    className="text-base sm:text-[15px]"
+                    className="text-base md:text-[15px]"
                     aria-invalid={Boolean(errors.amountText)}
                     aria-describedby={
                       errors.amountText ? amountErrorId : undefined
@@ -724,7 +724,7 @@ export function RecurringTransactionFormDialog({
                     min={1}
                     max={365}
                     inputMode="numeric"
-                    className="w-20 text-base sm:text-[15px]"
+                    className="w-20 text-base md:text-[15px]"
                     aria-label="Intervalo personalizado"
                     aria-invalid={Boolean(errors.intervalText)}
                     aria-describedby={
@@ -779,7 +779,7 @@ export function RecurringTransactionFormDialog({
                 <Input
                   id={startDateId}
                   type="date"
-                  className="text-base sm:text-[15px]"
+                  className="text-base md:text-[15px]"
                   aria-invalid={Boolean(errors.startDate)}
                   aria-describedby={
                     errors.startDate ? startDateErrorId : undefined
@@ -798,7 +798,7 @@ export function RecurringTransactionFormDialog({
                 <Input
                   id={endDateId}
                   type="date"
-                  className="text-base sm:text-[15px]"
+                  className="text-base md:text-[15px]"
                   aria-invalid={Boolean(errors.endDate)}
                   aria-describedby={errors.endDate ? endDateErrorId : undefined}
                   {...register("endDate")}
@@ -837,7 +837,7 @@ export function RecurringTransactionFormDialog({
                 errors.description ? descriptionErrorId : undefined
               }
               className={cn(
-                "flex w-full min-w-0 resize-none rounded-xl border border-input bg-background px-3.5 py-2.5 text-base text-foreground shadow-xs transition-[color,box-shadow,border-color] outline-none sm:text-[15px]",
+                "flex w-full min-w-0 resize-none rounded-xl border border-input bg-background px-3.5 py-2.5 text-base text-foreground shadow-xs transition-[color,box-shadow,border-color] outline-none md:text-[15px]",
                 "placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground",
                 "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40",
                 "aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/25",

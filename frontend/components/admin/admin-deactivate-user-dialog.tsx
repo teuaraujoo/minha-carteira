@@ -77,7 +77,7 @@ export function AdminDeactivateUserDialog({
             rows={3}
             disabled={isPending}
             placeholder="Descreva o motivo operacional ou de segurança..."
-            className="w-full rounded-xl border border-input bg-background px-3.5 py-2 text-sm text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full rounded-xl border border-input bg-background px-3.5 py-2 text-base text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
           />
           <p className="text-right text-xs text-muted-foreground">
             {reason.length}/300 caracteres

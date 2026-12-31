@@ -486,7 +486,7 @@ export default function RecurringTransactionsPage() {
                   }}
                   placeholder="Buscar por nome ou descrição..."
                   aria-label="Buscar recorrência por nome ou descrição"
-                  className="pl-9 text-base sm:text-sm"
+                  className="pl-9"
                 />
               </div>
 
