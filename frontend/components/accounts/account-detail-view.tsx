@@ -9,6 +9,7 @@ import {
   AlertTriangle,
   ArrowDownLeft,
   ArrowLeft,
+  ArrowLeftRight,
   ArrowUpRight,
   Calendar,
   CheckCircle2,
@@ -39,6 +40,7 @@ import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import { Badge } from "@/components/ui/badge";
 import {
   invalidateAccountsAndDashboard,
+  useAccountsQuery,
   useCategoriesQuery,
 } from "@/hooks/use-app-queries";
 import {
@@ -159,6 +161,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
   );
   const [account, setAccount] = useState<AccountDetailDto | null>(null);
   const [accountTransactions, setAccountTransactions] = useState<TransactionDto[]>([]);
+  const { accounts: allAccounts } = useAccountsQuery();
   const { categories } = useCategoriesQuery();
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -773,6 +776,9 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
               <ul className="space-y-2.5 sm:hidden">
                 {accountTransactions.map((tx) => {
                   const isIncome = tx.type === "INCOME";
+                  const isTransfer = tx.type === "TRANSFER";
+                  const isIncomingTransfer =
+                    isTransfer && tx.destinationAccountId === account.id;
                   const category = tx.categoryId
                     ? categoriesById.get(tx.categoryId)
                     : undefined;
@@ -790,12 +796,16 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
                           <span
                             className={cn(
                               "flex size-8 shrink-0 items-center justify-center rounded-lg",
-                              isIncome
-                                ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
-                                : "bg-rose-500/12 text-rose-600 dark:text-rose-400",
+                              isTransfer
+                                ? "bg-teal-500/12 text-[#015363] dark:text-[#00C7C4]"
+                                : isIncome
+                                  ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                                  : "bg-rose-500/12 text-rose-600 dark:text-rose-400",
                             )}
                           >
-                            {isIncome ? (
+                            {isTransfer ? (
+                              <ArrowLeftRight className="size-4" aria-hidden="true" />
+                            ) : isIncome ? (
                               <ArrowUpRight className="size-4" aria-hidden="true" />
                             ) : (
                               <ArrowDownLeft className="size-4" aria-hidden="true" />
@@ -827,12 +837,14 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
                         <span
                           className={cn(
                             "shrink-0 text-sm font-semibold tabular-nums",
-                            isIncome
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : "text-foreground",
+                            isTransfer
+                              ? "text-[#015363] dark:text-[#00C7C4]"
+                              : isIncome
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-foreground",
                           )}
                         >
-                          {isIncome ? "+ " : "- "}
+                          {isIncome || isIncomingTransfer ? "+ " : "- "}
                           {formatDisplayCurrency(tx.amount, hideValues)}
                         </span>
                       </div>
@@ -872,6 +884,9 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
                 <tbody className="divide-y divide-border/70">
                   {accountTransactions.map((tx) => {
                     const isIncome = tx.type === "INCOME";
+                    const isTransfer = tx.type === "TRANSFER";
+                    const isIncomingTransfer =
+                      isTransfer && tx.destinationAccountId === account.id;
                     const category = tx.categoryId
                       ? categoriesById.get(tx.categoryId)
                       : undefined;
@@ -885,12 +900,16 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
                             <span
                               className={cn(
                                 "flex size-7 shrink-0 items-center justify-center rounded-lg",
-                                isIncome
-                                  ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
-                                  : "bg-rose-500/12 text-rose-600 dark:text-rose-400",
+                                isTransfer
+                                  ? "bg-teal-500/12 text-[#015363] dark:text-[#00C7C4]"
+                                  : isIncome
+                                    ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                                    : "bg-rose-500/12 text-rose-600 dark:text-rose-400",
                               )}
                             >
-                              {isIncome ? (
+                              {isTransfer ? (
+                                <ArrowLeftRight className="size-3.5" aria-hidden="true" />
+                              ) : isIncome ? (
                                 <ArrowUpRight className="size-3.5" aria-hidden="true" />
                               ) : (
                                 <ArrowDownLeft className="size-3.5" aria-hidden="true" />
@@ -936,12 +955,14 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
                         <td
                           className={cn(
                             "py-3 text-right font-semibold tabular-nums",
-                            isIncome
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : "text-foreground",
+                            isTransfer
+                              ? "text-[#015363] dark:text-[#00C7C4]"
+                              : isIncome
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-foreground",
                           )}
                         >
-                          {isIncome ? "+ " : "- "}
+                          {isIncome || isIncomingTransfer ? "+ " : "- "}
                           {formatDisplayCurrency(tx.amount, hideValues)}
                         </td>
                       </tr>
@@ -973,7 +994,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
         onOpenChange={setTransactionDialogOpen}
         defaultKind="EXPENSE"
         defaultAccountId={account.id}
-        accounts={[account]}
+        accounts={allAccounts.length > 0 ? allAccounts : [account]}
         categories={categories}
         onSaved={reloadAccountDetails}
       />

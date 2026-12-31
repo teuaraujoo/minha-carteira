@@ -432,7 +432,7 @@ export default function GroupDetailPage() {
                             <p className="text-xs text-muted-foreground">
                               {item.description ||
                                 (isReversal ? "Estorno de contribuição" : "Contribuição")}{" "}
-                              • Conta: {item.accountName} •{" "}
+                              • {item.accountName ? `Conta: ${item.accountName}` : "Somente registro"} •{" "}
                               {new Date(item.contributedAt).toLocaleDateString("pt-BR")}
                             </p>
                           </div>

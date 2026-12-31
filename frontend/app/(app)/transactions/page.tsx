@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDownLeft,
+  ArrowLeftRight,
   ArrowUpRight,
   Eye,
   EyeOff,
@@ -51,6 +52,7 @@ import {
 } from "@/services/transactions.service";
 
 type StatusFilterValue = "ALL" | TransactionStatus;
+type TypeFilterValue = "ALL" | TransactionKind;
 type SortOptionValue = "date-desc" | "date-asc" | "amount-desc" | "amount-asc";
 
 const SORT_OPTIONS: Record<SortOptionValue, string> = {
@@ -82,6 +84,7 @@ export default function TransactionsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilterValue>("ALL");
+  const [typeFilter, setTypeFilter] = useState<TypeFilterValue>("ALL");
   const [accountFilter, setAccountFilter] = useState<string>("ALL");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const [dateFrom, setDateFrom] = useState("");
@@ -131,6 +134,7 @@ export default function TransactionsPage() {
         page: 1,
         pageSize: 50,
         status: statusFilter === "ALL" ? undefined : statusFilter,
+        type: typeFilter === "ALL" ? undefined : typeFilter,
         accountId: accountFilter === "ALL" ? undefined : accountFilter,
         categoryId: categoryFilter === "ALL" ? undefined : categoryFilter,
         dateFrom: dateFrom || undefined,
@@ -158,6 +162,7 @@ export default function TransactionsPage() {
     };
   }, [
     statusFilter,
+    typeFilter,
     accountFilter,
     categoryFilter,
     dateFrom,
@@ -191,6 +196,11 @@ export default function TransactionsPage() {
     ? (accountsById.get(selectedTransaction.accountId) ?? null)
     : null;
 
+  const selectedTransactionDestinationAccount =
+    selectedTransaction?.destinationAccountId
+      ? (accountsById.get(selectedTransaction.destinationAccountId) ?? null)
+      : null;
+
   const selectedTransactionCategory =
     selectedTransaction?.categoryId
       ? (categoriesById.get(selectedTransaction.categoryId) ?? null)
@@ -201,6 +211,16 @@ export default function TransactionsPage() {
       ALL: "Todos os status",
       CONFIRMED: "Confirmada",
       PENDING: "Pendente",
+    }),
+    [],
+  );
+
+  const typeItemsRecord = useMemo<Record<TypeFilterValue, string>>(
+    () => ({
+      ALL: "Todos os tipos",
+      INCOME: "Receitas",
+      EXPENSE: "Despesas",
+      TRANSFER: "Transferências",
     }),
     [],
   );
@@ -241,6 +261,7 @@ export default function TransactionsPage() {
   const hasActiveFilters = Boolean(
     searchTerm.trim() ||
       statusFilter !== "ALL" ||
+      typeFilter !== "ALL" ||
       accountFilter !== "ALL" ||
       categoryFilter !== "ALL" ||
       dateFrom ||
@@ -250,6 +271,7 @@ export default function TransactionsPage() {
   const clearFilters = () => {
     setSearchTerm("");
     setStatusFilter("ALL");
+    setTypeFilter("ALL");
     setAccountFilter("ALL");
     setCategoryFilter("ALL");
     setDateFrom("");
@@ -277,9 +299,13 @@ export default function TransactionsPage() {
     setConfirmingTransactionId(tx.id);
     try {
       await transactionsService.confirmTransaction(tx.id);
-      toast.success(
-        `${tx.type === "INCOME" ? "Receita" : "Despesa"} "${tx.description}" confirmada.`,
-      );
+      const label =
+        tx.type === "TRANSFER"
+          ? "Transferência"
+          : tx.type === "INCOME"
+            ? "Receita"
+            : "Despesa";
+      toast.success(`${label} "${tx.description}" confirmada.`);
       reloadTransactions();
     } catch (error) {
       toast.error(
@@ -339,7 +365,7 @@ export default function TransactionsPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2 sm:flex sm:items-center sm:gap-2.5">
+              <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
                 <Button
                   type="button"
                   onClick={() => openTransactionDialog("INCOME")}
@@ -357,6 +383,16 @@ export default function TransactionsPage() {
                 >
                   <ArrowDownLeft className="size-4" aria-hidden="true" />
                   Lançar despesa
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => openTransactionDialog("TRANSFER")}
+                  className="w-full border-[#015363]/35 bg-teal-500/10 text-[#015363] hover:bg-teal-500/20 min-[380px]:col-span-2 sm:w-auto dark:border-[#00C7C4]/35 dark:text-[#00C7C4]"
+                >
+                  <ArrowLeftRight className="size-4" aria-hidden="true" />
+                  Transferência
                 </Button>
               </div>
             </div>
@@ -410,7 +446,7 @@ export default function TransactionsPage() {
         {/* Barra de filtros e ordenação */}
         <Card size="sm">
           <CardContent className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {/* Busca por descrição ou observação */}
               <div className="relative">
                 <Search
@@ -425,6 +461,32 @@ export default function TransactionsPage() {
                   className="pl-9"
                 />
               </div>
+
+              {/* Filtro por tipo */}
+              <Select
+                value={typeFilter}
+                items={typeItemsRecord}
+                onValueChange={(value) => {
+                  if (
+                    value === "ALL" ||
+                    value === "INCOME" ||
+                    value === "EXPENSE" ||
+                    value === "TRANSFER"
+                  ) {
+                    setTypeFilter(value);
+                  }
+                }}
+              >
+                <SelectTrigger aria-label="Filtrar por tipo">
+                  <SelectValue placeholder="Tipo" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Todos os tipos</SelectItem>
+                  <SelectItem value="INCOME">Receitas</SelectItem>
+                  <SelectItem value="EXPENSE">Despesas</SelectItem>
+                  <SelectItem value="TRANSFER">Transferências</SelectItem>
+                </SelectContent>
+              </Select>
 
               {/* Filtro por status */}
               <Select
@@ -632,6 +694,7 @@ export default function TransactionsPage() {
         <TransactionDetailDialog
           transaction={selectedTransaction}
           account={selectedTransactionAccount}
+          destinationAccount={selectedTransactionDestinationAccount}
           category={selectedTransactionCategory}
           hideValues={hideValues}
           open={Boolean(selectedTransaction)}

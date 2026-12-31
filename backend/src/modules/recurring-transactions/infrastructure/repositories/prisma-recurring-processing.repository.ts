@@ -9,6 +9,7 @@ import {
 import {
   sanitizeOperationalErrorMessage,
 } from "../../../../shared/application/observability/operational-failure-recorder.js";
+import { applyDualAccountTransferBalances } from "../../../../shared/infrastructure/database/account-balance-transfer.js";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
 import {
   TransactionMapper,
@@ -42,7 +43,9 @@ export interface PrismaRecurringProcessingScope {
     "findUnique" | "findFirst" | "update"
   >;
   transaction: Pick<PrismaClient["transaction"], "findFirst" | "create" | "update">;
-  account: Pick<PrismaClient["account"], "update">;
+  account: Pick<PrismaClient["account"], "update"> & {
+    updateMany?: PrismaClient["account"]["updateMany"] | undefined;
+  };
   $queryRaw: PrismaClient["$queryRaw"];
 }
 
@@ -117,6 +120,7 @@ export class PrismaRecurringProcessingRepository implements IRecurringProcessing
         include: {
           user: { select: { status: true } },
           account: { select: { id: true, status: true } },
+          destinationAccount: { select: { id: true, status: true } },
           category: { select: { id: true, status: true } },
         },
       });
@@ -152,6 +156,21 @@ export class PrismaRecurringProcessingRepository implements IRecurringProcessing
           ...emptyRuleResult("SKIPPED_INACTIVE_ACCOUNT", rule.id),
           ...baseResult,
         };
+      }
+
+      if (rule.type === TransactionType.TRANSFER) {
+        if (!rule.destinationAccountId || !rule.destinationAccount) {
+          return {
+            ...emptyRuleResult("SKIPPED_MISSING_ACCOUNT", rule.id),
+            ...baseResult,
+          };
+        }
+        if (rule.destinationAccount.status !== "ACTIVE") {
+          return {
+            ...emptyRuleResult("SKIPPED_INACTIVE_ACCOUNT", rule.id),
+            ...baseResult,
+          };
+        }
       }
 
       const startDateKey = formatUtcCivilDateKey(rule.startDate);
@@ -200,6 +219,8 @@ export class PrismaRecurringProcessingRepository implements IRecurringProcessing
               id: createdId,
               userId: rule.userId,
               accountId: rule.accountId,
+              destinationAccountId:
+                rule.type === TransactionType.TRANSFER ? rule.destinationAccountId : null,
               categoryId: effectiveCategoryId,
               recurringTransactionId: rule.id,
               recurrenceOccurrenceDate: occurrenceUtcDate,
@@ -302,6 +323,7 @@ export class PrismaRecurringProcessingRepository implements IRecurringProcessing
           },
           include: {
             account: { select: { id: true, status: true } },
+            destinationAccount: { select: { id: true, status: true } },
             category: { select: { id: true, status: true } },
           },
         });
@@ -322,6 +344,16 @@ export class PrismaRecurringProcessingRepository implements IRecurringProcessing
         if (rule.account.status !== "ACTIVE") {
           throw conflictError("A conta vinculada à recorrência está inativa.");
         }
+        if (rule.type === TransactionType.TRANSFER) {
+          if (!rule.destinationAccountId || !rule.destinationAccount) {
+            throw conflictError(
+              "Vincule uma conta de destino ativa antes de processar esta transferência recorrente.",
+            );
+          }
+          if (rule.destinationAccount.status !== "ACTIVE") {
+            throw conflictError("A conta de destino vinculada à recorrência está inativa.");
+          }
+        }
 
         // Se já houver uma transação PENDING não excluída desta recorrência (ex.: gerada na criação ou no cron),
         // confirma essa ocorrência pendente em vez de criar uma nova transação duplicada na mesma data.
@@ -334,6 +366,7 @@ export class PrismaRecurringProcessingRepository implements IRecurringProcessing
           },
           include: {
             account: { select: { id: true, status: true } },
+            destinationAccount: { select: { id: true, status: true } },
           },
           orderBy: [
             { recurrenceOccurrenceDate: "asc" },
@@ -347,8 +380,19 @@ export class PrismaRecurringProcessingRepository implements IRecurringProcessing
             throw conflictError("A conta vinculada à ocorrência pendente está inativa.");
           }
 
-          const pendingAmountFixed = decimalToNumber(existingPendingTx.amount).toFixed(2);
+          const pendingAmountNumber = decimalToNumber(existingPendingTx.amount);
+          const pendingAmountFixed = pendingAmountNumber.toFixed(2);
           const pendingType = existingPendingTx.type as TransactionType;
+
+          if (pendingType === TransactionType.TRANSFER) {
+            if (
+              !existingPendingTx.destinationAccountId ||
+              !existingPendingTx.destinationAccount ||
+              existingPendingTx.destinationAccount.status !== "ACTIVE"
+            ) {
+              throw conflictError("A conta de destino vinculada à ocorrência pendente está inativa.");
+            }
+          }
 
           const confirmedTxRecord = await tx.transaction.update({
             where: { id: existingPendingTx.id },
@@ -360,20 +404,37 @@ export class PrismaRecurringProcessingRepository implements IRecurringProcessing
             },
           });
 
-          await tx.account.update({
-            where: {
-              id: existingPendingTx.accountId,
+          if (
+            pendingType === TransactionType.TRANSFER &&
+            existingPendingTx.destinationAccountId
+          ) {
+            await applyDualAccountTransferBalances(tx, {
               userId: params.userId,
-              status: PrismaAccountStatus.ACTIVE,
-            },
-            data: {
-              currentBalance:
-                pendingType === TransactionType.INCOME
-                  ? { increment: pendingAmountFixed }
-                  : { decrement: pendingAmountFixed },
+              originAccountId: existingPendingTx.accountId,
+              destinationAccountId: existingPendingTx.destinationAccountId,
+              amount: pendingAmountNumber,
+              direction: "apply",
               updatedAt: params.now,
-            },
-          });
+              requireActiveAccounts: true,
+              inactiveAccountMessage:
+                "Uma das contas vinculadas à ocorrência pendente está inativa.",
+            });
+          } else {
+            await tx.account.update({
+              where: {
+                id: existingPendingTx.accountId,
+                userId: params.userId,
+                status: PrismaAccountStatus.ACTIVE,
+              },
+              data: {
+                currentBalance:
+                  pendingType === TransactionType.INCOME
+                    ? { increment: pendingAmountFixed }
+                    : { decrement: pendingAmountFixed },
+                updatedAt: params.now,
+              },
+            });
+          }
 
           const resolvedOccurrenceDate = formatUtcCivilDateKey(
             existingPendingTx.recurrenceOccurrenceDate ?? existingPendingTx.transactionDate,
@@ -415,6 +476,8 @@ export class PrismaRecurringProcessingRepository implements IRecurringProcessing
             id: randomUUID(),
             userId: params.userId,
             accountId: rule.accountId,
+            destinationAccountId:
+              transactionType === TransactionType.TRANSFER ? rule.destinationAccountId : null,
             categoryId: effectiveCategoryId,
             recurringTransactionId: rule.id,
             recurrenceOccurrenceDate: occurrenceUtcDate,
@@ -431,20 +494,33 @@ export class PrismaRecurringProcessingRepository implements IRecurringProcessing
           },
         });
 
-        await tx.account.update({
-          where: {
-            id: rule.accountId,
+        if (transactionType === TransactionType.TRANSFER && rule.destinationAccountId) {
+          await applyDualAccountTransferBalances(tx, {
             userId: params.userId,
-            status: PrismaAccountStatus.ACTIVE,
-          },
-          data: {
-            currentBalance:
-              transactionType === TransactionType.INCOME
-                ? { increment: amountFixed }
-                : { decrement: amountFixed },
+            originAccountId: rule.accountId,
+            destinationAccountId: rule.destinationAccountId,
+            amount: amountNumber,
+            direction: "apply",
             updatedAt: params.now,
-          },
-        });
+            requireActiveAccounts: true,
+            inactiveAccountMessage: "Uma das contas vinculadas à recorrência está inativa.",
+          });
+        } else {
+          await tx.account.update({
+            where: {
+              id: rule.accountId,
+              userId: params.userId,
+              status: PrismaAccountStatus.ACTIVE,
+            },
+            data: {
+              currentBalance:
+                transactionType === TransactionType.INCOME
+                  ? { increment: amountFixed }
+                  : { decrement: amountFixed },
+              updatedAt: params.now,
+            },
+          });
+        }
 
         const startDateKey = formatUtcCivilDateKey(rule.startDate);
         const endDateKey = rule.endDate ? formatUtcCivilDateKey(rule.endDate) : null;

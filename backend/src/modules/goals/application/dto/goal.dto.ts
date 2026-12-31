@@ -1,4 +1,8 @@
-import type { ContributionKind, GoalStatus } from "../../domain/enums/goal.enums.js";
+import type {
+  ContributionKind,
+  GoalContributionMode,
+  GoalStatus,
+} from "../../domain/enums/goal.enums.js";
 
 export interface GoalSummaryDto {
   id: string;
@@ -25,10 +29,14 @@ export interface GoalContributionDto {
   id: string;
   goalId: string;
   userId: string;
-  accountId: string;
-  accountName: string;
+  mode: GoalContributionMode;
+  accountId: string | null;
+  accountName: string | null;
+  destinationAccountId: string | null;
+  destinationAccountName: string | null;
   kind: ContributionKind;
   transactionId: string | null;
+  isReversed: boolean;
   amount: number;
   description: string | null;
   contributedAt: string;
@@ -48,5 +56,10 @@ export interface GoalContributionsResponseDto {
 
 export interface CreateGoalContributionResultDto {
   contribution: GoalContributionDto;
+  goal: GoalSummaryDto;
+}
+
+export interface ReverseGoalContributionResultDto {
+  reversal: GoalContributionDto;
   goal: GoalSummaryDto;
 }

@@ -5,6 +5,7 @@ import { format, isValid, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
   ArrowDownLeft,
+  ArrowLeftRight,
   ArrowUpRight,
   CalendarDays,
   Check,
@@ -38,6 +39,7 @@ import type { TransactionDto } from "@/services/transactions.service";
 interface TransactionDetailDialogProps {
   transaction: TransactionDto | null;
   account: AccountDto | null;
+  destinationAccount?: AccountDto | null;
   category: CategoryDto | null;
   hideValues: boolean;
   open: boolean;
@@ -56,6 +58,7 @@ function formatLongTransactionDate(dateString: string): string {
 export function TransactionDetailDialog({
   transaction,
   account,
+  destinationAccount = null,
   category,
   hideValues,
   open,
@@ -67,6 +70,7 @@ export function TransactionDetailDialog({
   if (!transaction) return null;
 
   const isIncome = transaction.type === "INCOME";
+  const isTransfer = transaction.type === "TRANSFER";
   const isPending = transaction.status === "PENDING";
   const statusMeta = TRANSACTION_STATUS_META[transaction.status];
   const categoryName = category?.name ?? "Sem categoria";
@@ -87,17 +91,27 @@ export function TransactionDetailDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge
-              variant={isIncome ? "success" : "destructive"}
-              className="gap-1"
-            >
-              {isIncome ? (
-                <ArrowUpRight className="size-3" aria-hidden="true" />
-              ) : (
-                <ArrowDownLeft className="size-3" aria-hidden="true" />
-              )}
-              {isIncome ? "Receita (Entrada)" : "Despesa (Saída)"}
-            </Badge>
+            {isTransfer ? (
+              <Badge
+                variant="outline"
+                className="gap-1 border-[#015363]/30 bg-teal-500/12 text-[#015363] dark:border-[#00C7C4]/30 dark:text-[#00C7C4]"
+              >
+                <ArrowLeftRight className="size-3" aria-hidden="true" />
+                Transferência
+              </Badge>
+            ) : (
+              <Badge
+                variant={isIncome ? "success" : "destructive"}
+                className="gap-1"
+              >
+                {isIncome ? (
+                  <ArrowUpRight className="size-3" aria-hidden="true" />
+                ) : (
+                  <ArrowDownLeft className="size-3" aria-hidden="true" />
+                )}
+                {isIncome ? "Receita (Entrada)" : "Despesa (Saída)"}
+              </Badge>
+            )}
             <Badge variant={statusMeta.badgeVariant}>{statusMeta.label}</Badge>
             <RecurringOriginBadge
               recurringTransactionId={transaction.recurringTransactionId}
@@ -122,12 +136,14 @@ export function TransactionDetailDialog({
             <p
               className={cn(
                 "mt-1 text-2xl font-bold tracking-tight tabular-nums sm:text-3xl",
-                isIncome
-                  ? "text-emerald-600 dark:text-emerald-400"
-                  : "text-rose-600 dark:text-rose-400",
+                isTransfer
+                  ? "text-[#015363] dark:text-[#00C7C4]"
+                  : isIncome
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-rose-600 dark:text-rose-400",
               )}
             >
-              {isIncome ? "+" : "-"}{" "}
+              {isTransfer ? "" : isIncome ? "+ " : "- "}
               {formatDisplayCurrency(transaction.amount, hideValues)}
             </p>
           </div>
@@ -135,7 +151,9 @@ export function TransactionDetailDialog({
           {/* Metadados principais */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-border/80 bg-background/60 p-3">
-              <p className="text-xs font-medium text-muted-foreground">Conta</p>
+              <p className="text-xs font-medium text-muted-foreground">
+                {isTransfer ? "Conta de origem" : "Conta"}
+              </p>
               <div className="mt-1.5 flex items-center gap-2 text-sm font-medium text-foreground">
                 <span
                   className="size-2.5 shrink-0 rounded-full"
@@ -157,6 +175,35 @@ export function TransactionDetailDialog({
               ) : null}
             </div>
 
+            {isTransfer ? (
+              <div className="rounded-xl border border-border/80 bg-background/60 p-3">
+                <p className="text-xs font-medium text-muted-foreground">
+                  Conta de destino
+                </p>
+                <div className="mt-1.5 flex items-center gap-2 text-sm font-medium text-foreground">
+                  <span
+                    className="size-2.5 shrink-0 rounded-full"
+                    style={{
+                      backgroundColor: destinationAccount?.color ?? "#64748B",
+                    }}
+                    aria-hidden="true"
+                  />
+                  <Landmark
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">
+                    {destinationAccount?.name ?? "Conta removida"}
+                  </span>
+                </div>
+                {destinationAccount?.institution ? (
+                  <p className="mt-0.5 pl-4 text-xs text-muted-foreground">
+                    {destinationAccount.institution}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
             <div className="rounded-xl border border-border/80 bg-background/60 p-3">
               <p className="text-xs font-medium text-muted-foreground">
                 Categoria
@@ -171,7 +218,12 @@ export function TransactionDetailDialog({
               </div>
             </div>
 
-            <div className="rounded-xl border border-border/80 bg-background/60 p-3 sm:col-span-2">
+            <div
+              className={cn(
+                "rounded-xl border border-border/80 bg-background/60 p-3",
+                !isTransfer && "sm:col-span-2",
+              )}
+            >
               <p className="text-xs font-medium text-muted-foreground">
                 Data da transação
               </p>
@@ -235,7 +287,11 @@ export function TransactionDetailDialog({
                 className="w-full border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 sm:w-auto dark:text-emerald-300"
               >
                 <Check className="size-4" aria-hidden="true" />
-                {isIncome ? "Confirmar receita" : "Confirmar despesa"}
+                {isTransfer
+                  ? "Confirmar transferência"
+                  : isIncome
+                    ? "Confirmar receita"
+                    : "Confirmar despesa"}
               </Button>
             ) : null}
             <Button

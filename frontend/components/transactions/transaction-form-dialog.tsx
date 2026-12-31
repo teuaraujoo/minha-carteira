@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight } from "lucide-react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import toast from "react-hot-toast";
 import { z } from "zod";
@@ -42,35 +42,68 @@ function parsePositiveCurrencyInput(raw: string): number {
   return parseCurrencyInput(raw);
 }
 
-const transactionFormSchema = z.object({
-  kind: z.enum(["INCOME", "EXPENSE"]),
-  description: z
-    .string()
-    .trim()
-    .min(2, "Informe uma descrição com pelo menos 2 caracteres.")
-    .max(80, "A descrição deve ter no máximo 80 caracteres."),
-  amountText: z
-    .string()
-    .trim()
-    .min(1, "Informe o valor da transação.")
-    .refine(
-      (value) => {
-        const parsed = parsePositiveCurrencyInput(value);
-        return Number.isFinite(parsed) && parsed > 0;
-      },
-      {
-        message: "Informe um valor maior que zero (ex.: 250,00).",
-      },
-    ),
-  occurredAt: z.string().trim().min(1, "Informe a data da transação."),
-  accountId: z.string().trim().min(1, "Selecione uma conta."),
-  categoryId: z.string().trim(),
-  status: z.enum(["CONFIRMED", "PENDING"]),
-  notes: z
-    .string()
-    .trim()
-    .max(500, "A observação deve ter no máximo 500 caracteres."),
-});
+function findDefaultTransferCategoryId(
+  categories: CategoryDto[],
+): string | null {
+  const activeMatch = categories.find(
+    (item) =>
+      item.status === "ACTIVE" &&
+      item.name.trim().toLowerCase() === "transferências",
+  );
+  return activeMatch?.id ?? null;
+}
+
+const transactionFormSchema = z
+  .object({
+    kind: z.enum(["INCOME", "EXPENSE", "TRANSFER"]),
+    description: z
+      .string()
+      .trim()
+      .min(2, "Informe uma descrição com pelo menos 2 caracteres.")
+      .max(80, "A descrição deve ter no máximo 80 caracteres."),
+    amountText: z
+      .string()
+      .trim()
+      .min(1, "Informe o valor da transação.")
+      .refine(
+        (value) => {
+          const parsed = parsePositiveCurrencyInput(value);
+          return Number.isFinite(parsed) && parsed > 0;
+        },
+        {
+          message: "Informe um valor maior que zero (ex.: 250,00).",
+        },
+      ),
+    occurredAt: z.string().trim().min(1, "Informe a data da transação."),
+    accountId: z.string().trim().min(1, "Selecione uma conta."),
+    destinationAccountId: z.string().trim(),
+    categoryId: z.string().trim(),
+    status: z.enum(["CONFIRMED", "PENDING"]),
+    notes: z
+      .string()
+      .trim()
+      .max(500, "A observação deve ter no máximo 500 caracteres."),
+  })
+  .superRefine((values, context) => {
+    if (values.kind !== "TRANSFER") return;
+
+    if (!values.destinationAccountId) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["destinationAccountId"],
+        message: "Selecione a conta de destino.",
+      });
+      return;
+    }
+
+    if (values.destinationAccountId === values.accountId) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["destinationAccountId"],
+        message: "A conta de destino deve ser diferente da conta de origem.",
+      });
+    }
+  });
 
 type TransactionFormValues = z.infer<typeof transactionFormSchema>;
 
@@ -105,8 +138,18 @@ function buildDefaultValues(
   const defaultAccountId = hasPreferredAccount
     ? preferredAccountId!
     : (activeAccounts[0]?.id ?? accounts[0]?.id ?? "");
+  const defaultDestinationAccountId =
+    kind === "TRANSFER"
+      ? (activeAccounts.find((item) => item.id !== defaultAccountId)?.id ??
+        accounts.find((item) => item.id !== defaultAccountId)?.id ??
+        "")
+      : "";
   const activeCategories = categories.filter((item) => item.status === "ACTIVE");
-  const defaultCategoryId = activeCategories[0]?.id ?? "NONE";
+  const transferCategoryId = findDefaultTransferCategoryId(categories);
+  const defaultCategoryId =
+    kind === "TRANSFER" && transferCategoryId
+      ? transferCategoryId
+      : (activeCategories[0]?.id ?? "NONE");
 
   return {
     kind,
@@ -114,6 +157,7 @@ function buildDefaultValues(
     amountText: "",
     occurredAt: getTodayIsoDate(),
     accountId: defaultAccountId,
+    destinationAccountId: defaultDestinationAccountId,
     categoryId: defaultCategoryId,
     status: "CONFIRMED",
     notes: "",
@@ -191,8 +235,16 @@ export function TransactionFormDialog({
 
   const selectedKind = useWatch({ control, name: "kind" }) ?? defaultKind;
   const selectedAccountId = useWatch({ control, name: "accountId" }) ?? "";
+  const selectedDestinationAccountId =
+    useWatch({ control, name: "destinationAccountId" }) ?? "";
   const selectedCategoryId = useWatch({ control, name: "categoryId" }) ?? "NONE";
   const selectedStatus = useWatch({ control, name: "status" }) ?? "CONFIRMED";
+
+  const selectableDestinationAccounts = useMemo(
+    () =>
+      selectableAccounts.filter((account) => account.id !== selectedAccountId),
+    [selectableAccounts, selectedAccountId],
+  );
 
   const accountItemsRecord = useMemo(
     () =>
@@ -200,6 +252,17 @@ export function TransactionFormDialog({
         selectableAccounts.map((account) => [account.id, account.name]),
       ),
     [selectableAccounts],
+  );
+
+  const destinationAccountItemsRecord = useMemo(
+    () =>
+      Object.fromEntries(
+        selectableDestinationAccounts.map((account) => [
+          account.id,
+          account.name,
+        ]),
+      ),
+    [selectableDestinationAccounts],
   );
 
   const categoryItemsRecord = useMemo(
@@ -220,8 +283,38 @@ export function TransactionFormDialog({
     [],
   );
 
+  const transferCategoryId = useMemo(
+    () => findDefaultTransferCategoryId(categories),
+    [categories],
+  );
+
   const handleKindChange = (nextKind: TransactionKind) => {
     setValue("kind", nextKind, { shouldValidate: true });
+    if (nextKind === "TRANSFER") {
+      if (
+        !selectedDestinationAccountId ||
+        selectedDestinationAccountId === selectedAccountId
+      ) {
+        const nextDestination =
+          selectableAccounts.find((item) => item.id !== selectedAccountId)?.id ??
+          "";
+        setValue("destinationAccountId", nextDestination, {
+          shouldValidate: true,
+        });
+      }
+      if (transferCategoryId) {
+        setValue("categoryId", transferCategoryId, { shouldValidate: true });
+      }
+      return;
+    }
+
+    setValue("destinationAccountId", "", { shouldValidate: false });
+    if (transferCategoryId && selectedCategoryId === transferCategoryId) {
+      const fallbackCategoryId =
+        selectableCategories.find((item) => item.id !== transferCategoryId)
+          ?.id ?? "NONE";
+      setValue("categoryId", fallbackCategoryId, { shouldValidate: true });
+    }
   };
 
   const onSubmit = async (values: TransactionFormValues) => {
@@ -229,6 +322,8 @@ export function TransactionFormDialog({
     try {
       const created = await transactionsService.createTransaction({
         accountId: values.accountId,
+        destinationAccountId:
+          values.kind === "TRANSFER" ? values.destinationAccountId : undefined,
         categoryId:
           values.categoryId && values.categoryId !== "NONE"
             ? values.categoryId
@@ -242,9 +337,11 @@ export function TransactionFormDialog({
       });
 
       toast.success(
-        values.kind === "INCOME"
-          ? "Receita lançada com sucesso."
-          : "Despesa lançada com sucesso.",
+        values.kind === "TRANSFER"
+          ? "Transferência lançada com sucesso."
+          : values.kind === "INCOME"
+            ? "Receita lançada com sucesso."
+            : "Despesa lançada com sucesso.",
       );
       onSaved?.(created);
       onOpenChange(false);
@@ -259,18 +356,25 @@ export function TransactionFormDialog({
   };
 
   const isIncome = selectedKind === "INCOME";
+  const isTransfer = selectedKind === "TRANSFER";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>
-            {isIncome ? "Lançar receita" : "Lançar despesa"}
+            {isTransfer
+              ? "Nova transferência"
+              : isIncome
+                ? "Lançar receita"
+                : "Lançar despesa"}
           </DialogTitle>
           <DialogDescription>
-            {isIncome
-              ? "Registre uma entrada financeira com status confirmado ou pendente."
-              : "Registre uma saída financeira vinculada a uma conta e categoria."}
+            {isTransfer
+              ? "Movimente valores entre duas contas financeiras com lançamento confirmado ou agendado."
+              : isIncome
+                ? "Registre uma entrada financeira com status confirmado ou pendente."
+                : "Registre uma saída financeira vinculada a uma conta e categoria."}
           </DialogDescription>
         </DialogHeader>
 
@@ -279,14 +383,14 @@ export function TransactionFormDialog({
           <div
             role="group"
             aria-label="Tipo de transação"
-            className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-muted/50 p-1"
+            className="grid grid-cols-3 gap-1.5 rounded-xl border border-border bg-muted/50 p-1 sm:gap-2"
           >
             <button
               type="button"
               onClick={() => handleKindChange("INCOME")}
               aria-pressed={isIncome}
               className={cn(
-                "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium transition-colors sm:gap-2 sm:px-3 sm:text-sm",
+                "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium transition-colors sm:px-3 sm:text-sm",
                 "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                 isIncome
                   ? "bg-emerald-600 text-white shadow-xs dark:bg-emerald-500"
@@ -294,27 +398,39 @@ export function TransactionFormDialog({
               )}
             >
               <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
-              <span>
-                Receita <span className="hidden sm:inline">(Entrada)</span>
-              </span>
+              <span>Receita</span>
             </button>
 
             <button
               type="button"
               onClick={() => handleKindChange("EXPENSE")}
-              aria-pressed={!isIncome}
+              aria-pressed={selectedKind === "EXPENSE"}
               className={cn(
-                "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium transition-colors sm:gap-2 sm:px-3 sm:text-sm",
+                "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium transition-colors sm:px-3 sm:text-sm",
                 "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                !isIncome
+                selectedKind === "EXPENSE"
                   ? "bg-rose-600 text-white shadow-xs dark:bg-rose-500"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
               <ArrowDownLeft className="size-4 shrink-0" aria-hidden="true" />
-              <span>
-                Despesa <span className="hidden sm:inline">(Saída)</span>
-              </span>
+              <span>Despesa</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleKindChange("TRANSFER")}
+              aria-pressed={isTransfer}
+              className={cn(
+                "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium transition-colors sm:px-3 sm:text-sm",
+                "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                isTransfer
+                  ? "bg-[#015363] text-white shadow-xs dark:bg-[#00C7C4] dark:text-[#07111E]"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <ArrowLeftRight className="size-4 shrink-0" aria-hidden="true" />
+              <span>Transferência</span>
             </button>
           </div>
 
@@ -324,9 +440,11 @@ export function TransactionFormDialog({
             <Input
               id={descriptionId}
               placeholder={
-                isIncome
-                  ? "Ex.: Salário mensal, Freela redesign..."
-                  : "Ex.: Supermercado, Aluguel, Assinatura..."
+                isTransfer
+                  ? "Ex.: Reserva mensal, Aplicação CDB, Pix..."
+                  : isIncome
+                    ? "Ex.: Salário mensal, Freela redesign..."
+                    : "Ex.: Supermercado, Aluguel, Assinatura..."
               }
               aria-invalid={Boolean(errors.description)}
               aria-describedby={
@@ -389,20 +507,34 @@ export function TransactionFormDialog({
             </div>
           </div>
 
-          {/* Conta e Categoria */}
+          {/* Conta(s) e Categoria */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label>Conta</Label>
+              <Label>{isTransfer ? "Conta de origem" : "Conta"}</Label>
               <Select
                 value={selectedAccountId}
                 items={accountItemsRecord}
                 onValueChange={(value) => {
                   if (typeof value === "string") {
                     setValue("accountId", value, { shouldValidate: true });
+                    if (isTransfer && value === selectedDestinationAccountId) {
+                      const nextDestination =
+                        selectableAccounts.find((item) => item.id !== value)
+                          ?.id ?? "";
+                      setValue("destinationAccountId", nextDestination, {
+                        shouldValidate: true,
+                      });
+                    }
                   }
                 }}
               >
-                <SelectTrigger aria-label="Selecionar conta">
+                <SelectTrigger
+                  aria-label={
+                    isTransfer
+                      ? "Selecionar conta de origem"
+                      : "Selecionar conta"
+                  }
+                >
                   <SelectValue placeholder="Selecione uma conta" />
                 </SelectTrigger>
                 <SelectContent>
@@ -419,6 +551,43 @@ export function TransactionFormDialog({
                 </p>
               ) : null}
             </div>
+
+            {isTransfer ? (
+              <div className="space-y-1.5">
+                <Label>Conta de destino</Label>
+                <Select
+                  value={selectedDestinationAccountId}
+                  items={destinationAccountItemsRecord}
+                  onValueChange={(value) => {
+                    if (typeof value === "string") {
+                      setValue("destinationAccountId", value, {
+                        shouldValidate: true,
+                      });
+                    }
+                  }}
+                >
+                  <SelectTrigger aria-label="Selecionar conta de destino">
+                    <SelectValue placeholder="Selecione a conta de destino" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {selectableDestinationAccounts.map((account) => (
+                      <SelectItem key={account.id} value={account.id}>
+                        {account.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {errors.destinationAccountId ? (
+                  <p className="text-xs text-destructive">
+                    {errors.destinationAccountId.message}
+                  </p>
+                ) : selectableDestinationAccounts.length === 0 ? (
+                  <p className="text-xs text-amber-600 dark:text-amber-400">
+                    Cadastre ao menos outra conta ativa para transferir.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
 
             <div className="space-y-1.5">
               <Label>Categoria</Label>
@@ -449,28 +618,28 @@ export function TransactionFormDialog({
                 </p>
               ) : null}
             </div>
-          </div>
 
-          {/* Status */}
-          <div className="space-y-1.5">
-            <Label>Status</Label>
-            <Select
-              value={selectedStatus}
-              items={statusItemsRecord}
-              onValueChange={(value) => {
-                if (value === "CONFIRMED" || value === "PENDING") {
-                  setValue("status", value, { shouldValidate: true });
-                }
-              }}
-            >
-              <SelectTrigger aria-label="Selecionar status">
-                <SelectValue placeholder="Selecione o status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="CONFIRMED">Confirmada</SelectItem>
-                <SelectItem value="PENDING">Pendente</SelectItem>
-              </SelectContent>
-            </Select>
+            {/* Status */}
+            <div className={cn("space-y-1.5", !isTransfer && "sm:col-span-2")}>
+              <Label>Status</Label>
+              <Select
+                value={selectedStatus}
+                items={statusItemsRecord}
+                onValueChange={(value) => {
+                  if (value === "CONFIRMED" || value === "PENDING") {
+                    setValue("status", value, { shouldValidate: true });
+                  }
+                }}
+              >
+                <SelectTrigger aria-label="Selecionar status">
+                  <SelectValue placeholder="Selecione o status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="CONFIRMED">Confirmada</SelectItem>
+                  <SelectItem value="PENDING">Pendente</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           {/* Observação (notes) */}
@@ -511,7 +680,11 @@ export function TransactionFormDialog({
               loading={isSubmitting}
               loadingText="Salvando..."
             >
-              {isIncome ? "Salvar receita" : "Salvar despesa"}
+              {isTransfer
+                ? "Salvar transferência"
+                : isIncome
+                  ? "Salvar receita"
+                  : "Salvar despesa"}
             </Button>
           </DialogFooter>
         </form>

@@ -10,6 +10,7 @@ import type { TransactionListSummary } from "../../domain/interfaces/transaction
 export interface CreateTransactionDto {
   userId: string;
   accountId: string;
+  destinationAccountId?: string | null | undefined;
   categoryId?: string | null | undefined;
   description: string;
   amount: number;
@@ -79,6 +80,7 @@ export interface TransactionDeletionImpactDto {
 export interface TransactionResponseDto {
   id: string;
   accountId: string;
+  destinationAccountId: string | null;
   categoryId: string | null;
   recurringTransactionId: string | null;
   recurrenceOccurrenceDate: string | null;

@@ -11,6 +11,7 @@ export interface RecurringTransactionProps {
   id: string;
   userId: string;
   accountId: string | null;
+  destinationAccountId?: string | null | undefined;
   categoryId: string | null;
   name: string;
   description: string | null;
@@ -32,6 +33,7 @@ export interface CreateRecurringTransactionProps {
   id?: string | undefined;
   userId: string;
   accountId: string;
+  destinationAccountId?: string | null | undefined;
   categoryId?: string | null | undefined;
   name: string;
   description?: string | null | undefined;
@@ -46,6 +48,7 @@ export interface CreateRecurringTransactionProps {
 
 export interface UpdateRecurringTransactionDetailsProps {
   accountId?: string | undefined;
+  destinationAccountId?: string | null | undefined;
   categoryId?: string | null | undefined;
   name?: string | undefined;
   description?: string | null | undefined;

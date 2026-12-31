@@ -352,15 +352,30 @@ export class NotificationsService {
     const formattedDate = formatCivilDateBr(params.occurrenceDate);
     const formattedAmount = formatMoneyBrl(params.totalAmount);
     const isSingle = params.count === 1;
+    const isTransfer = params.type === "TRANSFER";
+
+    const title = isTransfer
+      ? isSingle
+        ? "Transferência recorrente gerada"
+        : "Transferências recorrentes geradas"
+      : isSingle
+        ? "Lançamento recorrente gerado"
+        : "Lançamentos recorrentes gerados";
+
+    const message = isTransfer
+      ? isSingle
+        ? `A transferência "${params.recurringName}" (${formattedDate}) foi lançada como pendente no valor de ${formattedAmount}.`
+        : `${params.count} ocorrências da transferência "${params.recurringName}" (até ${formattedDate}) foram lançadas como pendentes (${formattedAmount}).`
+      : isSingle
+        ? `"${params.recurringName}" (${formattedDate}) foi lançado como pendente no valor de ${formattedAmount}.`
+        : `${params.count} ocorrências de "${params.recurringName}" (até ${formattedDate}) foram lançadas como pendentes (${formattedAmount}).`;
 
     await this.emit({
       userId: params.userId,
       category: NotificationCategory.FINANCE,
       type: NotificationType.RECURRING_TRANSACTION_GENERATED,
-      title: isSingle ? "Lançamento recorrente gerado" : "Lançamentos recorrentes gerados",
-      message: isSingle
-        ? `"${params.recurringName}" (${formattedDate}) foi lançado como pendente no valor de ${formattedAmount}.`
-        : `${params.count} ocorrências de "${params.recurringName}" (até ${formattedDate}) foram lançadas como pendentes (${formattedAmount}).`,
+      title,
+      message,
       actionUrl: "/transactions",
       dedupeKey: `recurring-generated:${params.recurringTransactionId}:${params.occurrenceDate}`,
       metadata: {

@@ -3,6 +3,7 @@
 import { createElement } from "react";
 import {
   ArrowDownLeft,
+  ArrowLeftRight,
   ArrowUpRight,
   CalendarClock,
   Pencil,
@@ -119,11 +120,15 @@ export function RecurringTransactionsGrid({
       <ul className="grid grid-cols-1 gap-4 @[640px]:grid-cols-2 @[1060px]:grid-cols-3">
         {recurringTransactions.map((item) => {
         const isIncome = item.type === "INCOME";
+        const isTransfer = item.type === "TRANSFER";
         const isActive = item.status === "ACTIVE";
         const isClosed = item.status === "CLOSED";
         const statusMeta = RECURRING_STATUS_META[item.status];
         const account = item.accountId
           ? accountsById.get(item.accountId)
+          : undefined;
+        const destinationAccount = item.destinationAccountId
+          ? accountsById.get(item.destinationAccountId)
           : undefined;
         const category = item.categoryId
           ? categoriesById.get(item.categoryId)
@@ -133,6 +138,10 @@ export function RecurringTransactionsGrid({
         const isTogglingStatus = pendingStatusId === item.id;
         const isProcessingNow = pendingProcessNowId === item.id;
         const hasActiveAccount = Boolean(account && account.status === "ACTIVE");
+        const hasActiveDestination =
+          !isTransfer ||
+          Boolean(destinationAccount && destinationAccount.status === "ACTIVE");
+        const canProcessNow = hasActiveAccount && hasActiveDestination;
 
         return (
           <li key={item.id} className="min-w-0">
@@ -144,12 +153,16 @@ export function RecurringTransactionsGrid({
                     <span
                       className={cn(
                         "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl",
-                        isIncome
-                          ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
-                          : "bg-rose-500/12 text-rose-600 dark:text-rose-400",
+                        isTransfer
+                          ? "bg-teal-500/12 text-[#015363] dark:text-[#00C7C4]"
+                          : isIncome
+                            ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                            : "bg-rose-500/12 text-rose-600 dark:text-rose-400",
                       )}
                     >
-                      {isIncome ? (
+                      {isTransfer ? (
+                        <ArrowLeftRight className="size-4" aria-hidden="true" />
+                      ) : isIncome ? (
                         <ArrowUpRight className="size-4" aria-hidden="true" />
                       ) : (
                         <ArrowDownLeft className="size-4" aria-hidden="true" />
@@ -175,6 +188,22 @@ export function RecurringTransactionsGrid({
                         <span className="truncate">
                           {account?.name ?? "Conta removida"}
                         </span>
+                        {isTransfer ? (
+                          <>
+                            <span aria-hidden="true">→</span>
+                            <span
+                              className="size-2 shrink-0 rounded-full"
+                              style={{
+                                backgroundColor:
+                                  destinationAccount?.color ?? "#64748B",
+                              }}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">
+                              {destinationAccount?.name ?? "Conta removida"}
+                            </span>
+                          </>
+                        ) : null}
                       </div>
                     </div>
                   </div>
@@ -189,12 +218,14 @@ export function RecurringTransactionsGrid({
                   <p
                     className={cn(
                       "text-xl font-bold tracking-tight tabular-nums",
-                      isIncome
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : "text-rose-600 dark:text-rose-400",
+                      isTransfer
+                        ? "text-[#015363] dark:text-[#00C7C4]"
+                        : isIncome
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-rose-600 dark:text-rose-400",
                     )}
                   >
-                    {isIncome ? "+" : "-"}{" "}
+                    {isTransfer ? "" : isIncome ? "+ " : "- "}
                     {formatDisplayCurrency(item.amount, hideValues)}
                   </p>
 
@@ -292,12 +323,14 @@ export function RecurringTransactionsGrid({
                         <Button
                           type="button"
                           size="sm"
-                          disabled={!hasActiveAccount || isProcessingNow}
+                          disabled={!canProcessNow || isProcessingNow}
                           onClick={() => onProcessNow(item)}
                           title={
-                            hasActiveAccount
+                            canProcessNow
                               ? "Processar ocorrência atual agora"
-                              : "Vincule uma conta ativa para processar"
+                              : isTransfer
+                                ? "Vincule contas de origem e destino ativas para processar"
+                                : "Vincule uma conta ativa para processar"
                           }
                           aria-label={`Processar agora recorrência ${item.name}`}
                         >

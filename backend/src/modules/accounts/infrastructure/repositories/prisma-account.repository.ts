@@ -169,10 +169,10 @@ export class PrismaAccountRepository implements IAccountRepository {
         client: Partial<Pick<PrismaClient, "account" | "recurringTransaction">>,
       ): Promise<boolean> => {
         if (client.recurringTransaction) {
-          // Desativa recorrências ativas vinculadas à conta antes da exclusão física.
+          // Desativa recorrências ativas vinculadas à conta (como origem ou destino) antes da exclusão física.
           await client.recurringTransaction.updateMany({
             where: {
-              accountId: id,
+              OR: [{ accountId: id }, { destinationAccountId: id }],
               userId,
               deletedAt: null,
               status: PrismaRecurringTransactionStatus.ACTIVE,
@@ -180,11 +180,10 @@ export class PrismaAccountRepository implements IAccountRepository {
             data: {
               status: PrismaRecurringTransactionStatus.INACTIVE,
               inactivatedAt: now,
-              accountId: null,
               updatedAt: now,
             },
           });
-          // Limpa referências remanescentes (inativas ou excluídas logicamente).
+          // Limpa referências remanescentes de conta de origem e de destino.
           await client.recurringTransaction.updateMany({
             where: {
               accountId: id,
@@ -192,6 +191,15 @@ export class PrismaAccountRepository implements IAccountRepository {
             },
             data: {
               accountId: null,
+            },
+          });
+          await client.recurringTransaction.updateMany({
+            where: {
+              destinationAccountId: id,
+              userId,
+            },
+            data: {
+              destinationAccountId: null,
             },
           });
         }
@@ -213,7 +221,7 @@ export class PrismaAccountRepository implements IAccountRepository {
     }
   }
 
-  /** Retorna a contagem de transações não excluídas vinculadas à conta financeira. */
+  /** Retorna a contagem de transações não excluídas vinculadas à conta (origem ou destino). */
   async countLinkedTransactions(accountId: string, userId: string): Promise<number> {
     const transactionDelegate = (
       this.prisma as Partial<Pick<PrismaClient, "transaction">>
@@ -221,7 +229,7 @@ export class PrismaAccountRepository implements IAccountRepository {
     if (!transactionDelegate) return 0;
     return transactionDelegate.count({
       where: {
-        accountId,
+        OR: [{ accountId }, { destinationAccountId: accountId }],
         userId,
         deletedAt: null,
       },
@@ -252,7 +260,7 @@ export class PrismaAccountRepository implements IAccountRepository {
     const [confirmedRows, pendingRows] = await Promise.all([
       delegates.transaction.findMany({
         where: {
-          accountId: query.accountId,
+          OR: [{ accountId: query.accountId }, { destinationAccountId: query.accountId }],
           userId: query.userId,
           deletedAt: null,
           status: "CONFIRMED",
@@ -267,7 +275,7 @@ export class PrismaAccountRepository implements IAccountRepository {
       }),
       delegates.transaction.findMany({
         where: {
-          accountId: query.accountId,
+          OR: [{ accountId: query.accountId }, { destinationAccountId: query.accountId }],
           userId: query.userId,
           deletedAt: null,
           status: "PENDING",
@@ -288,6 +296,7 @@ export class PrismaAccountRepository implements IAccountRepository {
     let targetExpense = 0;
 
     for (const row of confirmedRows) {
+      if (row.type !== "INCOME" && row.type !== "EXPENSE") continue;
       const numericAmount = decimalToNumber(row.amount);
       const txDate = row.transactionDate instanceof Date ? row.transactionDate : new Date(row.transactionDate);
       const rowMonthKey = formatMonthKey(txDate.getUTCFullYear(), txDate.getUTCMonth() + 1);
@@ -296,7 +305,7 @@ export class PrismaAccountRepository implements IAccountRepository {
       if (slot) {
         if (row.type === "INCOME") {
           slot.income = roundCurrency(slot.income + numericAmount);
-        } else {
+        } else if (row.type === "EXPENSE") {
           slot.expense = roundCurrency(slot.expense + numericAmount);
         }
       }
@@ -304,7 +313,7 @@ export class PrismaAccountRepository implements IAccountRepository {
       if (txDate >= monthStart && txDate < nextMonthStart) {
         if (row.type === "INCOME") {
           targetIncome = roundCurrency(targetIncome + numericAmount);
-        } else {
+        } else if (row.type === "EXPENSE") {
           targetExpense = roundCurrency(targetExpense + numericAmount);
           const categoryKey = row.categoryId ?? null;
           expenseByCategory.set(
@@ -321,7 +330,7 @@ export class PrismaAccountRepository implements IAccountRepository {
       const numericAmount = decimalToNumber(row.amount);
       if (row.type === "INCOME") {
         pendingIncome = roundCurrency(pendingIncome + numericAmount);
-      } else {
+      } else if (row.type === "EXPENSE") {
         pendingExpense = roundCurrency(pendingExpense + numericAmount);
       }
     }

@@ -50,6 +50,8 @@ export interface DashboardTransactionItemRecord {
   transactionDate: string;
   accountId: string;
   accountName: string;
+  destinationAccountId?: string | null | undefined;
+  destinationAccountName?: string | null | undefined;
   categoryId: string | null;
   categoryName: string | null;
   categoryColor: string | null;

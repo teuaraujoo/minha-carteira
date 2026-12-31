@@ -2,7 +2,7 @@
 
 import { apiRequest } from "@/services/api-client";
 
-export type TransactionKind = "INCOME" | "EXPENSE";
+export type TransactionKind = "INCOME" | "EXPENSE" | "TRANSFER";
 export type TransactionStatus = "CONFIRMED" | "PENDING";
 export type TransactionSortBy = "transactionDate" | "amount" | "createdAt";
 export type SortOrder = "asc" | "desc";
@@ -30,6 +30,7 @@ export interface TransactionDeletionImpactDto {
 export interface TransactionDto {
   id: string;
   accountId: string;
+  destinationAccountId: string | null;
   categoryId: string | null;
   recurringTransactionId: string | null;
   recurrenceOccurrenceDate: string | null;
@@ -72,6 +73,7 @@ export interface ListTransactionsParams {
 
 export interface CreateTransactionPayload {
   accountId: string;
+  destinationAccountId?: string | null;
   categoryId?: string | null;
   description: string;
   amount: number;

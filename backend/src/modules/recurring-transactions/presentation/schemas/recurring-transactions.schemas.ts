@@ -50,6 +50,15 @@ const optionalCategoryIdSchema = z
     return value;
   });
 
+const optionalDestinationAccountIdSchema = z
+  .union([z.string().trim().uuid("ID da conta de destino inválido."), z.literal(""), z.null()])
+  .optional()
+  .transform((value) => {
+    if (value === undefined) return undefined;
+    if (value === null || value === "") return null;
+    return value;
+  });
+
 const optionalDescriptionSchema = z
   .union([
     z
@@ -104,7 +113,7 @@ const recurringIntervalSchema = z
   );
 
 const transactionTypeSchema = z.enum(
-  [TransactionType.INCOME, TransactionType.EXPENSE] as const,
+  [TransactionType.INCOME, TransactionType.EXPENSE, TransactionType.TRANSFER] as const,
   { error: "Tipo da recorrência inválido." },
 );
 
@@ -125,6 +134,7 @@ export const recurringIdParamSchema = z.object({
 export const createRecurringTransactionSchema = z
   .object({
     accountId: z.string().trim().uuid("ID da conta inválido."),
+    destinationAccountId: optionalDestinationAccountIdSchema,
     categoryId: optionalCategoryIdSchema,
     name: recurringNameSchema,
     description: optionalDescriptionSchema,
@@ -136,14 +146,47 @@ export const createRecurringTransactionSchema = z
     endDate: optionalNullableCivilDateSchema,
   })
   .strict()
-  .refine((data) => !data.endDate || data.endDate >= data.startDate, {
-    message: "A data final não pode ser anterior à data de início.",
-    path: ["endDate"],
+  .superRefine((data, ctx) => {
+    if (data.endDate && data.endDate < data.startDate) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["endDate"],
+        message: "A data final não pode ser anterior à data de início.",
+      });
+    }
+
+    if (data.type === TransactionType.TRANSFER) {
+      if (!data.destinationAccountId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["destinationAccountId"],
+          message: "A conta de destino é obrigatória para transferências recorrentes.",
+        });
+        return;
+      }
+      if (data.destinationAccountId === data.accountId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["destinationAccountId"],
+          message: "A conta de destino deve ser diferente da conta de origem.",
+        });
+      }
+      return;
+    }
+
+    if (data.destinationAccountId !== undefined && data.destinationAccountId !== null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["destinationAccountId"],
+        message: "A conta de destino só pode ser informada em transferências recorrentes.",
+      });
+    }
   });
 
 export const updateRecurringTransactionSchema = z
   .object({
     accountId: z.string().trim().uuid("ID da conta inválido.").optional(),
+    destinationAccountId: optionalDestinationAccountIdSchema,
     categoryId: optionalCategoryIdSchema,
     name: recurringNameSchema.optional(),
     description: optionalDescriptionSchema,
@@ -159,6 +202,7 @@ export const updateRecurringTransactionSchema = z
   .refine(
     (data) =>
       data.accountId !== undefined ||
+      data.destinationAccountId !== undefined ||
       data.categoryId !== undefined ||
       data.name !== undefined ||
       data.description !== undefined ||
@@ -191,6 +235,37 @@ export const updateRecurringTransactionSchema = z
         code: z.ZodIssueCode.custom,
         path: ["nextRunDate"],
         message: "A próxima ocorrência não pode ser posterior à data final.",
+      });
+    }
+    if (data.type === TransactionType.TRANSFER && data.destinationAccountId === null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["destinationAccountId"],
+        message: "A conta de destino é obrigatória para transferências recorrentes.",
+      });
+    }
+    if (
+      data.type !== undefined &&
+      data.type !== TransactionType.TRANSFER &&
+      data.destinationAccountId !== undefined &&
+      data.destinationAccountId !== null
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["destinationAccountId"],
+        message: "A conta de destino só pode ser informada em transferências recorrentes.",
+      });
+    }
+    if (
+      data.accountId !== undefined &&
+      data.destinationAccountId !== undefined &&
+      data.destinationAccountId !== null &&
+      data.accountId === data.destinationAccountId
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["destinationAccountId"],
+        message: "A conta de destino deve ser diferente da conta de origem.",
       });
     }
   });

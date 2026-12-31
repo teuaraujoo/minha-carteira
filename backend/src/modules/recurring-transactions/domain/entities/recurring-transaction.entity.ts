@@ -50,6 +50,7 @@ export class RecurringTransaction {
   private readonly recurringId: string;
   private readonly recurringUserId: string;
   private recurringAccountId: string | null;
+  private recurringDestinationAccountId: string | null;
   private recurringCategoryId: string | null;
   private recurringName: string;
   private recurringDescription: string | null;
@@ -70,6 +71,10 @@ export class RecurringTransaction {
     this.recurringId = validateRequiredText(props.id, "ID da recorrência");
     this.recurringUserId = validateRequiredText(props.userId, "ID do usuário");
     this.recurringAccountId = normalizeOptionalText(props.accountId, "ID da conta");
+    this.recurringDestinationAccountId = normalizeOptionalText(
+      props.destinationAccountId,
+      "ID da conta de destino",
+    );
     this.recurringCategoryId = normalizeOptionalText(props.categoryId, "ID da categoria");
     this.recurringName = validateRecurringName(props.name);
     this.recurringDescription = normalizeOptionalDescription(props.description);
@@ -118,6 +123,25 @@ export class RecurringTransaction {
     if (this.recurringStatus === RecurringTransactionStatus.ACTIVE && this.recurringAccountId === null) {
       throw new TypeError("Recorrência ativa deve possuir uma conta vinculada.");
     }
+    if (this.recurringType === TransactionType.TRANSFER) {
+      if (
+        this.recurringStatus === RecurringTransactionStatus.ACTIVE &&
+        this.recurringDestinationAccountId === null
+      ) {
+        throw new TypeError("Recorrência ativa de transferência deve possuir conta de destino.");
+      }
+      if (
+        this.recurringDestinationAccountId !== null &&
+        this.recurringAccountId !== null &&
+        this.recurringDestinationAccountId === this.recurringAccountId
+      ) {
+        throw new TypeError("A conta de destino deve ser diferente da conta de origem.");
+      }
+    } else if (this.recurringDestinationAccountId !== null) {
+      throw new TypeError(
+        "A conta de destino só pode ser informada em recorrências de transferência.",
+      );
+    }
   }
 
   static create(props: CreateRecurringTransactionProps): RecurringTransaction {
@@ -129,6 +153,7 @@ export class RecurringTransaction {
       id: props.id ?? randomUUID(),
       userId: props.userId,
       accountId,
+      destinationAccountId: props.destinationAccountId ?? null,
       categoryId: props.categoryId ?? null,
       name: props.name,
       description: props.description ?? null,
@@ -150,6 +175,7 @@ export class RecurringTransaction {
   get id(): string { return this.recurringId; }
   get userId(): string { return this.recurringUserId; }
   get accountId(): string | null { return this.recurringAccountId; }
+  get destinationAccountId(): string | null { return this.recurringDestinationAccountId; }
   get categoryId(): string | null { return this.recurringCategoryId; }
   get name(): string { return this.recurringName; }
   get description(): string | null { return this.recurringDescription; }
@@ -241,7 +267,37 @@ export class RecurringTransaction {
 
     assertDateOrderInvariants(nextStartDate, nextEndDate, nextRunDate);
 
+    let nextDestinationAccountId: string | null;
+    if (nextType !== TransactionType.TRANSFER) {
+      if (props.destinationAccountId !== undefined && props.destinationAccountId !== null) {
+        throw new TypeError(
+          "A conta de destino só pode ser informada em recorrências de transferência.",
+        );
+      }
+      nextDestinationAccountId = null;
+    } else {
+      nextDestinationAccountId =
+        props.destinationAccountId !== undefined
+          ? normalizeOptionalText(props.destinationAccountId, "ID da conta de destino")
+          : this.recurringDestinationAccountId;
+
+      if (
+        this.recurringStatus === RecurringTransactionStatus.ACTIVE &&
+        nextDestinationAccountId === null
+      ) {
+        throw new TypeError("A conta de destino é obrigatória para recorrências de transferência.");
+      }
+      if (
+        nextDestinationAccountId !== null &&
+        nextAccountId !== null &&
+        nextDestinationAccountId === nextAccountId
+      ) {
+        throw new TypeError("A conta de destino deve ser diferente da conta de origem.");
+      }
+    }
+
     this.recurringAccountId = nextAccountId;
+    this.recurringDestinationAccountId = nextDestinationAccountId;
     this.recurringCategoryId = nextCategoryId;
     this.recurringName = nextName;
     this.recurringDescription = nextDescription;
@@ -290,6 +346,14 @@ export class RecurringTransaction {
     }
     if (this.recurringAccountId === null) {
       throw new TypeError("Vincule uma conta ativa antes de reativar esta recorrência.");
+    }
+    if (
+      this.recurringType === TransactionType.TRANSFER &&
+      this.recurringDestinationAccountId === null
+    ) {
+      throw new TypeError(
+        "Vincule uma conta de destino ativa antes de reativar esta transferência recorrente.",
+      );
     }
     if (nextReactivatedAt < this.recurringCreatedAt) {
       throw new RangeError("updatedAt não pode ser anterior a createdAt.");
@@ -344,6 +408,7 @@ export class RecurringTransaction {
       id: this.recurringId,
       userId: this.recurringUserId,
       accountId: this.recurringAccountId,
+      destinationAccountId: this.recurringDestinationAccountId,
       categoryId: this.recurringCategoryId,
       name: this.recurringName,
       description: this.recurringDescription,

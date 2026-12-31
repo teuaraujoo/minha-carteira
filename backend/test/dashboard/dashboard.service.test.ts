@@ -523,3 +523,66 @@ test("PrismaDashboardRepository filtra por userId, deletedAt null e usa Prisma.s
   assert.equal(recent.length, 1);
   assert.equal(findManyCalls.length, 3);
 });
+
+test("PrismaDashboardRepository exclui TRANSFER do agregado mensal SQL e expõe destinationAccountName nos itens", async () => {
+  const sqlChunks: string[] = [];
+
+  const mockPrisma: PrismaDashboardClient = {
+    account: {
+      findMany: (async () => []) as unknown as PrismaDashboardClient["account"]["findMany"],
+    },
+    transaction: {
+      groupBy: (async () => [
+        { type: "INCOME", _sum: { amount: "1000.00" }, _count: { _all: 1 } },
+        { type: "EXPENSE", _sum: { amount: "200.00" }, _count: { _all: 1 } },
+        { type: "TRANSFER", _sum: { amount: "5000.00" }, _count: { _all: 2 } },
+      ]) as unknown as PrismaDashboardClient["transaction"]["groupBy"],
+      count: (async () => 0) as unknown as PrismaDashboardClient["transaction"]["count"],
+      findMany: (async () => [
+        {
+          id: "tx-transfer",
+          description: "Transferência para corretora",
+          amount: "500.00",
+          type: "TRANSFER",
+          status: "PENDING",
+          transactionDate: new Date("2026-12-08T00:00:00.000Z"),
+          accountId: "acc-origin",
+          destinationAccountId: "acc-dest",
+          categoryId: null,
+          recurringTransactionId: null,
+          recurrenceOccurrenceDate: null,
+          account: { name: "Conta Corrente" },
+          destinationAccount: { name: "Corretora XP" },
+          category: null,
+        },
+      ]) as unknown as PrismaDashboardClient["transaction"]["findMany"],
+    },
+    $queryRaw: (async (sqlObj: { strings?: readonly string[] }) => {
+      sqlChunks.push((sqlObj.strings ?? []).join("?"));
+      return [];
+    }) as unknown as PrismaDashboardClient["$queryRaw"],
+  };
+
+  const repository = new PrismaDashboardRepository(mockPrisma);
+
+  await repository.aggregateConfirmedMonthlyTotals(
+    ownerId,
+    new Date("2026-07-01T00:00:00.000Z"),
+    new Date("2027-01-01T00:00:00.000Z"),
+  );
+  assert.match(sqlChunks[0] ?? "", /type IN \('INCOME', 'EXPENSE'\)/);
+
+  const pending = await repository.getPendingSummaryAndItems(
+    ownerId,
+    new Date("2026-12-06T00:00:00.000Z"),
+    6,
+  );
+  assert.equal(pending.totalPendingIncome, 1000);
+  assert.equal(pending.totalPendingExpense, 200);
+  assert.equal(pending.items[0]?.destinationAccountId, "acc-dest");
+  assert.equal(pending.items[0]?.destinationAccountName, "Corretora XP");
+
+  const recent = await repository.findRecentTransactions(ownerId, 6);
+  assert.equal(recent[0]?.destinationAccountId, "acc-dest");
+  assert.equal(recent[0]?.destinationAccountName, "Corretora XP");
+});

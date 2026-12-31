@@ -23,6 +23,9 @@ export class RecurringTransactionsController {
     const created = await this.recurringTransactionsService.createRecurringTransaction({
       userId,
       accountId: parsedBody.data.accountId,
+      ...(parsedBody.data.destinationAccountId !== undefined
+        ? { destinationAccountId: parsedBody.data.destinationAccountId }
+        : {}),
       name: parsedBody.data.name,
       amount: parsedBody.data.amount,
       type: parsedBody.data.type,
@@ -91,6 +94,9 @@ export class RecurringTransactionsController {
       userId,
       recurringId,
       ...(parsedBody.data.accountId !== undefined ? { accountId: parsedBody.data.accountId } : {}),
+      ...(parsedBody.data.destinationAccountId !== undefined
+        ? { destinationAccountId: parsedBody.data.destinationAccountId }
+        : {}),
       ...(parsedBody.data.categoryId !== undefined ? { categoryId: parsedBody.data.categoryId } : {}),
       ...(parsedBody.data.name !== undefined ? { name: parsedBody.data.name } : {}),
       ...(parsedBody.data.description !== undefined ? { description: parsedBody.data.description } : {}),

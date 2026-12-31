@@ -373,3 +373,71 @@ test("RecurringTransaction.advanceAfterOccurrence avança agenda ou encerra como
     /encerrada/i,
   );
 });
+
+test("RecurringTransaction suporta TRANSFER com conta de destino e limpa destinationAccountId ao mudar para INCOME/EXPENSE", () => {
+  const destinationAccountId = "99999999-9999-4999-8999-999999999999";
+
+  const transfer = RecurringTransaction.create({
+    userId,
+    accountId,
+    destinationAccountId,
+    name: "Aporte automático",
+    amount: 750,
+    type: TransactionType.TRANSFER,
+    frequency: RecurringFrequency.MONTHLY,
+    startDate: "2026-12-05",
+    now,
+  });
+  assert.equal(transfer.destinationAccountId, destinationAccountId);
+
+  // Mudar para EXPENSE sem passar destinationAccountId limpa destinationAccountId para null.
+  transfer.updateDetails(
+    { type: TransactionType.EXPENSE },
+    new Date("2026-12-01T10:00:00.000Z"),
+  );
+  assert.equal(transfer.type, TransactionType.EXPENSE);
+  assert.equal(transfer.destinationAccountId, null);
+
+  // Mudar de volta para TRANSFER exige destinationAccountId.
+  assert.throws(
+    () =>
+      transfer.updateDetails(
+        { type: TransactionType.TRANSFER },
+        new Date("2026-12-01T10:05:00.000Z"),
+      ),
+    /conta de destino é obrigatória/i,
+  );
+
+  // Schemas Zod validam obrigatoriedade e distinção de contas em TRANSFER.
+  const missingDest = createRecurringTransactionSchema.safeParse({
+    accountId,
+    name: "Sem destino",
+    amount: 100,
+    type: TransactionType.TRANSFER,
+    frequency: RecurringFrequency.MONTHLY,
+    startDate: "2026-12-05",
+  });
+  assert.equal(missingDest.success, false);
+
+  const sameAcc = createRecurringTransactionSchema.safeParse({
+    accountId,
+    destinationAccountId: accountId,
+    name: "Mesma conta",
+    amount: 100,
+    type: TransactionType.TRANSFER,
+    frequency: RecurringFrequency.MONTHLY,
+    startDate: "2026-12-05",
+  });
+  assert.equal(sameAcc.success, false);
+
+  const expenseWithDest = createRecurringTransactionSchema.safeParse({
+    accountId,
+    destinationAccountId,
+    name: "Despesa inválida",
+    amount: 100,
+    type: TransactionType.EXPENSE,
+    frequency: RecurringFrequency.MONTHLY,
+    startDate: "2026-12-05",
+  });
+  assert.equal(expenseWithDest.success, false);
+});

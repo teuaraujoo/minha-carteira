@@ -3,7 +3,7 @@
 import { apiRequest } from "@/services/api-client";
 import type { TransactionDto } from "@/services/transactions.service";
 
-export type RecurringTransactionType = "INCOME" | "EXPENSE";
+export type RecurringTransactionType = "INCOME" | "EXPENSE" | "TRANSFER";
 export type RecurringFrequency = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
 export type RecurringTransactionStatus = "ACTIVE" | "INACTIVE" | "CLOSED";
 export type RecurringTransactionStatusFilter =
@@ -19,6 +19,7 @@ export type RecurringSortOrder = "asc" | "desc";
 export interface RecurringTransactionDto {
   id: string;
   accountId: string | null;
+  destinationAccountId?: string | null;
   categoryId: string | null;
   name: string;
   description: string | null;
@@ -68,6 +69,7 @@ export interface ListRecurringTransactionsParams {
 
 export interface CreateRecurringTransactionPayload {
   accountId: string;
+  destinationAccountId?: string | null;
   categoryId?: string | null;
   name: string;
   description?: string | null;
@@ -81,6 +83,7 @@ export interface CreateRecurringTransactionPayload {
 
 export interface UpdateRecurringTransactionPayload {
   accountId?: string;
+  destinationAccountId?: string | null;
   categoryId?: string | null;
   name?: string;
   description?: string | null;

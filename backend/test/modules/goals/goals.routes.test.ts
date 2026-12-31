@@ -8,8 +8,10 @@ import { JsonWebTokenProvider } from "../../../src/modules/auth/infrastructure/s
 import { createCsrfToken } from "../../../src/modules/auth/presentation/middlewares/csrf.middleware.js";
 import { AUTH_COOKIE_NAMES } from "../../../src/modules/auth/presentation/security/auth-cookies.js";
 import {
+  ContributionKind,
   Goal,
   GoalContribution,
+  GoalContributionMode,
   GoalStatus,
   GoalsService,
   createGoalsRouter,
@@ -21,7 +23,10 @@ import type {
   GoalContributionWithAccount,
   RecordGoalContributionInput,
   RecordGoalContributionResult,
+  ReverseGoalContributionInput,
+  ReverseGoalContributionResult,
 } from "../../../src/modules/goals/domain/interfaces/goal-contribution-repository.interface.js";
+import { AppError } from "../../../src/shared/presentation/http/app-error.js";
 import type {
   CreateGoalInput,
   UpdateGoalInput,
@@ -146,17 +151,75 @@ class HttpMemoryGoalContributionRepository implements IGoalContributionRepositor
         id: input.contributionId,
         goalId: input.goalId,
         userId: input.userId,
+        mode: input.mode ?? GoalContributionMode.EXPENSE,
         accountId: input.accountId,
+        destinationAccountId: input.destinationAccountId ?? null,
         transactionId: input.transactionId,
         amount: input.amount,
         description: input.description,
         contributedAt: input.contributedAt,
         createdAt: new Date(),
       }),
-      account: { id: input.accountId, name: "Conta Principal" },
+      account: input.accountId ? { id: input.accountId, name: "Conta Principal" } : null,
+      destinationAccount: input.destinationAccountId
+        ? { id: input.destinationAccountId, name: "Corretora" }
+        : null,
+      isReversed: false,
     };
     this.contributions.push(record);
     return { contribution: record, updatedGoal };
+  }
+
+  async reverseContribution(
+    input: ReverseGoalContributionInput,
+  ): Promise<ReverseGoalContributionResult> {
+    const target = this.contributions.find(
+      (item) =>
+        item.contribution.id === input.contributionId &&
+        item.contribution.goalId === input.goalId &&
+        item.contribution.userId === input.userId,
+    );
+    if (!target) {
+      throw new AppError({ status: 404, code: "NOT_FOUND" as never, message: "Contribuição não encontrada." });
+    }
+    if (target.contribution.transactionId !== null || target.isReversed) {
+      throw new AppError({
+        status: 409,
+        code: "CONFLICT" as never,
+        message: "Não é possível estornar esta contribuição diretamente.",
+      });
+    }
+    target.isReversed = true;
+    const goal = this.goalRepo.items.get(input.goalId)!;
+    const updatedGoal = new Goal({
+      ...goal,
+      currentAmount: Math.max(0, Math.round((goal.currentAmount - target.contribution.amount) * 100) / 100),
+      updatedAt: input.reversedAt,
+    });
+    this.goalRepo.items.set(updatedGoal.id, updatedGoal);
+
+    const reversal: GoalContributionWithAccount = {
+      contribution: new GoalContribution({
+        id: input.reversalId,
+        goalId: input.goalId,
+        userId: input.userId,
+        mode: GoalContributionMode.RECORD_ONLY,
+        accountId: target.contribution.accountId,
+        destinationAccountId: null,
+        kind: ContributionKind.REVERSAL,
+        transactionId: null,
+        reversedContributionId: target.contribution.id,
+        amount: target.contribution.amount,
+        description: "Estorno direto",
+        contributedAt: input.reversedAt,
+        createdAt: input.reversedAt,
+      }),
+      account: target.account,
+      destinationAccount: null,
+      isReversed: false,
+    };
+    this.contributions.push(reversal);
+    return { reversal, updatedGoal };
   }
 
   async listByGoal(params: {
@@ -351,5 +414,113 @@ test("rotas /api/v1/goals exigem autenticação, CSRF, validam entrada e isolam 
       },
     });
     assert.equal(deleteRes.status, 204);
+  });
+});
+
+test("rotas HTTP de metas híbridas: RECORD_ONLY, TRANSFER e POST /contributions/:id/reverse", async () => {
+  await withGoalsServer(async ({ baseUrl, ownerCookie, csrfToken }) => {
+    const destAccountId = "66666666-6666-4666-8666-666666666666";
+    const createRes = await fetch(`${baseUrl}/api/v1/goals`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: ownerCookie,
+        "x-csrf-token": csrfToken,
+        origin,
+      },
+      body: JSON.stringify({ name: "Meta Híbrida HTTP", targetAmount: 1000 }),
+    });
+    assert.equal(createRes.status, 201);
+    const { data: createdGoal } = (await createRes.json()) as { data: { id: string } };
+
+    // RECORD_ONLY sem conta (201)
+    const recordOnlyRes = await fetch(`${baseUrl}/api/v1/goals/${createdGoal.id}/contributions`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: ownerCookie,
+        "x-csrf-token": csrfToken,
+        origin,
+      },
+      body: JSON.stringify({
+        mode: GoalContributionMode.RECORD_ONLY,
+        amount: 250,
+        description: "Registro manual",
+      }),
+    });
+    assert.equal(recordOnlyRes.status, 201);
+    const recordOnlyBody = (await recordOnlyRes.json()) as {
+      data: {
+        contribution: { id: string; mode: string; accountId: string | null; transactionId: string | null };
+        goal: { currentAmount: number };
+      };
+    };
+    assert.equal(recordOnlyBody.data.contribution.mode, GoalContributionMode.RECORD_ONLY);
+    assert.equal(recordOnlyBody.data.contribution.accountId, null);
+    assert.equal(recordOnlyBody.data.contribution.transactionId, null);
+    assert.equal(recordOnlyBody.data.goal.currentAmount, 250);
+
+    // TRANSFER (201)
+    const transferRes = await fetch(`${baseUrl}/api/v1/goals/${createdGoal.id}/contributions`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: ownerCookie,
+        "x-csrf-token": csrfToken,
+        origin,
+      },
+      body: JSON.stringify({
+        mode: GoalContributionMode.TRANSFER,
+        accountId,
+        destinationAccountId: destAccountId,
+        amount: 300,
+      }),
+    });
+    assert.equal(transferRes.status, 201);
+    const transferBody = (await transferRes.json()) as {
+      data: {
+        contribution: { id: string; mode: string; destinationAccountId: string | null; transactionId: string | null };
+        goal: { currentAmount: number };
+      };
+    };
+    assert.equal(transferBody.data.contribution.mode, GoalContributionMode.TRANSFER);
+    assert.equal(transferBody.data.contribution.destinationAccountId, destAccountId);
+    assert.ok(transferBody.data.contribution.transactionId);
+    assert.equal(transferBody.data.goal.currentAmount, 550);
+
+    // Estorno direto em TRANSFER vinculada a transação -> 409
+    const invalidReverse = await fetch(
+      `${baseUrl}/api/v1/goals/${createdGoal.id}/contributions/${transferBody.data.contribution.id}/reverse`,
+      {
+        method: "POST",
+        headers: { cookie: ownerCookie, "x-csrf-token": csrfToken, origin },
+      },
+    );
+    assert.equal(invalidReverse.status, 409);
+
+    // Estorno direto em RECORD_ONLY -> 200 e reduz currentAmount de 550 para 300
+    const reverseRes = await fetch(
+      `${baseUrl}/api/v1/goals/${createdGoal.id}/contributions/${recordOnlyBody.data.contribution.id}/reverse`,
+      {
+        method: "POST",
+        headers: { cookie: ownerCookie, "x-csrf-token": csrfToken, origin },
+      },
+    );
+    assert.equal(reverseRes.status, 200);
+    const reverseBody = (await reverseRes.json()) as {
+      data: { reversal: { kind: string }; goal: { currentAmount: number } };
+    };
+    assert.equal(reverseBody.data.reversal.kind, "REVERSAL");
+    assert.equal(reverseBody.data.goal.currentAmount, 300);
+
+    // Reestorno duplicado -> 409
+    const duplicateReverse = await fetch(
+      `${baseUrl}/api/v1/goals/${createdGoal.id}/contributions/${recordOnlyBody.data.contribution.id}/reverse`,
+      {
+        method: "POST",
+        headers: { cookie: ownerCookie, "x-csrf-token": csrfToken, origin },
+      },
+    );
+    assert.equal(duplicateReverse.status, 409);
   });
 });

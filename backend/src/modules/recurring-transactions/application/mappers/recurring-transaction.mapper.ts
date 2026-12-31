@@ -10,6 +10,7 @@ export interface RecurringTransactionRecord {
   id: string;
   userId: string;
   accountId: string | null;
+  destinationAccountId?: string | null | undefined;
   categoryId: string | null;
   name: string;
   description: string | null;
@@ -34,6 +35,7 @@ export class RecurringTransactionMapper {
       id: record.id,
       userId: record.userId,
       accountId: record.accountId,
+      destinationAccountId: record.destinationAccountId ?? null,
       categoryId: record.categoryId,
       name: record.name,
       description: record.description,
@@ -59,6 +61,7 @@ export class RecurringTransactionMapper {
     return {
       id: recurringTransaction.id,
       accountId: recurringTransaction.accountId,
+      destinationAccountId: recurringTransaction.destinationAccountId,
       categoryId: recurringTransaction.categoryId,
       name: recurringTransaction.name,
       description: recurringTransaction.description,

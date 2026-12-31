@@ -49,8 +49,10 @@ const otherUserId = "22222222-2222-4222-8222-222222222222";
 const ownerSessionId = "33333333-3333-4333-8333-333333333333";
 const otherSessionId = "44444444-4444-4444-8444-444444444444";
 const activeAccountId = "55555555-5555-4555-8555-555555555555";
+const destinationActiveAccountId = "55555555-5555-4555-8555-555555555556";
 const inactiveAccountId = "66666666-6666-4666-8666-666666666666";
 const activeCategoryId = "77777777-7777-4777-8777-777777777777";
+const transferDefaultCategoryId = "77000000-0000-4000-8000-000000000015";
 const inactiveCategoryId = "88888888-8888-4888-8888-888888888888";
 
 class HttpMemoryAccountRepository implements IAccountRepository {
@@ -61,6 +63,13 @@ class HttpMemoryAccountRepository implements IAccountRepository {
       name: "Conta Corrente",
       type: AccountType.CHECKING,
       initialBalance: 1000,
+    }),
+    Account.create({
+      id: destinationActiveAccountId,
+      userId: ownerId,
+      name: "Conta Investimentos",
+      type: AccountType.INVESTMENT,
+      initialBalance: 500,
     }),
     (() => {
       const inactive = Account.create({
@@ -119,6 +128,17 @@ class HttpMemoryCategoryRepository implements ICategoryRepository {
       createdAt: new Date("2026-11-15T10:00:00.000Z"),
       updatedAt: new Date("2026-11-15T10:00:00.000Z"),
     }),
+    new Category({
+      id: transferDefaultCategoryId,
+      userId: null,
+      name: "Transferências",
+      color: "#881337",
+      icon: "arrow-left-right",
+      isDefault: true,
+      status: CategoryStatus.ACTIVE,
+      createdAt: new Date("2026-11-15T10:00:00.000Z"),
+      updatedAt: new Date("2026-11-15T10:00:00.000Z"),
+    }),
     (() => {
       const inactive = Category.create({
         id: inactiveCategoryId,
@@ -138,6 +158,16 @@ class HttpMemoryCategoryRepository implements ICategoryRepository {
     return this.items.find((item) => item.id === id && item.isAccessibleBy(userId)) ?? null;
   }
   async findByNormalizedNameForUser(): Promise<Category | null> { return null; }
+  async findDefaultActiveByNormalizedName(normalizedName: string): Promise<Category | null> {
+    return (
+      this.items.find(
+        (item) =>
+          item.isDefault &&
+          item.status === CategoryStatus.ACTIVE &&
+          item.normalizedName === normalizedName,
+      ) ?? null
+    );
+  }
   async findManyAccessibleByUserId(query: CategoryPaginationQuery): Promise<PaginatedCategoriesResult> {
     return { items: [], total: 0, summary: { activeCount: 0, inactiveCount: 0, customCount: 0 } };
   }
@@ -176,7 +206,12 @@ class HttpMemoryTransactionRepository implements ITransactionRepository {
   async create(transaction: Transaction): Promise<Transaction> {
     this.items.push(transaction);
     if (transaction.status === TransactionStatus.CONFIRMED) {
-      this.adjustBalance(transaction.accountId, transaction.getSignedBalanceDelta());
+      if (transaction.type === TransactionType.TRANSFER && transaction.destinationAccountId) {
+        this.adjustBalance(transaction.accountId, -transaction.amount);
+        this.adjustBalance(transaction.destinationAccountId, transaction.amount);
+      } else {
+        this.adjustBalance(transaction.accountId, transaction.getSignedBalanceDelta());
+      }
     }
     return transaction;
   }
@@ -207,7 +242,13 @@ class HttpMemoryTransactionRepository implements ITransactionRepository {
       if (item.userId !== query.userId || item.deletedAt !== null) return false;
       if (query.status && item.status !== query.status) return false;
       if (query.type && item.type !== query.type) return false;
-      if (query.accountId && item.accountId !== query.accountId) return false;
+      if (
+        query.accountId &&
+        item.accountId !== query.accountId &&
+        item.destinationAccountId !== query.accountId
+      ) {
+        return false;
+      }
       if (query.categoryId && item.categoryId !== query.categoryId) return false;
       if (query.dateFrom && item.transactionDate < query.dateFrom) return false;
       if (query.dateTo && item.transactionDate > query.dateTo) return false;
@@ -263,7 +304,12 @@ class HttpMemoryTransactionRepository implements ITransactionRepository {
   async confirm(transaction: Transaction): Promise<Transaction> {
     const idx = this.items.findIndex((item) => item.id === transaction.id);
     if (idx >= 0) this.items[idx] = transaction;
-    this.adjustBalance(transaction.accountId, transaction.getSignedBalanceDelta());
+    if (transaction.type === TransactionType.TRANSFER && transaction.destinationAccountId) {
+      this.adjustBalance(transaction.accountId, -transaction.amount);
+      this.adjustBalance(transaction.destinationAccountId, transaction.amount);
+    } else {
+      this.adjustBalance(transaction.accountId, transaction.getSignedBalanceDelta());
+    }
     return transaction;
   }
 
@@ -272,7 +318,12 @@ class HttpMemoryTransactionRepository implements ITransactionRepository {
     if (idx < 0) return false;
     this.items[idx] = transaction;
     if (transaction.status === TransactionStatus.CONFIRMED) {
-      this.adjustBalance(transaction.accountId, -transaction.getSignedBalanceDelta());
+      if (transaction.type === TransactionType.TRANSFER && transaction.destinationAccountId) {
+        this.adjustBalance(transaction.accountId, transaction.amount);
+        this.adjustBalance(transaction.destinationAccountId, -transaction.amount);
+      } else {
+        this.adjustBalance(transaction.accountId, -transaction.getSignedBalanceDelta());
+      }
     }
     return true;
   }
@@ -549,5 +600,120 @@ test("fluxo completo HTTP de /api/v1/transactions: criação, filtros/ordenaçã
       headers: { Cookie: ownerCookie },
     });
     assert.equal(getDeletedRes.status, 404);
+  });
+});
+
+test("fluxo HTTP de TRANSFER: validações 400/409, categoria padrão automática, filtro OR por conta, confirmação e estorno duplo", async () => {
+  await withTransactionsServer(async ({ baseUrl, ownerCookie, csrfToken, accountsRepo }) => {
+    const postJson = (body: Record<string, unknown>) =>
+      fetch(baseUrl, {
+        method: "POST",
+        headers: {
+          Origin: origin,
+          Cookie: ownerCookie,
+          "x-csrf-token": csrfToken,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+
+    // 400: TRANSFER sem destinationAccountId e com mesma conta
+    assert.equal(
+      (
+        await postJson({
+          accountId: activeAccountId,
+          description: "Sem destino",
+          amount: 100,
+          type: TransactionType.TRANSFER,
+          transactionDate: "2026-11-20",
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await postJson({
+          accountId: activeAccountId,
+          destinationAccountId: activeAccountId,
+          description: "Mesma conta",
+          amount: 100,
+          type: TransactionType.TRANSFER,
+          transactionDate: "2026-11-20",
+        })
+      ).status,
+      400,
+    );
+
+    // 400: EXPENSE com destinationAccountId
+    assert.equal(
+      (
+        await postJson({
+          accountId: activeAccountId,
+          destinationAccountId: destinationActiveAccountId,
+          description: "Despesa inválida",
+          amount: 100,
+          type: TransactionType.EXPENSE,
+          transactionDate: "2026-11-20",
+        })
+      ).status,
+      400,
+    );
+
+    // 409: destino inativo
+    assert.equal(
+      (
+        await postJson({
+          accountId: activeAccountId,
+          destinationAccountId: inactiveAccountId,
+          description: "Destino inativo",
+          amount: 100,
+          type: TransactionType.TRANSFER,
+          transactionDate: "2026-11-20",
+        })
+      ).status,
+      409,
+    );
+
+    // 201: TRANSFER confirmada -> debita origem (1000 -> 750) e credita destino (500 -> 750), auto-categoria Transferências
+    const createdRes = await postJson({
+      accountId: activeAccountId,
+      destinationAccountId: destinationActiveAccountId,
+      description: "Aporte para investimentos",
+      amount: 250,
+      type: TransactionType.TRANSFER,
+      transactionDate: "2026-11-20",
+    });
+    assert.equal(createdRes.status, 201);
+    const createdBody = (await createdRes.json()) as {
+      data: { id: string; destinationAccountId: string; categoryId: string | null };
+    };
+    assert.equal(createdBody.data.destinationAccountId, destinationActiveAccountId);
+    assert.equal(createdBody.data.categoryId, transferDefaultCategoryId);
+    assert.equal(accountsRepo.items[0]?.currentBalance, 750);
+    assert.equal(accountsRepo.items[1]?.currentBalance, 750);
+
+    // Listagem filtrando pela conta de destino retorna a transferência e summary não distorce INCOME/EXPENSE
+    const listDestRes = await fetch(
+      `${baseUrl}?accountId=${destinationActiveAccountId}&type=TRANSFER`,
+      { headers: { Cookie: ownerCookie } },
+    );
+    assert.equal(listDestRes.status, 200);
+    const listDestBody = (await listDestRes.json()) as {
+      data: Array<{ id: string }>;
+      meta: { totalIncome: number; totalExpense: number; netResult: number };
+    };
+    assert.equal(listDestBody.data.length, 1);
+    assert.equal(listDestBody.data[0]?.id, createdBody.data.id);
+    assert.equal(listDestBody.meta.totalIncome, 0);
+    assert.equal(listDestBody.meta.totalExpense, 0);
+
+    // Exclusão lógica reverte ambos os saldos (750 -> 1000 e 750 -> 500)
+    const delRes = await fetch(`${baseUrl}/${createdBody.data.id}`, {
+      method: "DELETE",
+      headers: { Origin: origin, Cookie: ownerCookie, "x-csrf-token": csrfToken },
+    });
+    assert.equal(delRes.status, 204);
+    assert.equal(accountsRepo.items[0]?.currentBalance, 1000);
+    assert.equal(accountsRepo.items[1]?.currentBalance, 500);
   });
 });

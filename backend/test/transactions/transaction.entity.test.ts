@@ -137,3 +137,68 @@ test("Transaction.confirm funciona apenas para PENDING (INCOME e EXPENSE) e soft
   deletedPending.softDelete(new Date("2026-11-15T12:10:00.000Z"));
   assert.throws(() => deletedPending.confirm(new Date("2026-11-15T12:20:00.000Z")), /excluída/i);
 });
+
+test("Transaction suporta TRANSFER exigindo conta de destino distinta e proibindo destinationAccountId em INCOME/EXPENSE", () => {
+  const destinationAccountId = "44444444-4444-4444-8444-444444444444";
+
+  const transfer = Transaction.create({
+    userId,
+    accountId,
+    destinationAccountId,
+    description: "Reserva mensal",
+    amount: 500,
+    type: TransactionType.TRANSFER,
+    status: TransactionStatus.PENDING,
+    transactionDate: "2026-11-16",
+    now,
+  });
+
+  assert.equal(transfer.destinationAccountId, destinationAccountId);
+  assert.equal(transfer.getSignedBalanceDelta(), -500);
+  transfer.confirm(new Date("2026-11-16T09:00:00.000Z"));
+  assert.equal(transfer.status, TransactionStatus.CONFIRMED);
+
+  assert.throws(
+    () =>
+      Transaction.create({
+        userId,
+        accountId,
+        description: "Sem destino",
+        amount: 100,
+        type: TransactionType.TRANSFER,
+        transactionDate: "2026-11-16",
+        now,
+      }),
+    /conta de destino é obrigatória/i,
+  );
+
+  assert.throws(
+    () =>
+      Transaction.create({
+        userId,
+        accountId,
+        destinationAccountId: accountId,
+        description: "Mesma conta",
+        amount: 100,
+        type: TransactionType.TRANSFER,
+        transactionDate: "2026-11-16",
+        now,
+      }),
+    /diferente da conta de origem/i,
+  );
+
+  assert.throws(
+    () =>
+      Transaction.create({
+        userId,
+        accountId,
+        destinationAccountId,
+        description: "Despesa inválida com destino",
+        amount: 100,
+        type: TransactionType.EXPENSE,
+        transactionDate: "2026-11-16",
+        now,
+      }),
+    /só pode ser informada em transferências/i,
+  );
+});

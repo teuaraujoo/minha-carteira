@@ -30,8 +30,8 @@ export const recurringTransactionsPaths: Record<string, OpenApiPathItem> = {
         zodObjectToQueryParams(listRecurringTransactionsQuerySchema, {
           status: "Filtra por status da recorrência.",
           frequency: "Filtra por frequência de recorrência.",
-          type: "Filtra por tipo (INCOME ou EXPENSE).",
-          accountId: "Filtra por UUID da conta.",
+          type: "Filtra por tipo (INCOME, EXPENSE ou TRANSFER).",
+          accountId: "Filtra por UUID da conta (origem ou destino em transferências).",
           categoryId: "Filtra por UUID da categoria.",
           search: "Busca textual pela descrição.",
         }),

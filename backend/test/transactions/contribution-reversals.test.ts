@@ -835,3 +835,64 @@ test("softDelete usa Prisma.sql atômico com GREATEST(0, ...) quando tx.$execute
   assert.equal(state.transactions.get(txGroupRaceClosedId)?.deletedAt, null);
   assert.equal(state.accounts.get(accountId)?.currentBalance, balanceBeforeRace);
 });
+
+test("softDelete em TRANSFER confirmada vinculada a GoalContribution estorna origem, destino e meta atomicamente", async () => {
+  const { client, state } = createTransactionalPrismaMock();
+  const destAccountId = "66666666-6666-4666-8666-666666666666";
+  const goalId = "99999999-9999-4999-8999-999999999999";
+  const txTransferId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaac";
+
+  state.accounts.set(accountId, { id: accountId, userId: ownerId, currentBalance: 700 });
+  state.accounts.set(destAccountId, { id: destAccountId, userId: ownerId, currentBalance: 1300 });
+  state.goals.set(goalId, {
+    id: goalId,
+    name: "Reserva de Emergência",
+    status: "ACTIVE",
+    currentAmount: 300,
+    completedAt: null,
+  });
+  state.transactions.set(txTransferId, {
+    id: txTransferId,
+    userId: ownerId,
+    accountId,
+    categoryId: null,
+    description: "Aporte via transferência",
+    amount: 300,
+    type: "TRANSFER",
+    status: "CONFIRMED",
+    transactionDate: new Date("2026-12-10T00:00:00.000Z"),
+    notes: null,
+    confirmedAt: new Date("2026-12-10T10:00:00.000Z"),
+    createdAt: new Date("2026-12-10T10:00:00.000Z"),
+    updatedAt: new Date("2026-12-10T10:00:00.000Z"),
+    deletedAt: null,
+  });
+  state.goalContributions.push({
+    id: "77777777-7777-4777-8777-777777777778",
+    goalId,
+    userId: ownerId,
+    accountId,
+    kind: "CONTRIBUTION",
+    transactionId: txTransferId,
+    reversedContributionId: null,
+    amount: 300,
+    description: "Aporte híbrido",
+    contributedAt: new Date("2026-12-10T00:00:00.000Z"),
+  });
+
+  const repo = new PrismaTransactionRepository(client);
+  const transferEntity = TransactionMapper.toEntity({
+    ...state.transactions.get(txTransferId)!,
+    destinationAccountId: destAccountId,
+  });
+  transferEntity.softDelete();
+
+  assert.equal(await repo.softDelete(transferEntity), true);
+  assert.equal(state.accounts.get(accountId)?.currentBalance, 1000);
+  assert.equal(state.accounts.get(destAccountId)?.currentBalance, 1000);
+  assert.equal(state.goals.get(goalId)?.currentAmount, 0);
+  assert.equal(
+    state.goalContributions.filter((c) => c.kind === "REVERSAL").length,
+    1,
+  );
+});

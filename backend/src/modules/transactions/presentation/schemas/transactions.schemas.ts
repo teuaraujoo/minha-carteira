@@ -35,6 +35,15 @@ const optionalCategoryIdSchema = z
     return value;
   });
 
+const optionalDestinationAccountIdSchema = z
+  .union([z.string().trim().uuid("ID da conta de destino inválido."), z.literal(""), z.null()])
+  .optional()
+  .transform((value) => {
+    if (value === undefined) return undefined;
+    if (value === null || value === "") return null;
+    return value;
+  });
+
 const optionalNotesSchema = z
   .union([
     z.string({ error: "As observações devem ser um texto." })
@@ -57,6 +66,7 @@ export const transactionIdParamSchema = z.object({
 export const createTransactionSchema = z
   .object({
     accountId: z.string().trim().uuid("ID da conta inválido."),
+    destinationAccountId: optionalDestinationAccountIdSchema,
     categoryId: optionalCategoryIdSchema,
     description: z
       .string({ error: "A descrição da transação é obrigatória." })
@@ -72,9 +82,12 @@ export const createTransactionSchema = z
         (value) => Math.abs(Math.round(value * 100) - value * 100) <= 1e-8,
         "O valor da transação deve possuir no máximo 2 casas decimais.",
       ),
-    type: z.enum([TransactionType.INCOME, TransactionType.EXPENSE] as const, {
-      error: "Tipo da transação inválido.",
-    }),
+    type: z.enum(
+      [TransactionType.INCOME, TransactionType.EXPENSE, TransactionType.TRANSFER] as const,
+      {
+        error: "Tipo da transação inválido.",
+      },
+    ),
     status: z
       .enum([TransactionStatus.CONFIRMED, TransactionStatus.PENDING] as const, {
         error: "Status da transação inválido.",
@@ -83,7 +96,35 @@ export const createTransactionSchema = z
     transactionDate: civilDateSchema,
     notes: optionalNotesSchema,
   })
-  .strict();
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.type === TransactionType.TRANSFER) {
+      if (!data.destinationAccountId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["destinationAccountId"],
+          message: "A conta de destino é obrigatória para transferências.",
+        });
+        return;
+      }
+      if (data.destinationAccountId === data.accountId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["destinationAccountId"],
+          message: "A conta de destino deve ser diferente da conta de origem.",
+        });
+      }
+      return;
+    }
+
+    if (data.destinationAccountId !== undefined && data.destinationAccountId !== null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["destinationAccountId"],
+        message: "A conta de destino só pode ser informada em transferências.",
+      });
+    }
+  });
 
 export const listTransactionsQuerySchema = z
   .object({
@@ -95,9 +136,12 @@ export const listTransactionsQuerySchema = z
       })
       .optional(),
     type: z
-      .enum([TransactionType.INCOME, TransactionType.EXPENSE] as const, {
-        error: "Tipo da transação inválido.",
-      })
+      .enum(
+        [TransactionType.INCOME, TransactionType.EXPENSE, TransactionType.TRANSFER] as const,
+        {
+          error: "Tipo da transação inválido.",
+        },
+      )
       .optional(),
     accountId: z.string().trim().uuid("ID da conta inválido.").optional(),
     categoryId: z.string().trim().uuid("ID da categoria inválido.").optional(),

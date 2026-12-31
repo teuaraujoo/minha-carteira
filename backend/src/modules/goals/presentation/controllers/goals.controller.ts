@@ -8,6 +8,7 @@ import {
 } from "../../../../shared/presentation/http/success-response.js";
 import type { GoalsService } from "../../application/services/goals.service.js";
 import {
+  contributionIdParamSchema,
   createGoalContributionSchema,
   createGoalSchema,
   goalIdParamSchema,
@@ -110,7 +111,10 @@ export class GoalsController {
     const result = await this.goalsService.contribute({
       goalId,
       userId,
-      accountId: parsed.data.accountId,
+      mode: parsed.data.mode,
+      accountId: parsed.data.accountId ?? null,
+      destinationAccountId: parsed.data.destinationAccountId ?? null,
+      ...(parsed.data.categoryId !== undefined ? { categoryId: parsed.data.categoryId } : {}),
       amount: parsed.data.amount,
       ...(parsed.data.description !== undefined ? { description: parsed.data.description } : {}),
       ...(parsed.data.contributedAt !== undefined
@@ -119,6 +123,22 @@ export class GoalsController {
     });
 
     sendCreated(response, result);
+  }
+
+  async reverseContribution(request: Request, response: Response): Promise<void> {
+    const userId = requireUserId(request);
+    const parsed = contributionIdParamSchema.safeParse(request.params);
+    if (!parsed.success) {
+      throw validationError("Parâmetros do estorno de contribuição inválidos.", parsed.error);
+    }
+
+    const result = await this.goalsService.reverseContribution({
+      goalId: parsed.data.goalId,
+      contributionId: parsed.data.contributionId,
+      userId,
+    });
+
+    sendSuccess(response, result);
   }
 
   async listContributions(request: Request, response: Response): Promise<void> {

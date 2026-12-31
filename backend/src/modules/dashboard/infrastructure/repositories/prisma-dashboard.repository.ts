@@ -38,10 +38,12 @@ interface SelectedTransactionRow {
   status: string;
   transactionDate: Date | string;
   accountId: string;
+  destinationAccountId?: string | null;
   categoryId: string | null;
   recurringTransactionId: string | null;
   recurrenceOccurrenceDate: Date | string | null;
   account: { name: string };
+  destinationAccount?: { name: string } | null;
   category: { name: string; color: string | null } | null;
 }
 
@@ -93,6 +95,7 @@ export class PrismaDashboardRepository implements IDashboardRepository {
       WHERE user_id = ${userId}::uuid
         AND deleted_at IS NULL
         AND status = 'CONFIRMED'
+        AND type IN ('INCOME', 'EXPENSE')
         AND transaction_date >= ${rangeStartDate}::date
         AND transaction_date < ${rangeEndExclusiveDate}::date
       GROUP BY 1, 2, 3
@@ -147,10 +150,12 @@ export class PrismaDashboardRepository implements IDashboardRepository {
           status: true,
           transactionDate: true,
           accountId: true,
+          destinationAccountId: true,
           categoryId: true,
           recurringTransactionId: true,
           recurrenceOccurrenceDate: true,
           account: { select: { name: true } },
+          destinationAccount: { select: { name: true } },
           category: { select: { name: true, color: true } },
         },
       }),
@@ -221,6 +226,8 @@ function mapTransactionRow(row: SelectedTransactionRow): DashboardTransactionIte
     transactionDate: toCivilDateString(row.transactionDate),
     accountId: row.accountId,
     accountName: row.account.name,
+    destinationAccountId: row.destinationAccountId ?? null,
+    destinationAccountName: row.destinationAccount?.name ?? null,
     categoryId: row.categoryId,
     categoryName: row.category?.name ?? null,
     categoryColor: row.category?.color ?? null,

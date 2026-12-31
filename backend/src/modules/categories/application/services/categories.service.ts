@@ -1,7 +1,8 @@
 import type { AppLogger } from "../../../../shared/application/logging/app-logger.js";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
 import { createPaginationMeta } from "../../../../shared/presentation/http/pagination.js";
-import { Category } from "../../domain/entities/category.entity.js";
+import { Category, normalizeCategoryName } from "../../domain/entities/category.entity.js";
+import { CategoryStatus } from "../../domain/enums/category.enums.js";
 import type { ICategoryRepository } from "../../domain/interfaces/category-repository.interface.js";
 import type { CategoryPaginationQuery } from "../../domain/interfaces/category.interfaces.js";
 import type {
@@ -81,6 +82,31 @@ export class CategoriesService {
   async getCategoryById(input: GetCategoryByIdInputDto): Promise<CategoryResponseDto> {
     const category = await this.findAccessibleOrThrow(input.categoryId, input.userId);
     return CategoryMapper.toDto(category);
+  }
+
+  /** Busca uma categoria padrão ativa pelo nome (ex.: "Transferências"), retornando null se não existir. */
+  async findDefaultActiveCategoryByName(name: string): Promise<CategoryResponseDto | null> {
+    const normalized = normalizeCategoryName(name);
+    if (this.categoryRepository.findDefaultActiveByNormalizedName) {
+      const found = await this.categoryRepository.findDefaultActiveByNormalizedName(normalized);
+      return found ? CategoryMapper.toDto(found) : null;
+    }
+
+    const result = await this.categoryRepository.findManyAccessibleByUserId({
+      userId: "00000000-0000-4000-8000-000000000000",
+      page: 1,
+      pageSize: 50,
+      offset: 0,
+      status: CategoryStatus.ACTIVE,
+      search: normalized,
+    });
+    const match = result.items.find(
+      (item) =>
+        item.isDefault &&
+        item.status === CategoryStatus.ACTIVE &&
+        item.normalizedName === normalized,
+    );
+    return match ? CategoryMapper.toDto(match) : null;
   }
 
   /** Atualiza nome, cor ou ícone de uma categoria personalizada do usuário. */

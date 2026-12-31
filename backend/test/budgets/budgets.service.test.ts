@@ -486,3 +486,55 @@ test("copyPreviousMonthBudgets contabiliza duplicatas ignoradas sob concorrênci
   assert.equal(defaultList.meta.year, now.getUTCFullYear());
   assert.equal(defaultList.meta.month, now.getUTCMonth() + 1);
 });
+
+test("PrismaBudgetRepository filtra estritamente type = EXPENSE para não computar TRANSFER em orçamentos", async () => {
+  const catId = "77000000-0000-4000-8000-000000000015";
+  let capturedGroupByWhere: Record<string, unknown> | undefined;
+
+  const prismaMock = {
+    budget: {
+      findMany: async () => [
+        {
+          id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          userId: ownerId,
+          categoryId: catId,
+          year: 2026,
+          month: 12,
+          limitAmount: "1000.00",
+          notes: null,
+          createdAt: new Date("2026-12-01T00:00:00.000Z"),
+          updatedAt: new Date("2026-12-01T00:00:00.000Z"),
+          category: {
+            id: catId,
+            name: "Transferências",
+            color: "#881337",
+            icon: "arrow-left-right",
+            status: "ACTIVE",
+            isDefault: true,
+          },
+        },
+      ],
+    },
+    transaction: {
+      groupBy: async (args: { where: Record<string, unknown> }) => {
+        capturedGroupByWhere = args.where;
+        return [];
+      },
+    },
+  } as unknown as PrismaBudgetClient;
+
+  const repository = new PrismaBudgetRepository(prismaMock);
+  const result = await repository.findManyByUserId({
+    userId: ownerId,
+    year: 2026,
+    month: 12,
+    page: 1,
+    pageSize: 20,
+    offset: 0,
+    sortBy: BudgetSortBy.USAGE_PERCENTAGE,
+    sortOrder: SortOrder.DESC,
+  });
+
+  assert.equal(capturedGroupByWhere?.type, "EXPENSE");
+  assert.equal(result.items[0]?.metrics.spentAmount, 0);
+});

@@ -79,6 +79,20 @@ export class PrismaCategoryRepository implements ICategoryRepository {
     return found ? CategoryMapper.toEntity(found as CategoryRecord) : null;
   }
 
+  async findDefaultActiveByNormalizedName(normalizedName: string): Promise<Category | null> {
+    const found = await this.prisma.category.findFirst({
+      where: {
+        isDefault: true,
+        status: PrismaCategoryStatus.ACTIVE,
+        name: {
+          equals: normalizedName,
+          mode: "insensitive",
+        },
+      },
+    });
+    return found ? CategoryMapper.toEntity(found as CategoryRecord) : null;
+  }
+
   async findManyAccessibleByUserId(query: CategoryPaginationQuery): Promise<PaginatedCategoriesResult> {
     const accessibleWhere: Prisma.CategoryWhereInput = {
       OR: [{ isDefault: true }, { userId: query.userId }],

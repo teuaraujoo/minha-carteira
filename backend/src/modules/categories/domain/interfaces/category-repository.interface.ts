@@ -9,6 +9,7 @@ export interface ICategoryRepository {
     normalizedName: string,
     excludeCategoryId?: string,
   ): Promise<Category | null>;
+  findDefaultActiveByNormalizedName?(normalizedName: string): Promise<Category | null>;
   findManyAccessibleByUserId(query: CategoryPaginationQuery): Promise<PaginatedCategoriesResult>;
   update(category: Category): Promise<Category>;
   deleteByIdAndUserId(id: string, userId: string): Promise<boolean>;

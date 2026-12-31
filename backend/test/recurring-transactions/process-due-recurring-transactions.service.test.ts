@@ -507,3 +507,131 @@ test("PrismaRecurringProcessingRepository.processRuleNow confirma transação PE
   assert.equal(outcome.recurringTransaction.nextRunDate, "2027-01-02");
   assert.deepEqual(accountUpdates[0]?.currentBalance, { decrement: "120.00" });
 });
+
+test("PrismaRecurringProcessingRepository suporta TRANSFER no cron (SKIPPED_INACTIVE_ACCOUNT / PENDING) e processRuleNow em ordem determinística", async () => {
+  const highOriginId = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+  const lowDestId = "11111111-1111-4111-8111-111111111112";
+  const createdTransactions: Array<Record<string, unknown>> = [];
+  const accountUpdates: Array<{ id: string; delta: unknown }> = [];
+
+  let destStatus: "ACTIVE" | "INACTIVE" = "INACTIVE";
+  const ruleRecord = {
+    id: "33333333-3333-4333-8333-333333333333",
+    userId: "user-1",
+    accountId: highOriginId,
+    destinationAccountId: lowDestId,
+    categoryId: "77000000-0000-4000-8000-000000000015",
+    name: "Reserva automática",
+    description: null,
+    amount: "650.00",
+    type: "TRANSFER",
+    frequency: RecurringFrequency.MONTHLY,
+    interval: 1,
+    startDate: new Date("2026-12-20T00:00:00.000Z"),
+    endDate: null,
+    nextRunDate: new Date("2026-12-20T00:00:00.000Z"),
+    status: RecurringTransactionStatus.ACTIVE,
+    inactivatedAt: null,
+    deletedAt: null,
+    createdAt: new Date("2026-12-01T00:00:00.000Z"),
+    updatedAt: new Date("2026-12-01T00:00:00.000Z"),
+    user: { status: "ACTIVE" },
+    account: { id: highOriginId, status: "ACTIVE" },
+    destinationAccount: {
+      get status() {
+        return destStatus;
+      },
+      id: lowDestId,
+    },
+    category: { id: "77000000-0000-4000-8000-000000000015", status: "ACTIVE" },
+  };
+
+  const prismaClient: PrismaRecurringProcessingClient = {
+    $queryRaw: (async () => []) as unknown as PrismaRecurringProcessingClient["$queryRaw"],
+    async $transaction<T>(
+      fn: (
+        tx: Parameters<PrismaRecurringProcessingClient["$transaction"]>[0] extends (a: infer A) => unknown
+          ? A
+          : never,
+      ) => Promise<T>,
+    ): Promise<T> {
+      return fn({
+        $queryRaw: (async () => [{ id: ruleRecord.id }]) as unknown as PrismaRecurringProcessingClient["$queryRaw"],
+        recurringTransaction: {
+          findUnique: (async () => ruleRecord) as never,
+          findFirst: (async () => ruleRecord) as never,
+          update: (async (args: { data: Record<string, unknown> }) => ({
+            ...ruleRecord,
+            ...args.data,
+          })) as never,
+        },
+        transaction: {
+          findFirst: (async () => null) as never,
+          create: (async (args: { data: Record<string, unknown> }) => {
+            createdTransactions.push(args.data);
+            return args.data;
+          }) as never,
+          update: (async () => ({})) as never,
+        },
+        account: {
+          updateMany: (async (args: { where: { id: string }; data: { currentBalance: unknown } }) => {
+            accountUpdates.push({ id: args.where.id, delta: args.data.currentBalance });
+            return { count: 1 };
+          }) as never,
+          update: (async (args: { where: { id: string }; data: { currentBalance: unknown } }) => {
+            accountUpdates.push({ id: args.where.id, delta: args.data.currentBalance });
+            return {};
+          }) as never,
+        },
+      });
+    },
+  };
+
+  const repo = new PrismaRecurringProcessingRepository(prismaClient);
+  const now = new Date("2026-12-20T12:00:00.000Z");
+
+  // 1) Destino inativo -> cron pula com SKIPPED_INACTIVE_ACCOUNT e processRuleNow lança 409
+  const skipped = await repo.processSingleRule({
+    recurringId: ruleRecord.id,
+    asOfDate: "2026-12-20",
+    maxOccurrences: 12,
+    now,
+  });
+  assert.equal(skipped.status, "SKIPPED_INACTIVE_ACCOUNT");
+  await assert.rejects(
+    () =>
+      repo.processRuleNow({
+        recurringId: ruleRecord.id,
+        userId: "user-1",
+        todayDate: "2026-12-20",
+        now,
+      }),
+    (err: unknown) => err instanceof AppError && err.status === 409 && /destino/i.test(err.message),
+  );
+
+  // 2) Destino ativo -> cron grava destinationAccountId em PENDING e processRuleNow movimenta ambos os saldos
+  destStatus = "ACTIVE";
+  const cronProcessed = await repo.processSingleRule({
+    recurringId: ruleRecord.id,
+    asOfDate: "2026-12-20",
+    maxOccurrences: 12,
+    now,
+  });
+  assert.equal(cronProcessed.status, "PROCESSED");
+  assert.equal(createdTransactions[0]?.type, "TRANSFER");
+  assert.equal(createdTransactions[0]?.destinationAccountId, lowDestId);
+  assert.equal(createdTransactions[0]?.status, "PENDING");
+
+  const manualProcessed = await repo.processRuleNow({
+    recurringId: ruleRecord.id,
+    userId: "user-1",
+    todayDate: "2026-12-20",
+    now,
+  });
+  assert.equal(manualProcessed.transaction.type, "TRANSFER");
+  assert.equal(manualProcessed.transaction.destinationAccountId, lowDestId);
+  assert.deepEqual(accountUpdates, [
+    { id: lowDestId, delta: { increment: 650 } },
+    { id: highOriginId, delta: { decrement: 650 } },
+  ]);
+});

@@ -38,7 +38,7 @@ interface StoredGoalContributionRow {
   id: string;
   goalId: string;
   userId: string;
-  accountId: string;
+  accountId: string | null;
   kind: "CONTRIBUTION" | "REVERSAL";
   transactionId: string | null;
   reversedContributionId: string | null;
@@ -75,7 +75,7 @@ interface StoredGroupContributionRow {
   id: string;
   groupId: string;
   userId: string;
-  accountId: string;
+  accountId: string | null;
   kind: "CONTRIBUTION" | "REVERSAL";
   transactionId: string | null;
   reversedContributionId: string | null;
@@ -677,4 +677,64 @@ test("rota HTTP POST /api/v1/groups/from-goal exige auth/CSRF, valida entrada e 
       server.close((err) => (err ? reject(err) : resolve())),
     );
   }
+});
+
+test("createFromGoal migra meta híbrida com aportes RECORD_ONLY (accountId = null) e seus estornos sem erro", async () => {
+  const cRecordOnlyId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
+  const cRecordReversalId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2";
+  const mock = createTransactionalPrismaMock({
+    goals: [
+      {
+        id: GOAL_ID,
+        userId: OWNER_ID,
+        name: "Reserva Coletiva",
+        description: null,
+        icon: "piggy-bank",
+        targetAmount: 1000,
+        currentAmount: 200,
+        targetDate: null,
+        status: "ACTIVE",
+        convertedGroupId: null,
+      },
+    ],
+    goalContributions: [
+      {
+        id: cRecordOnlyId,
+        goalId: GOAL_ID,
+        userId: OWNER_ID,
+        accountId: null,
+        kind: "CONTRIBUTION",
+        transactionId: null,
+        reversedContributionId: null,
+        amount: 200,
+        description: "Aporte RECORD_ONLY sem conta",
+        contributedAt: new Date("2026-12-10T10:00:00.000Z"),
+        createdAt: new Date("2026-12-10T10:00:00.000Z"),
+      },
+      {
+        id: cRecordReversalId,
+        goalId: GOAL_ID,
+        userId: OWNER_ID,
+        accountId: null,
+        kind: "REVERSAL",
+        transactionId: null,
+        reversedContributionId: cRecordOnlyId,
+        amount: 50,
+        description: "Estorno RECORD_ONLY sem conta",
+        contributedAt: new Date("2026-12-11T10:00:00.000Z"),
+        createdAt: new Date("2026-12-11T10:00:00.000Z"),
+      },
+    ],
+  });
+
+  const { service } = createServiceWithMock(mock);
+  const converted = await service.createGroupFromGoal({ ownerId: OWNER_ID, goalId: GOAL_ID });
+  assert.equal(converted.amount, 200);
+  assert.equal(mock.state.groupContributions.length, 2);
+  assert.equal(mock.state.groupContributions[0]?.accountId, null);
+  assert.equal(mock.state.groupContributions[1]?.accountId, null);
+  assert.equal(
+    mock.state.groupContributions[1]?.reversedContributionId,
+    mock.state.groupContributions[0]?.id,
+  );
 });
