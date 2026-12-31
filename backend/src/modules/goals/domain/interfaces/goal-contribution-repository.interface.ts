@@ -3,7 +3,7 @@ import type { Goal } from "../entities/goal.entity.js";
 
 export interface GoalContributionWithAccount {
   contribution: GoalContribution;
-  account: { id: string; name: string };
+  account: { id: string; name: string } | null;
 }
 
 export interface GoalContributionSeriesItem {

@@ -15,7 +15,7 @@ function mapContribution(row: {
   id: string;
   goalId: string;
   userId: string;
-  accountId: string;
+  accountId: string | null;
   kind?: string;
   transactionId: string | null;
   reversedContributionId?: string | null;

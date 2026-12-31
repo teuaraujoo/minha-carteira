@@ -4,7 +4,7 @@ export interface GoalContributionProps {
   id: string;
   goalId: string;
   userId: string;
-  accountId: string;
+  accountId: string | null;
   kind?: ContributionKind;
   transactionId: string | null;
   reversedContributionId?: string | null;
@@ -18,7 +18,7 @@ export class GoalContribution {
   readonly id: string;
   readonly goalId: string;
   readonly userId: string;
-  readonly accountId: string;
+  readonly accountId: string | null;
   readonly kind: ContributionKind;
   readonly transactionId: string | null;
   readonly reversedContributionId: string | null;

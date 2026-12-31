@@ -4,7 +4,7 @@ export interface GroupContributionProps {
   id: string;
   groupId: string;
   userId: string;
-  accountId: string;
+  accountId: string | null;
   kind?: ContributionKind;
   transactionId: string | null;
   reversedContributionId?: string | null;
@@ -18,7 +18,7 @@ export class GroupContribution {
   readonly id: string;
   readonly groupId: string;
   readonly userId: string;
-  readonly accountId: string;
+  readonly accountId: string | null;
   readonly kind: ContributionKind;
   readonly transactionId: string | null;
   readonly reversedContributionId: string | null;

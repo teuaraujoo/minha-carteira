@@ -66,8 +66,8 @@ export interface GroupContributionDto {
   userId: string;
   userName: string;
   userUsername: string;
-  accountId: string;
-  accountName: string;
+  accountId: string | null;
+  accountName: string | null;
   kind: ContributionKind;
   transactionId: string | null;
   amount: number;

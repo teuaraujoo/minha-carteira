@@ -10,7 +10,7 @@ export interface GroupContributionWithDetails {
   account: {
     id: string;
     name: string;
-  };
+  } | null;
 }
 
 export interface GroupContributionSeriesItem {

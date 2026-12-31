@@ -125,24 +125,27 @@ model StoredFile {
 
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model Account {
-  id                    String                 @id @default(uuid()) @db.Uuid
-  userId                String                 @map("user_id") @db.Uuid
-  name                  String                 @db.VarChar(80)
-  type                  AccountType
-  brand                 String?                @db.VarChar(60)
-  institution           String?                @db.VarChar(80)
-  color                 String?                @db.VarChar(7)
-  initialBalance        Decimal                @map("initial_balance") @db.Decimal(14, 2)
-  currentBalance        Decimal                @map("current_balance") @db.Decimal(14, 2)
-  status                AccountStatus          @default(ACTIVE)
-  inactivatedAt         DateTime?              @map("inactivated_at")
-  createdAt             DateTime               @default(now()) @map("created_at")
-  updatedAt             DateTime               @updatedAt @map("updated_at")
-  user                  User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  goalContributions     GoalContribution[]
-  groupContributions    GroupContribution[]
-  recurringTransactions RecurringTransaction[]
-  transactions          Transaction[]
+  id                             String                 @id @default(uuid()) @db.Uuid
+  userId                         String                 @map("user_id") @db.Uuid
+  name                           String                 @db.VarChar(80)
+  type                           AccountType
+  brand                          String?                @db.VarChar(60)
+  institution                    String?                @db.VarChar(80)
+  color                          String?                @db.VarChar(7)
+  initialBalance                 Decimal                @map("initial_balance") @db.Decimal(14, 2)
+  currentBalance                 Decimal                @map("current_balance") @db.Decimal(14, 2)
+  status                         AccountStatus          @default(ACTIVE)
+  inactivatedAt                  DateTime?              @map("inactivated_at")
+  createdAt                      DateTime               @default(now()) @map("created_at")
+  updatedAt                      DateTime               @updatedAt @map("updated_at")
+  user                           User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goalContributions              GoalContribution[]     @relation("GoalContributionOriginAccount")
+  destinationGoalContributions   GoalContribution[]     @relation("GoalContributionDestinationAccount")
+  groupContributions             GroupContribution[]
+  recurringTransactions          RecurringTransaction[] @relation("RecurringOriginAccount")
+  destinationRecurringTransactions RecurringTransaction[] @relation("RecurringDestinationAccount")
+  transactions                   Transaction[]          @relation("TransactionOriginAccount")
+  destinationTransactions        Transaction[]          @relation("TransactionDestinationAccount")
 
   @@index([userId, status])
   @@index([userId, type, status])
@@ -175,6 +178,7 @@ model Transaction {
   id                       String                @id @default(uuid()) @db.Uuid
   userId                   String                @map("user_id") @db.Uuid
   accountId                String                @map("account_id") @db.Uuid
+  destinationAccountId     String?               @map("destination_account_id") @db.Uuid
   categoryId               String?               @map("category_id") @db.Uuid
   recurringTransactionId   String?               @map("recurring_transaction_id") @db.Uuid
   recurrenceOccurrenceDate DateTime?             @map("recurrence_occurrence_date") @db.Date
@@ -190,7 +194,8 @@ model Transaction {
   deletedAt                DateTime?             @map("deleted_at")
   goalContribution         GoalContribution?
   groupContribution        GroupContribution?
-  account                  Account               @relation(fields: [accountId], references: [id])
+  account                  Account               @relation("TransactionOriginAccount", fields: [accountId], references: [id])
+  destinationAccount       Account?              @relation("TransactionDestinationAccount", fields: [destinationAccountId], references: [id])
   category                 Category?             @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   recurringTransaction     RecurringTransaction? @relation(fields: [recurringTransactionId], references: [id], onDelete: SetNull)
   user                     User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -198,6 +203,7 @@ model Transaction {
   @@unique([recurringTransactionId, recurrenceOccurrenceDate], map: "uq_transactions_recurring_occurrence")
   @@index([userId, deletedAt, transactionDate])
   @@index([userId, accountId, deletedAt])
+  @@index([userId, destinationAccountId, deletedAt])
   @@index([userId, categoryId, deletedAt])
   @@index([userId, status, deletedAt])
   @@index([userId, type, deletedAt])
@@ -230,23 +236,26 @@ model Goal {
 }
 
 model GoalContribution {
-  id                     String            @id @default(uuid()) @db.Uuid
-  goalId                 String            @map("goal_id") @db.Uuid
-  userId                 String            @map("user_id") @db.Uuid
-  accountId              String            @map("account_id") @db.Uuid
-  transactionId          String?           @unique @map("transaction_id") @db.Uuid
-  amount                 Decimal           @db.Decimal(14, 2)
-  description            String?           @db.VarChar(160)
-  contributedAt          DateTime          @default(now()) @map("contributed_at")
-  createdAt              DateTime          @default(now()) @map("created_at")
-  kind                   ContributionKind  @default(CONTRIBUTION)
-  reversedContributionId String?           @unique @map("reversed_contribution_id") @db.Uuid
-  account                Account           @relation(fields: [accountId], references: [id])
-  goal                   Goal              @relation(fields: [goalId], references: [id], onDelete: Cascade)
-  reversedContribution   GoalContribution? @relation("GoalContributionReversal", fields: [reversedContributionId], references: [id], onDelete: Cascade)
-  reversal               GoalContribution? @relation("GoalContributionReversal")
-  transaction            Transaction?      @relation(fields: [transactionId], references: [id], onDelete: Restrict)
-  user                   User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                     String               @id @default(uuid()) @db.Uuid
+  goalId                 String               @map("goal_id") @db.Uuid
+  userId                 String               @map("user_id") @db.Uuid
+  mode                   GoalContributionMode @default(EXPENSE)
+  accountId              String?              @map("account_id") @db.Uuid
+  destinationAccountId   String?              @map("destination_account_id") @db.Uuid
+  transactionId          String?              @unique @map("transaction_id") @db.Uuid
+  amount                 Decimal              @db.Decimal(14, 2)
+  description            String?              @db.VarChar(160)
+  contributedAt          DateTime             @default(now()) @map("contributed_at")
+  createdAt              DateTime             @default(now()) @map("created_at")
+  kind                   ContributionKind     @default(CONTRIBUTION)
+  reversedContributionId String?              @unique @map("reversed_contribution_id") @db.Uuid
+  account                Account?             @relation("GoalContributionOriginAccount", fields: [accountId], references: [id])
+  destinationAccount     Account?             @relation("GoalContributionDestinationAccount", fields: [destinationAccountId], references: [id])
+  goal                   Goal                 @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  reversedContribution   GoalContribution?    @relation("GoalContributionReversal", fields: [reversedContributionId], references: [id], onDelete: Cascade)
+  reversal               GoalContribution?    @relation("GoalContributionReversal")
+  transaction            Transaction?         @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  user                   User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([goalId, contributedAt])
   @@index([userId, contributedAt])
@@ -336,7 +345,7 @@ model GroupContribution {
   id                     String             @id @default(uuid()) @db.Uuid
   groupId                String             @map("group_id") @db.Uuid
   userId                 String             @map("user_id") @db.Uuid
-  accountId              String             @map("account_id") @db.Uuid
+  accountId              String?            @map("account_id") @db.Uuid
   transactionId          String?            @unique @map("transaction_id") @db.Uuid
   amount                 Decimal            @db.Decimal(14, 2)
   description            String?            @db.VarChar(160)
@@ -344,7 +353,7 @@ model GroupContribution {
   createdAt              DateTime           @default(now()) @map("created_at")
   kind                   ContributionKind   @default(CONTRIBUTION)
   reversedContributionId String?            @unique @map("reversed_contribution_id") @db.Uuid
-  account                Account            @relation(fields: [accountId], references: [id])
+  account                Account?           @relation(fields: [accountId], references: [id])
   group                  Group              @relation(fields: [groupId], references: [id], onDelete: Cascade)
   reversedContribution   GroupContribution? @relation("GroupContributionReversal", fields: [reversedContributionId], references: [id], onDelete: Cascade)
   reversal               GroupContribution? @relation("GroupContributionReversal")
@@ -357,36 +366,39 @@ model GroupContribution {
 }
 
 model RecurringTransaction {
-  id            String                     @id @default(uuid()) @db.Uuid
-  userId        String                     @map("user_id") @db.Uuid
-  accountId     String?                    @map("account_id") @db.Uuid
-  categoryId    String?                    @map("category_id") @db.Uuid
-  name          String                     @db.VarChar(80)
-  description   String?                    @db.VarChar(500)
-  amount        Decimal                    @db.Decimal(14, 2)
-  type          TransactionType
-  frequency     RecurringFrequency         @default(MONTHLY)
-  interval      Int                        @default(1)
-  startDate     DateTime                   @map("start_date") @db.Date
-  endDate       DateTime?                  @map("end_date") @db.Date
-  nextRunDate         DateTime                   @map("next_run_date") @db.Date
-  status              RecurringTransactionStatus @default(ACTIVE)
-  inactivatedAt       DateTime?                  @map("inactivated_at")
-  deletedAt           DateTime?                  @map("deleted_at")
-  lastProcessedAt     DateTime?                  @map("last_processed_at")
-  lastErrorAt         DateTime?                  @map("last_error_at")
-  lastErrorMessage    String?                    @map("last_error_message") @db.VarChar(500)
-  consecutiveFailures Int                        @default(0) @map("consecutive_failures")
-  createdAt           DateTime                   @default(now()) @map("created_at")
-  updatedAt           DateTime                   @updatedAt @map("updated_at")
-  account             Account?                   @relation(fields: [accountId], references: [id])
-  category            Category?                  @relation(fields: [categoryId], references: [id])
-  user                User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  transactions        Transaction[]
+  id                   String                     @id @default(uuid()) @db.Uuid
+  userId               String                     @map("user_id") @db.Uuid
+  accountId            String?                    @map("account_id") @db.Uuid
+  destinationAccountId String?                    @map("destination_account_id") @db.Uuid
+  categoryId           String?                    @map("category_id") @db.Uuid
+  name                 String                     @db.VarChar(80)
+  description          String?                    @db.VarChar(500)
+  amount               Decimal                    @db.Decimal(14, 2)
+  type                 TransactionType
+  frequency            RecurringFrequency         @default(MONTHLY)
+  interval             Int                        @default(1)
+  startDate            DateTime                   @map("start_date") @db.Date
+  endDate              DateTime?                  @map("end_date") @db.Date
+  nextRunDate          DateTime                   @map("next_run_date") @db.Date
+  status               RecurringTransactionStatus @default(ACTIVE)
+  inactivatedAt        DateTime?                  @map("inactivated_at")
+  deletedAt            DateTime?                  @map("deleted_at")
+  lastProcessedAt      DateTime?                  @map("last_processed_at")
+  lastErrorAt          DateTime?                  @map("last_error_at")
+  lastErrorMessage     String?                    @map("last_error_message") @db.VarChar(500)
+  consecutiveFailures  Int                        @default(0) @map("consecutive_failures")
+  createdAt            DateTime                   @default(now()) @map("created_at")
+  updatedAt            DateTime                   @updatedAt @map("updated_at")
+  account              Account?                   @relation("RecurringOriginAccount", fields: [accountId], references: [id])
+  destinationAccount   Account?                   @relation("RecurringDestinationAccount", fields: [destinationAccountId], references: [id])
+  category             Category?                  @relation(fields: [categoryId], references: [id])
+  user                 User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions         Transaction[]
 
   @@index([userId, deletedAt, status])
   @@index([userId, deletedAt, nextRunDate])
   @@index([userId, accountId, deletedAt])
+  @@index([userId, destinationAccountId, deletedAt])
   @@index([nextRunDate, id], map: "idx_recurring_transactions_due_active", where: raw("((status = 'ACTIVE'::\"RecurringTransactionStatus\") AND (deleted_at IS NULL))"))
   @@index([lastErrorAt(sort: Desc), id], map: "idx_recurring_transactions_failing", where: raw("((last_error_at IS NOT NULL) AND (deleted_at IS NULL))"))
   @@map("recurring_transactions")
@@ -509,6 +521,13 @@ enum CategoryStatus {
 enum TransactionType {
   INCOME
   EXPENSE
+  TRANSFER
+}
+
+enum GoalContributionMode {
+  EXPENSE
+  TRANSFER
+  RECORD_ONLY
 }
 
 enum TransactionStatus {

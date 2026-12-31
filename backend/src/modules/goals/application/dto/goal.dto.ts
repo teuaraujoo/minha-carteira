@@ -25,8 +25,8 @@ export interface GoalContributionDto {
   id: string;
   goalId: string;
   userId: string;
-  accountId: string;
-  accountName: string;
+  accountId: string | null;
+  accountName: string | null;
   kind: ContributionKind;
   transactionId: string | null;
   amount: number;
