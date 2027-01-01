@@ -15,7 +15,7 @@ model User {
   email                  String                  @unique
   phone                  String
   role                   UserRole                @default(USER)
-  passwordHash           String                  @map("password_hash")
+  passwordHash           String?                 @map("password_hash")
   capabilities           UserCapability[]        @default([])
   status                 UserStatus              @default(ACTIVE)
   createdAt              DateTime                @default(now()) @map("created_at")
@@ -41,6 +41,7 @@ model User {
   ownedGroups            Group[]                 @relation("GroupOwner")
   notificationPreference NotificationPreference?
   notifications          Notification[]
+  oauthAccounts          UserOAuthAccount[]
   recurringTransactions  RecurringTransaction[]
   refreshTokens          RefreshToken[]
   storedFiles            StoredFile[]
@@ -743,4 +744,24 @@ model AdminAuditLog {
   @@index([action, createdAt(sort: Desc)])
   @@index([targetType, targetId])
   @@map("admin_audit_logs")
+}
+
+enum OAuthProvider {
+  GOOGLE
+}
+
+model UserOAuthAccount {
+  id                String        @id @default(uuid()) @db.Uuid
+  userId            String        @map("user_id") @db.Uuid
+  provider          OAuthProvider
+  providerAccountId String        @map("provider_account_id") @db.VarChar(255)
+  email             String        @db.VarChar(255)
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("user_oauth_accounts")
 }
