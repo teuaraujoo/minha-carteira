@@ -757,7 +757,7 @@ test("Goal.getMonthlyRequiredAmount calcula corretamente o valor mensal necessá
       icon: "target",
       targetAmount: 1000,
       currentAmount: 0,
-      targetDate: new Date("2027-11-01T00:00:00.000Z"),
+      targetDate: new Date("2027-10-31T00:00:00.000Z"),
       status: GoalStatus.ACTIVE,
       completedAt: null,
       createdAt: ref,
@@ -765,22 +765,32 @@ test("Goal.getMonthlyRequiredAmount calcula corretamente o valor mensal necessá
       ...overrides,
     });
 
-  // 1000 em 10 meses -> exatamente 100
+  // 1000 em 10 meses inclusivos (Jan..Out/2027) -> exatamente 100
   assert.equal(makeGoal({}).getMonthlyRequiredAmount(ref), 100);
 
-  // Já acumulou 400 de 1000 em 6 meses -> 600 / 6 = 100
+  // 2790,11 restantes de Jan/2027 até Dez/2027 (12 meses inclusivos) -> 232,51
+  assert.equal(
+    makeGoal({
+      targetAmount: 5000,
+      currentAmount: 2209.89,
+      targetDate: new Date("2027-12-31T00:00:00.000Z"),
+    }).getMonthlyRequiredAmount(ref),
+    232.51,
+  );
+
+  // Já acumulou 400 de 1000 em 6 meses inclusivos (Jan..Jun/2027) -> 600 / 6 = 100
   assert.equal(
     makeGoal({
       currentAmount: 400,
-      targetDate: new Date("2027-07-01T00:00:00.000Z"),
+      targetDate: new Date("2027-06-30T00:00:00.000Z"),
     }).getMonthlyRequiredAmount(ref),
     100,
   );
 
-  // Arredondamento para cima em centavos (1000 / 3 = 333.34)
+  // Arredondamento para cima em centavos (1000 / 3 meses inclusivos Jan..Mar = 333.34)
   assert.equal(
     makeGoal({
-      targetDate: new Date("2027-04-01T00:00:00.000Z"),
+      targetDate: new Date("2027-03-31T00:00:00.000Z"),
     }).getMonthlyRequiredAmount(ref),
     333.34,
   );
@@ -823,7 +833,7 @@ test("GoalsService inclui monthlyRequiredAmount nas respostas de criação, cons
   const service = new GoalsService(goalRepo, contribRepo);
   const userId = "11111111-1111-4111-8111-111111111111";
 
-  // Cria uma meta com prazo exatamente 10 meses à frente do mês atual em America/Sao_Paulo
+  // Cria uma meta cobrindo exatamente 10 meses inclusivos (mês atual + 9 meses seguintes) em America/Sao_Paulo
   const now = new Date();
   const spParts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Sao_Paulo",
@@ -832,7 +842,7 @@ test("GoalsService inclui monthlyRequiredAmount nas respostas de criação, cons
   }).formatToParts(now);
   const spYear = Number(spParts.find((part) => part.type === "year")?.value ?? now.getUTCFullYear());
   const spMonth = Number(spParts.find((part) => part.type === "month")?.value ?? now.getUTCMonth() + 1);
-  const futureDate = new Date(Date.UTC(spYear, spMonth - 1 + 10, 15));
+  const futureDate = new Date(Date.UTC(spYear, spMonth - 1 + 9, 15));
 
   const created = await service.createGoal({
     userId,

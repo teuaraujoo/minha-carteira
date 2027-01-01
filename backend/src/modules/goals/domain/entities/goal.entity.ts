@@ -94,8 +94,9 @@ export class Goal {
   }
 
   /**
-   * Retorna o valor mensal necessário para atingir a meta até a data-alvo
-   * (arredondado para cima em centavos) ou null quando não há valor-alvo,
+   * Retorna o valor mensal necessário para atingir a meta até a data-alvo usando
+   * contagem inclusiva de meses do calendário (incluindo o mês atual e o mês final,
+   * arredondado para cima em centavos), ou null quando não há valor-alvo,
    * data-alvo ou a meta já foi convertida em grupo.
    */
   getMonthlyRequiredAmount(referenceDate: Date = new Date()): number | null {
@@ -119,7 +120,7 @@ export class Goal {
     const targetMonth = this.targetDate.getUTCMonth() + 1;
     const monthsRemaining = Math.max(
       1,
-      (targetYear - today.year) * 12 + (targetMonth - today.month),
+      (targetYear - today.year) * 12 + (targetMonth - today.month) + 1,
     );
 
     const remainingCents = Math.round(remainingAmount * 100);
