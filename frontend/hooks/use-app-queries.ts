@@ -1,15 +1,32 @@
 "use client";
 
 import { useMemo } from "react";
-import { useQuery, type QueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useQuery,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query-keys";
 import { accountsService } from "@/services/accounts.service";
+import {
+  budgetsService,
+  type ListBudgetsParams,
+} from "@/services/budgets.service";
 import { categoriesService } from "@/services/categories.service";
 import { dashboardService } from "@/services/dashboard.service";
 import { friendshipsService } from "@/services/friendships.service";
 import { goalsService, type GoalStatus } from "@/services/goals.service";
+import { groupsService } from "@/services/groups.service";
 import { notificationsService } from "@/services/notifications.service";
 import { onboardingService } from "@/services/onboarding.service";
+import {
+  recurringTransactionsService,
+  type ListRecurringTransactionsParams,
+} from "@/services/recurring-transactions.service";
+import {
+  transactionsService,
+  type ListTransactionsParams,
+} from "@/services/transactions.service";
 import { usersService } from "@/services/users.service";
 
 export const FIVE_MINUTES_MS = 5 * 60_000;
@@ -64,6 +81,45 @@ export function useCategoriesQuery(enabled = true) {
   };
 }
 
+export function useTransactionsListQuery(
+  params: ListTransactionsParams,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.transactions.list(params),
+    queryFn: () => transactionsService.listTransactions(params),
+    staleTime: ONE_MINUTE_MS,
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+export function useRecurringTransactionsListQuery(
+  params: ListRecurringTransactionsParams,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.recurringTransactions.list(params),
+    queryFn: () => recurringTransactionsService.list(params),
+    staleTime: ONE_MINUTE_MS,
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+export function useBudgetsListQuery(
+  params: ListBudgetsParams,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.budgets.list(params),
+    queryFn: () => budgetsService.list(params),
+    staleTime: ONE_MINUTE_MS,
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
 export function useNotificationPreferencesQuery(enabled = true) {
   return useQuery({
     queryKey: queryKeys.notifications.preferences,
@@ -97,6 +153,54 @@ export function useFriendsQuery(enabled = true) {
   };
 }
 
+export function useReceivedFriendRequestsQuery(enabled = true) {
+  const query = useQuery({
+    queryKey: queryKeys.friendships.received,
+    queryFn: () => friendshipsService.listReceivedRequests(1, 50),
+    staleTime: ONE_MINUTE_MS,
+    enabled,
+  });
+
+  const received = useMemo(() => query.data?.items ?? [], [query.data?.items]);
+
+  return {
+    ...query,
+    received,
+  };
+}
+
+export function useSentFriendRequestsQuery(enabled = true) {
+  const query = useQuery({
+    queryKey: queryKeys.friendships.sent,
+    queryFn: () => friendshipsService.listSentRequests(1, 50),
+    staleTime: ONE_MINUTE_MS,
+    enabled,
+  });
+
+  const sent = useMemo(() => query.data?.items ?? [], [query.data?.items]);
+
+  return {
+    ...query,
+    sent,
+  };
+}
+
+export function useBlockedUsersQuery(enabled = true) {
+  const query = useQuery({
+    queryKey: queryKeys.friendships.blocked,
+    queryFn: () => friendshipsService.listBlocked(1, 50),
+    staleTime: TWO_MINUTES_MS,
+    enabled,
+  });
+
+  const blocked = useMemo(() => query.data?.items ?? [], [query.data?.items]);
+
+  return {
+    ...query,
+    blocked,
+  };
+}
+
 export function useGoalsListQuery(
   status: "ALL" | GoalStatus = "ALL",
   enabled = true,
@@ -108,6 +212,38 @@ export function useGoalsListQuery(
     staleTime: ONE_MINUTE_MS,
     enabled,
   });
+}
+
+export function useGroupsListQuery(enabled = true) {
+  const query = useQuery({
+    queryKey: queryKeys.groups.list,
+    queryFn: () => groupsService.listGroups(undefined, 1, 50),
+    staleTime: ONE_MINUTE_MS,
+    enabled,
+  });
+
+  const groups = useMemo(() => query.data?.items ?? [], [query.data?.items]);
+
+  return {
+    ...query,
+    groups,
+  };
+}
+
+export function usePendingGroupInvitesQuery(enabled = true) {
+  const query = useQuery({
+    queryKey: queryKeys.groups.invites,
+    queryFn: () => groupsService.listPendingInvites(1, 50),
+    staleTime: ONE_MINUTE_MS,
+    enabled,
+  });
+
+  const invites = useMemo(() => query.data?.items ?? [], [query.data?.items]);
+
+  return {
+    ...query,
+    invites,
+  };
 }
 
 export function useOnboardingQuery(enabled = true) {
@@ -133,6 +269,7 @@ export async function invalidateAccountsAndDashboard(
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.transactions.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.onboarding }),
   ]);
 }
@@ -144,6 +281,7 @@ export async function invalidateCategoriesAndDashboard(
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: queryKeys.categories.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.budgets.all }),
   ]);
 }
 
@@ -152,9 +290,44 @@ export async function invalidateAfterTransactionMutation(
   queryClient: QueryClient,
 ): Promise<void> {
   await Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.transactions.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.budgets.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.goals.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.onboarding }),
+  ]);
+}
+
+/** Invalida consultas impactadas por criação, edição, status ou processamento de recorrências. */
+export async function invalidateAfterRecurringMutation(
+  queryClient: QueryClient,
+  affectedTransactions = false,
+): Promise<void> {
+  const tasks: Array<Promise<void>> = [
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.recurringTransactions.all,
+    }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.onboarding }),
+  ];
+  if (affectedTransactions) {
+    tasks.push(
+      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.all }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.budgets.all }),
+    );
+  }
+  await Promise.all(tasks);
+}
+
+/** Invalida consultas impactadas por criação, edição, cópia ou exclusão de orçamentos. */
+export async function invalidateAfterBudgetMutation(
+  queryClient: QueryClient,
+): Promise<void> {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.budgets.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.onboarding }),
   ]);
 }
@@ -166,12 +339,35 @@ export async function invalidateAfterGoalMutation(
 ): Promise<void> {
   const tasks: Array<Promise<void>> = [
     queryClient.invalidateQueries({ queryKey: queryKeys.goals.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.groups.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.onboarding }),
   ];
   if (affectedBalance) {
     tasks.push(
+      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.all }),
       queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all }),
       queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.budgets.all }),
+    );
+  }
+  await Promise.all(tasks);
+}
+
+/** Invalida consultas impactadas por grupos, convites e contribuições em grupos. */
+export async function invalidateAfterGroupMutation(
+  queryClient: QueryClient,
+  affectedBalance = false,
+): Promise<void> {
+  const tasks: Array<Promise<void>> = [
+    queryClient.invalidateQueries({ queryKey: queryKeys.groups.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.onboarding }),
+  ];
+  if (affectedBalance) {
+    tasks.push(
+      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.all }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.budgets.all }),
     );
   }
   await Promise.all(tasks);

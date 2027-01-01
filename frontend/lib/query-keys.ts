@@ -6,7 +6,10 @@ import type {
   ListAdminRecurringHealthParams,
   ListAdminUsersParams,
 } from "@/services/admin.service";
+import type { ListBudgetsParams } from "@/services/budgets.service";
 import type { GoalStatus } from "@/services/goals.service";
+import type { ListRecurringTransactionsParams } from "@/services/recurring-transactions.service";
+import type { ListTransactionsParams } from "@/services/transactions.service";
 
 export const queryKeys = {
   me: ["users", "me"] as const,
@@ -21,6 +24,21 @@ export const queryKeys = {
     all: ["categories"] as const,
     list: ["categories", "list"] as const,
   },
+  transactions: {
+    all: ["transactions"] as const,
+    list: (params: ListTransactionsParams = {}) =>
+      ["transactions", "list", params] as const,
+  },
+  recurringTransactions: {
+    all: ["recurring-transactions"] as const,
+    list: (params: ListRecurringTransactionsParams = {}) =>
+      ["recurring-transactions", "list", params] as const,
+  },
+  budgets: {
+    all: ["budgets"] as const,
+    list: (params: ListBudgetsParams = {}) =>
+      ["budgets", "list", params] as const,
+  },
   notifications: {
     all: ["notifications"] as const,
     preferences: ["notifications", "preferences"] as const,
@@ -34,6 +52,11 @@ export const queryKeys = {
     all: ["goals"] as const,
     list: (status: "ALL" | GoalStatus = "ALL") =>
       ["goals", "list", status] as const,
+  },
+  groups: {
+    all: ["groups"] as const,
+    list: ["groups", "list"] as const,
+    invites: ["groups", "invites"] as const,
   },
   friendships: {
     all: ["friendships"] as const,
