@@ -199,7 +199,7 @@ export function OnboardingWelcomeModal({
       <DialogContent className="max-h-[92dvh] max-w-xl overflow-y-auto p-4 sm:p-6">
         {/* Barra segmentada de progresso */}
         <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2 pr-6">
+          <div className="flex items-center justify-between gap-2 pr-12 sm:pr-10">
             <Badge variant="outline" className="gap-1.5 font-medium text-primary">
               <Sparkles className="size-3" aria-hidden="true" />
               Passo {step} de 3

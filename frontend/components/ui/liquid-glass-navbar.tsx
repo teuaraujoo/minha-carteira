@@ -29,6 +29,8 @@ export type LiquidNavItem = {
   fx?: NimbusFx;
   /** Contador opcional exibido sobre o ícone (ex.: falhas em aberto) */
   badge?: number;
+  /** Identificador opcional usado pelo tour guiado de onboarding para destacar o item no mobile */
+  targetId?: string;
   /** Callback executado sempre ao clicar ou soltar após arrastar */
   onClick?: (event?: React.MouseEvent<HTMLElement>) => void;
   ariaExpanded?: boolean;
@@ -1120,6 +1122,7 @@ export function LiquidNavbar({
               }}
               href={item.href}
               draggable={false}
+              data-onboarding-target={item.targetId}
               className="mc-liquid-item"
               data-active={isVisualActive ? "true" : undefined}
               aria-current={isCurrent ? "page" : undefined}
@@ -1138,6 +1141,7 @@ export function LiquidNavbar({
               itemRefs.current[idx] = el;
             }}
             type="button"
+            data-onboarding-target={item.targetId}
             className="mc-liquid-item"
             data-active={isVisualActive ? "true" : undefined}
             aria-label={item.label}

@@ -10,6 +10,10 @@ import {
 import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 
+import {
+  ONBOARDING_TOUR_STEPS,
+  type OnboardingTourStep,
+} from "@/components/onboarding/onboarding-catalog";
 import { OnboardingSpotlightTour } from "@/components/onboarding/onboarding-spotlight-tour";
 import { OnboardingWelcomeModal } from "@/components/onboarding/onboarding-welcome-modal";
 import {
@@ -22,6 +26,7 @@ import { onboardingService } from "@/services/onboarding.service";
 interface OnboardingContextValue {
   startTour: () => void;
   openWelcomeModal: () => void;
+  activeTourTargetId: OnboardingTourStep["targetId"] | null;
 }
 
 const OnboardingContext = createContext<OnboardingContextValue | null>(null);
@@ -70,8 +75,15 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
       });
   }, [queryClient]);
 
+  const activeTourTargetId =
+    !isAdminRoute && tourOpen
+      ? (ONBOARDING_TOUR_STEPS[tourStepIndex]?.targetId ?? null)
+      : null;
+
   return (
-    <OnboardingContext.Provider value={{ startTour, openWelcomeModal }}>
+    <OnboardingContext.Provider
+      value={{ startTour, openWelcomeModal, activeTourTargetId }}
+    >
       {children}
 
       {!isAdminRoute && onboarding ? (

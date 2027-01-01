@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Compass, X } from "lucide-react";
 
@@ -23,6 +24,31 @@ interface SpotlightRect {
   height: number;
 }
 
+function findVisibleTargetRect(targetId: string): SpotlightRect | null {
+  const candidates = document.querySelectorAll<HTMLElement>(
+    `[data-onboarding-target="${targetId}"]`,
+  );
+  for (const element of candidates) {
+    const rect = element.getBoundingClientRect();
+    const visible =
+      rect.width > 0 &&
+      rect.height > 0 &&
+      rect.right > 0 &&
+      rect.left < window.innerWidth &&
+      rect.bottom > 0 &&
+      rect.top < window.innerHeight;
+    if (visible) {
+      return {
+        top: rect.top,
+        left: rect.left,
+        width: rect.width,
+        height: rect.height,
+      };
+    }
+  }
+  return null;
+}
+
 export function OnboardingSpotlightTour({
   open,
   stepIndex,
@@ -30,6 +56,7 @@ export function OnboardingSpotlightTour({
   onClose,
 }: OnboardingSpotlightTourProps) {
   const [targetRect, setTargetRect] = useState<SpotlightRect | null>(null);
+  const [isDesktopViewport, setIsDesktopViewport] = useState(false);
   const currentStep = ONBOARDING_TOUR_STEPS[stepIndex] ?? ONBOARDING_TOUR_STEPS[0]!;
   const isFirst = stepIndex === 0;
   const isLast = stepIndex >= ONBOARDING_TOUR_STEPS.length - 1;
@@ -44,69 +71,72 @@ export function OnboardingSpotlightTour({
     };
 
     const measure = () => {
-      const element = document.querySelector<HTMLElement>(
-        `[data-onboarding-target="${currentStep.targetId}"]`,
-      );
-      if (!element) {
-        setTargetRect(null);
+      setIsDesktopViewport(window.innerWidth >= 768);
+      // Busca o primeiro alvo visível; no mobile, o menu "Mais" abre automaticamente para expor Recorrências e Metas.
+      const directRect = findVisibleTargetRect(currentStep.targetId);
+      if (directRect) {
+        setTargetRect(directRect);
         return;
       }
-      const rect = element.getBoundingClientRect();
-      const visible =
-        rect.width > 0 &&
-        rect.height > 0 &&
-        rect.right > 0 &&
-        rect.left < window.innerWidth &&
-        rect.bottom > 0 &&
-        rect.top < window.innerHeight;
-      setTargetRect(
-        visible
-          ? {
-              top: rect.top,
-              left: rect.left,
-              width: rect.width,
-              height: rect.height,
-            }
-          : null,
-      );
+      if (
+        currentStep.targetId === "nav-recurring" ||
+        currentStep.targetId === "nav-goals"
+      ) {
+        setTargetRect(findVisibleTargetRect("nav-more"));
+        return;
+      }
+      setTargetRect(null);
     };
 
     const frameId = window.requestAnimationFrame(measure);
+    // Re-mede após a animação spring do popover "Mais" (~260ms) para enquadrar o item com precisão.
+    const settleTimerId = window.setTimeout(measure, 180);
+    const finalSettleTimerId = window.setTimeout(measure, 360);
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
 
     return () => {
       window.cancelAnimationFrame(frameId);
+      window.clearTimeout(settleTimerId);
+      window.clearTimeout(finalSettleTimerId);
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", measure, true);
     };
   }, [open, currentStep.targetId, onClose]);
 
-  if (!open) {
+  if (!open || typeof document === "undefined") {
     return null;
   }
 
-  return (
+  const isMobileMorePopoverStep =
+    !isDesktopViewport &&
+    (currentStep.targetId === "nav-recurring" ||
+      currentStep.targetId === "nav-goals");
+
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Tour guiado do Minha Carteira"
       className="fixed inset-0 z-50"
     >
-      {/* Backdrop clicável para dispensar */}
+      {/* Backdrop clicável: transparente quando há spotlight para manter o alvo 100% nítido */}
       <div
         aria-hidden="true"
         onClick={onClose}
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-[1px]"
+        className={cn(
+          "fixed inset-0",
+          targetRect ? "bg-transparent" : "bg-slate-950/60 backdrop-blur-[1px]",
+        )}
       />
 
-      {/* Destaque visual do alvo quando visível (desktop/tablet) */}
+      {/* Recorte luminoso do alvo visível (sidebar no desktop ou barra/menu "Mais" no mobile) */}
       {targetRect ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed rounded-xl border-2 border-[#00C7C4] bg-transparent shadow-[0_0_0_9999px_rgba(2,6,23,0.45)] transition-all duration-200"
+          className="pointer-events-none fixed rounded-2xl border-2 border-[#00C7C4] bg-transparent shadow-[0_0_0_9999px_rgba(2,6,23,0.58)] transition-all duration-200"
           style={{
             top: Math.max(4, targetRect.top - 4),
             left: Math.max(4, targetRect.left - 4),
@@ -116,16 +146,18 @@ export function OnboardingSpotlightTour({
         />
       ) : null}
 
-      {/* Card flutuante responsivo (desktop perto do alvo, mobile ancorado embaixo) */}
+      {/* Card flutuante: ao lado do alvo no desktop; no mobile fica no topo quando o menu "Mais" abre e acima da barra inferior nos demais passos */}
       <div
         className={cn(
-          "fixed z-10 max-w-md rounded-2xl border border-border bg-popover p-4 text-popover-foreground shadow-2xl sm:p-5",
-          targetRect
-            ? "left-1/2 bottom-4 w-[calc(100vw-2rem)] -translate-x-1/2 md:translate-x-0"
-            : "inset-x-4 bottom-4 mx-auto",
+          "fixed z-10 w-[calc(100vw-2rem)] max-w-md rounded-2xl border border-border bg-popover p-4 text-popover-foreground shadow-2xl sm:p-5",
+          isDesktopViewport && targetRect
+            ? ""
+            : isMobileMorePopoverStep
+              ? "inset-x-4 top-[calc(4.75rem+env(safe-area-inset-top,0px))] mx-auto"
+              : "inset-x-4 bottom-[calc(6.25rem+env(safe-area-inset-bottom,0px))] mx-auto md:bottom-6",
         )}
         style={
-          targetRect && typeof window !== "undefined" && window.innerWidth >= 768
+          isDesktopViewport && targetRect
             ? {
                 top: Math.min(
                   Math.max(16, targetRect.top),
@@ -165,29 +197,29 @@ export function OnboardingSpotlightTour({
         </p>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             <Button
               type="button"
               variant="ghost"
               size="sm"
               onClick={onClose}
-              className="cursor-pointer text-muted-foreground"
+              className="cursor-pointer px-2 text-muted-foreground"
             >
-              Pular tour
+              Pular
             </Button>
             <Link
               href={currentStep.routeHref}
               onClick={onClose}
               className={cn(
                 buttonVariants({ variant: "ghost", size: "sm" }),
-                "cursor-pointer text-primary",
+                "cursor-pointer px-2 text-primary",
               )}
             >
               Abrir tela
             </Link>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             {!isFirst ? (
               <Button
                 type="button"
@@ -212,12 +244,13 @@ export function OnboardingSpotlightTour({
               }}
               className="cursor-pointer"
             >
-              {isLast ? "Concluir tour" : "Próximo"}
+              {isLast ? "Concluir" : "Próximo"}
               {!isLast ? <ArrowRight className="size-3.5" aria-hidden="true" /> : null}
             </Button>
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -28,6 +28,7 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 import { AdminModeToggle } from "@/components/admin/admin-mode-toggle";
+import { useOnboarding } from "@/components/onboarding/onboarding-provider";
 import {
   LiquidNavbar,
   type LiquidNavItem,
@@ -51,6 +52,7 @@ interface MoreMenuLinkItem {
   description: string;
   href: string;
   icon: LucideIcon;
+  targetId?: string;
 }
 
 const USER_MORE_ITEMS: readonly MoreMenuLinkItem[] = [
@@ -65,12 +67,14 @@ const USER_MORE_ITEMS: readonly MoreMenuLinkItem[] = [
     description: "Contas fixas",
     href: "/recurring-transactions",
     icon: Repeat,
+    targetId: "nav-recurring",
   },
   {
     label: "Metas",
     description: "Objetivos pessoais",
     href: "/goals",
     icon: Goal,
+    targetId: "nav-goals",
   },
   {
     label: "Grupos",
@@ -124,12 +128,19 @@ export function MobileLiquidNavbar({
   const pathname = usePathname();
   const prefersReducedMotion = useReducedMotion();
   const { resolvedTheme } = useThemePreference();
+  const { activeTourTargetId } = useOnboarding();
   const containerRef = useRef<HTMLDivElement>(null);
+
+  // Abre o menu "Mais" automaticamente quando o tour guiado destaca itens internos (Recorrências/Metas).
+  const tourRequiresMoreMenu =
+    !isAdminMode &&
+    (activeTourTargetId === "nav-recurring" ||
+      activeTourTargetId === "nav-goals");
 
   // Associa o estado aberto à rota atual para fechar automaticamente ao navegar sem useEffect
   const currentRouteKey = pathname ?? "";
   const [openForPathname, setOpenForPathname] = useState<string | null>(null);
-  const moreOpen = openForPathname === currentRouteKey;
+  const moreOpen = tourRequiresMoreMenu || openForPathname === currentRouteKey;
 
   const closeMore = () => setOpenForPathname(null);
   const toggleMore = () => {
@@ -139,7 +150,7 @@ export function MobileLiquidNavbar({
   };
 
   useEffect(() => {
-    if (!moreOpen) return;
+    if (!moreOpen || tourRequiresMoreMenu) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -168,7 +179,7 @@ export function MobileLiquidNavbar({
         true,
       );
     };
-  }, [moreOpen]);
+  }, [moreOpen, tourRequiresMoreMenu]);
 
   const primaryHrefs = isAdminMode
     ? ["/admin", "/admin/users", "/admin/failures", "/admin/jobs"]
@@ -198,6 +209,7 @@ export function MobileLiquidNavbar({
       <Menu className="size-[19px]" aria-hidden="true" />
     ),
     fx: "pop",
+    targetId: isAdminMode ? undefined : "nav-more",
     onClick: toggleMore,
     ariaExpanded: moreOpen,
     ariaControls: "mobile-more-navigation",
@@ -243,6 +255,7 @@ export function MobileLiquidNavbar({
           href: "/",
           icon: <Home className="size-[19px]" aria-hidden="true" />,
           fx: "glow",
+          targetId: "nav-home",
           onClick: closeMore,
         },
         {
@@ -250,6 +263,7 @@ export function MobileLiquidNavbar({
           href: "/accounts",
           icon: <Wallet className="size-[19px]" aria-hidden="true" />,
           fx: "pop",
+          targetId: "nav-accounts",
           onClick: closeMore,
         },
         {
@@ -327,12 +341,13 @@ export function MobileLiquidNavbar({
                 )}
               >
                 <div className="flex flex-col gap-1 overflow-y-auto overscroll-contain">
-                  {moreItems.map(({ label, description, href, icon: Icon }) => {
+                  {moreItems.map(({ label, description, href, icon: Icon, targetId }) => {
                     const active = isRouteActive(pathname, href);
                     return (
                       <Link
                         key={href}
                         href={href}
+                        data-onboarding-target={targetId}
                         onClick={closeMore}
                         aria-current={active ? "page" : undefined}
                         className={cn(

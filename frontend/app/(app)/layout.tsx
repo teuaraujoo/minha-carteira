@@ -8,8 +8,8 @@ export default function AuthenticatedAppLayout({
   children: ReactNode;
 }) {
   return (
-    <AppShell>
-      <OnboardingProvider>{children}</OnboardingProvider>
-    </AppShell>
+    <OnboardingProvider>
+      <AppShell>{children}</AppShell>
+    </OnboardingProvider>
   );
 }
