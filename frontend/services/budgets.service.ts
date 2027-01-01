@@ -30,6 +30,7 @@ export interface BudgetDto {
   month: number;
   limitAmount: number;
   notes: string | null;
+  autoRenew: boolean;
   spentAmount: number;
   pendingAmount: number;
   remainingAmount: number;
@@ -73,11 +74,13 @@ export interface CreateBudgetPayload {
   month: number;
   limitAmount: number;
   notes?: string | null;
+  autoRenew?: boolean;
 }
 
 export interface UpdateBudgetPayload {
   limitAmount?: number;
   notes?: string | null;
+  autoRenew?: boolean;
 }
 
 export interface CopyPreviousBudgetsPayload {
