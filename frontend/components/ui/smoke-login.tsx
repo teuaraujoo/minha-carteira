@@ -60,6 +60,7 @@ export type SmokeLoginProps = {
   onGoogleSignIn?: () => void | Promise<void>;
   mfaHref?: string;
   termsHref?: string;
+  privacyHref?: string;
   defaultTheme?: AuthTheme;
   className?: string;
 };
@@ -150,7 +151,8 @@ export function SmokeLogin({
   onSubmit,
   onGoogleSignIn,
   mfaHref = "/login/mfa",
-  termsHref = "#",
+  termsHref = "/terms",
+  privacyHref = "/privacy",
   defaultTheme = "light",
   className,
 }: SmokeLoginProps) {
@@ -599,12 +601,19 @@ export function SmokeLogin({
         {...createRiseMotion(reduce, 9)}
         className="mt-4 text-center text-[12px] text-[var(--muted)]"
       >
-        Ao criar uma conta, você concorda com nossos{" "}
+        Ao continuar, você concorda com nossos{" "}
         <Link
           href={termsHref}
           className="text-[var(--ink)] underline underline-offset-2 transition-colors hover:text-[var(--accent)]"
         >
-          termos e condições
+          Termos de Uso
+        </Link>{" "}
+        e{" "}
+        <Link
+          href={privacyHref}
+          className="text-[var(--ink)] underline underline-offset-2 transition-colors hover:text-[var(--accent)]"
+        >
+          Política de Privacidade
         </Link>
         .
       </motion.p>

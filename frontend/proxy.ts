@@ -7,6 +7,8 @@ export const PUBLIC_ROUTES: readonly string[] = [
   "/forgot-password",
   "/reset-password",
   "/reactivate-account",
+  "/terms",
+  "/privacy",
   "/offline",
   "/pwa-loading.html",
 ];

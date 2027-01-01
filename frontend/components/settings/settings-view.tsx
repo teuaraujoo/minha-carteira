@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -8,6 +9,7 @@ import {
   Camera,
   Check,
   Compass,
+  FileText,
   KeyRound,
   Loader2,
   LogOut,
@@ -16,6 +18,7 @@ import {
   RefreshCw,
   RotateCcw,
   ShieldAlert,
+  ShieldCheck,
   Sun,
   UserRound,
 } from "lucide-react";
@@ -25,7 +28,7 @@ import { InstallAppCard } from "@/components/settings/install-app-card";
 import { InvitePreferencesCard } from "@/components/settings/invite-preferences-card";
 import { NotificationPreferencesCard } from "@/components/settings/notification-preferences-card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -491,6 +494,32 @@ export function SettingsView() {
 
           {/* 5. Instalar aplicativo (PWA) */}
           <InstallAppCard />
+
+          {/* 6. Documentos legais */}
+          <Card size="sm">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <ShieldCheck className="size-5 text-primary" aria-hidden="true" />
+                Privacidade e Termos
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+              <Link
+                href="/terms"
+                className={cn(buttonVariants({ variant: "outline" }), "gap-2")}
+              >
+                <FileText className="size-4" aria-hidden="true" />
+                Termos de Uso
+              </Link>
+              <Link
+                href="/privacy"
+                className={cn(buttonVariants({ variant: "outline" }), "gap-2")}
+              >
+                <ShieldCheck className="size-4" aria-hidden="true" />
+                Política de Privacidade
+              </Link>
+            </CardContent>
+          </Card>
         </div>
 
         {/* Coluna direita: Aparência, notificações, convites e zona de perigo */}

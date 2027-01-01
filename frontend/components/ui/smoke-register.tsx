@@ -685,6 +685,24 @@ export function SmokeRegister({
               </Link>
             </p>
           )}
+
+          <p className="text-center text-[11.5px] leading-relaxed text-[var(--muted)]">
+            Ao criar sua conta, você concorda com os{" "}
+            <Link
+              href="/terms"
+              className="text-[var(--ink)] underline underline-offset-2 transition-colors hover:text-[var(--accent)]"
+            >
+              Termos de Uso
+            </Link>{" "}
+            e a{" "}
+            <Link
+              href="/privacy"
+              className="text-[var(--ink)] underline underline-offset-2 transition-colors hover:text-[var(--accent)]"
+            >
+              Política de Privacidade
+            </Link>
+            .
+          </p>
         </div>
       </footer>
     </main>
