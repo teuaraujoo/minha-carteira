@@ -322,12 +322,15 @@ function buildComponentSchemas(): Record<string, OpenApiSchemaObject> {
     },
     Goal: {
       type: "object",
-      required: ["id", "name", "targetAmount", "currentAmount", "status"],
+      required: ["id", "name", "targetAmount", "currentAmount", "monthlyRequiredAmount", "status"],
       properties: {
         id: { type: "string", format: "uuid" },
         name: { type: "string" },
-        targetAmount: { type: "number" },
+        targetAmount: nullableNumber(),
         currentAmount: { type: "number" },
+        progressPercentage: nullableNumber(),
+        remainingAmount: nullableNumber(),
+        monthlyRequiredAmount: nullableNumber(),
         targetDate: nullableString(),
         completedAt: nullableString(),
         status: { type: "string" },

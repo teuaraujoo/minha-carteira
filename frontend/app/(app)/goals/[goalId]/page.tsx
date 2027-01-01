@@ -8,6 +8,7 @@ import toast from "react-hot-toast";
 import {
   ArrowLeft,
   ArrowRight,
+  CalendarClock,
   CheckCircle2,
   Pause,
   Pencil,
@@ -543,6 +544,53 @@ export default function GoalDetailPage() {
               />
             </div>
           )}
+
+          {goal.status !== "COMPLETED" && goal.monthlyRequiredAmount !== null && goal.targetDate ? (
+            <Card className="border-border/80 bg-muted/20">
+              <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span
+                    className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl text-white"
+                    style={{ backgroundColor: accentColor }}
+                    aria-hidden="true"
+                  >
+                    <CalendarClock className="size-4" />
+                  </span>
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-sm font-semibold text-foreground">
+                      Quanto juntar por mês
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {goal.monthlyRequiredAmount === 0
+                        ? "Objetivo atingido — você já acumulou o valor-alvo desta meta."
+                        : goal.remainingAmount !== null &&
+                            goal.monthlyRequiredAmount >= goal.remainingAmount
+                          ? `Valor restante necessário para alcançar a meta até ${formatTargetDateBR(goal.targetDate)}.`
+                          : `Estimativa mensal para completar ${goal.targetAmount !== null ? formatCurrencyBRL(goal.targetAmount) : "a meta"} até ${formatTargetDateBR(goal.targetDate)}.`}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="shrink-0 sm:text-right">
+                  <p className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
+                    {formatCurrencyBRL(goal.monthlyRequiredAmount)}
+                    <span className="ml-1 text-xs font-medium text-muted-foreground">
+                      / mês
+                    </span>
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          ) : goal.status !== "COMPLETED" && goal.targetAmount !== null && !goal.targetDate ? (
+            <Card className="border-dashed border-border/80 bg-muted/15">
+              <CardContent className="flex items-center gap-3 p-4 text-xs text-muted-foreground">
+                <CalendarClock className="size-4 shrink-0 text-muted-foreground/80" aria-hidden="true" />
+                <span>
+                  Defina uma data-alvo ao editar esta meta para calcular automaticamente quanto juntar por mês até o prazo.
+                </span>
+              </CardContent>
+            </Card>
+          ) : null}
 
           <GoalContributionsChart series={series} accentColor={accentColor} />
 

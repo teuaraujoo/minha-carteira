@@ -37,6 +37,7 @@ function toGoalSummaryDto(goal: Goal): GoalSummaryDto {
     currentAmount: goal.currentAmount,
     progressPercentage: goal.getProgressPercentage(),
     remainingAmount: goal.getRemainingAmount(),
+    monthlyRequiredAmount: goal.getMonthlyRequiredAmount(),
     targetDate: goal.targetDate ? goal.targetDate.toISOString().slice(0, 10) : null,
     status: goal.status,
     completedAt: goal.completedAt ? goal.completedAt.toISOString() : null,

@@ -1,4 +1,27 @@
-import type { GoalStatus } from "../enums/goal.enums.js";
+import { GoalStatus } from "../enums/goal.enums.js";
+
+const SAO_PAULO_TIMEZONE = "America/Sao_Paulo";
+
+function getCivilDatePartsInSaoPaulo(referenceDate: Date): {
+  year: number;
+  month: number;
+  day: number;
+} {
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: SAO_PAULO_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const parts = formatter.formatToParts(referenceDate);
+  const map = new Map(parts.map((part) => [part.type, part.value]));
+
+  return {
+    year: Number(map.get("year") ?? referenceDate.getUTCFullYear()),
+    month: Number(map.get("month") ?? referenceDate.getUTCMonth() + 1),
+    day: Number(map.get("day") ?? referenceDate.getUTCDate()),
+  };
+}
 
 export interface GoalProps {
   id: string;
@@ -68,5 +91,38 @@ export class Goal {
       return null;
     }
     return Math.max(0, Math.round((this.targetAmount - this.currentAmount) * 100) / 100);
+  }
+
+  /**
+   * Retorna o valor mensal necessário para atingir a meta até a data-alvo
+   * (arredondado para cima em centavos) ou null quando não há valor-alvo,
+   * data-alvo ou a meta já foi convertida em grupo.
+   */
+  getMonthlyRequiredAmount(referenceDate: Date = new Date()): number | null {
+    if (this.status === GoalStatus.CONVERTED) {
+      return null;
+    }
+    if (this.targetAmount === null || this.targetAmount <= 0 || this.targetDate === null) {
+      return null;
+    }
+
+    const remainingAmount = this.getRemainingAmount();
+    if (remainingAmount === null) {
+      return null;
+    }
+    if (this.status === GoalStatus.COMPLETED || remainingAmount === 0) {
+      return 0;
+    }
+
+    const today = getCivilDatePartsInSaoPaulo(referenceDate);
+    const targetYear = this.targetDate.getUTCFullYear();
+    const targetMonth = this.targetDate.getUTCMonth() + 1;
+    const monthsRemaining = Math.max(
+      1,
+      (targetYear - today.year) * 12 + (targetMonth - today.month),
+    );
+
+    const remainingCents = Math.round(remainingAmount * 100);
+    return Math.ceil(remainingCents / monthsRemaining) / 100;
   }
 }

@@ -15,6 +15,7 @@ export interface GoalSummaryDto {
   currentAmount: number;
   progressPercentage: number | null;
   remainingAmount: number | null;
+  monthlyRequiredAmount: number | null;
   targetDate: string | null;
   status: GoalStatus;
   completedAt: string | null;

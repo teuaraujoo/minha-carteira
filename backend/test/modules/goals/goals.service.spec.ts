@@ -743,3 +743,108 @@ test("PrismaGoalContributionRepository suporta RECORD_ONLY, TRANSFER (anti-deadl
     (err: unknown) => err instanceof AppError && err.status === 409,
   );
 });
+
+test("Goal.getMonthlyRequiredAmount calcula corretamente o valor mensal necessário e casos de borda", () => {
+  const ref = new Date("2027-01-01T15:00:00.000Z"); // 2027-01-01 em America/Sao_Paulo
+
+  const makeGoal = (overrides: Partial<ConstructorParameters<typeof Goal>[0]>) =>
+    new Goal({
+      id: "77777777-7777-4777-8777-777777777771",
+      userId: "11111111-1111-4111-8111-111111111111",
+      name: "Meta de Teste",
+      description: null,
+      color: "#00C7C4",
+      icon: "target",
+      targetAmount: 1000,
+      currentAmount: 0,
+      targetDate: new Date("2027-11-01T00:00:00.000Z"),
+      status: GoalStatus.ACTIVE,
+      completedAt: null,
+      createdAt: ref,
+      updatedAt: ref,
+      ...overrides,
+    });
+
+  // 1000 em 10 meses -> exatamente 100
+  assert.equal(makeGoal({}).getMonthlyRequiredAmount(ref), 100);
+
+  // Já acumulou 400 de 1000 em 6 meses -> 600 / 6 = 100
+  assert.equal(
+    makeGoal({
+      currentAmount: 400,
+      targetDate: new Date("2027-07-01T00:00:00.000Z"),
+    }).getMonthlyRequiredAmount(ref),
+    100,
+  );
+
+  // Arredondamento para cima em centavos (1000 / 3 = 333.34)
+  assert.equal(
+    makeGoal({
+      targetDate: new Date("2027-04-01T00:00:00.000Z"),
+    }).getMonthlyRequiredAmount(ref),
+    333.34,
+  );
+
+  // Mesmo mês ou prazo vencido usa piso de 1 mês (valor restante inteiro)
+  assert.equal(
+    makeGoal({
+      currentAmount: 250,
+      targetDate: new Date("2027-01-31T00:00:00.000Z"),
+    }).getMonthlyRequiredAmount(ref),
+    750,
+  );
+  assert.equal(
+    makeGoal({
+      currentAmount: 250,
+      targetDate: new Date("2026-11-01T00:00:00.000Z"),
+    }).getMonthlyRequiredAmount(ref),
+    750,
+  );
+
+  // Meta já atingida ou concluída -> 0
+  assert.equal(makeGoal({ currentAmount: 1000 }).getMonthlyRequiredAmount(ref), 0);
+  assert.equal(
+    makeGoal({ currentAmount: 300, status: GoalStatus.COMPLETED }).getMonthlyRequiredAmount(ref),
+    0,
+  );
+
+  // Sem valor-alvo, sem data-alvo ou convertida em grupo -> null
+  assert.equal(makeGoal({ targetAmount: null }).getMonthlyRequiredAmount(ref), null);
+  assert.equal(makeGoal({ targetDate: null }).getMonthlyRequiredAmount(ref), null);
+  assert.equal(
+    makeGoal({ status: GoalStatus.CONVERTED }).getMonthlyRequiredAmount(ref),
+    null,
+  );
+});
+
+test("GoalsService inclui monthlyRequiredAmount nas respostas de criação, consulta e listagem", async () => {
+  const goalRepo = new InMemoryGoalRepository();
+  const contribRepo = new InMemoryGoalContributionRepository(goalRepo);
+  const service = new GoalsService(goalRepo, contribRepo);
+  const userId = "11111111-1111-4111-8111-111111111111";
+
+  // Cria uma meta com prazo exatamente 10 meses à frente do mês atual em America/Sao_Paulo
+  const now = new Date();
+  const spParts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(now);
+  const spYear = Number(spParts.find((part) => part.type === "year")?.value ?? now.getUTCFullYear());
+  const spMonth = Number(spParts.find((part) => part.type === "month")?.value ?? now.getUTCMonth() + 1);
+  const futureDate = new Date(Date.UTC(spYear, spMonth - 1 + 10, 15));
+
+  const created = await service.createGoal({
+    userId,
+    name: "Viagem",
+    targetAmount: 1000,
+    targetDate: futureDate,
+  });
+  assert.equal(created.monthlyRequiredAmount, 100);
+
+  const fetched = await service.getGoalById({ goalId: created.id, userId });
+  assert.equal(fetched.monthlyRequiredAmount, 100);
+
+  const listed = await service.listGoals({ userId, page: 1, pageSize: 10, offset: 0 });
+  assert.equal(listed.items[0]?.monthlyRequiredAmount, 100);
+});
