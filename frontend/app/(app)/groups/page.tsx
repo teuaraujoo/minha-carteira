@@ -6,7 +6,6 @@ import toast from "react-hot-toast";
 import { Check, CheckCircle2, Mail, PiggyBank, Plus, Users, X } from "lucide-react";
 import { GroupCard } from "@/components/groups/group-card";
 import { GroupFormDialog } from "@/components/groups/group-form-dialog";
-import { GroupIcon } from "@/components/groups/group-icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -137,45 +136,51 @@ export default function GroupsPage() {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-3">
-          <Card className="border-emerald-500/25 bg-emerald-500/[0.04]">
-            <CardContent className="flex items-center justify-between p-4">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">Grupos ativos</p>
-                <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
-                  {summary.activeCount}
-                </p>
+          <Card size="sm" className="min-w-0">
+            <CardContent className="flex flex-col justify-between gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Grupos ativos
+                </span>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                  <CheckCircle2 className="size-4" aria-hidden="true" />
+                </span>
               </div>
-              <div className="flex size-10 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                <CheckCircle2 className="size-5" />
-              </div>
+              <p className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
+                {summary.activeCount}
+              </p>
             </CardContent>
           </Card>
 
-          <Card className="border-[#00C7C4]/35 bg-[#00C7C4]/[0.05]">
-            <CardContent className="flex items-center justify-between p-4">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">Total acumulado</p>
-                <p className="mt-1 text-2xl font-bold tabular-nums text-[#015363] dark:text-[#00C7C4]">
-                  {formatCurrencyBRL(summary.totalSaved)}
-                </p>
+          <Card size="sm" className="min-w-0">
+            <CardContent className="flex flex-col justify-between gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Total acumulado
+                </span>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <PiggyBank className="size-4" aria-hidden="true" />
+                </span>
               </div>
-              <div className="flex size-10 items-center justify-center rounded-lg bg-[#00C7C4]/15 text-[#015363] dark:text-[#00C7C4]">
-                <PiggyBank className="size-5" />
-              </div>
+              <p className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
+                {formatCurrencyBRL(summary.totalSaved)}
+              </p>
             </CardContent>
           </Card>
 
-          <Card className="border-amber-500/25 bg-amber-500/[0.04]">
-            <CardContent className="flex items-center justify-between p-4">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">Convites pendentes</p>
-                <p className="mt-1 text-2xl font-bold tabular-nums text-amber-700 dark:text-amber-400">
-                  {invites.length}
-                </p>
+          <Card size="sm" className="min-w-0">
+            <CardContent className="flex flex-col justify-between gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Convites pendentes
+                </span>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                  <Mail className="size-4" aria-hidden="true" />
+                </span>
               </div>
-              <div className="flex size-10 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                <Mail className="size-5" />
-              </div>
+              <p className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
+                {invites.length}
+              </p>
             </CardContent>
           </Card>
         </div>
@@ -199,9 +204,6 @@ export default function GroupsPage() {
                     <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-400">
-                            <GroupIcon name={invite.groupIcon} className="size-3.5" />
-                          </span>
                           <p className="truncate font-semibold">{invite.groupName}</p>
                           <Badge
                             variant="outline"

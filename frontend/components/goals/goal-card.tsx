@@ -137,10 +137,6 @@ export function GoalCard({ goal }: { goal: GoalSummaryDto }) {
           : "transition-transform hover:-translate-y-0.5 hover:border-[#00C7C4]",
       )}
     >
-      <div
-        className={cn("h-1.5 w-full shrink-0", isConverted && "bg-muted-foreground/25")}
-        style={isConverted ? undefined : { backgroundColor: accentColor }}
-      />
       {isConverted ? (
         <div className="flex flex-1 flex-col select-none">{body}</div>
       ) : (

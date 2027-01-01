@@ -18,6 +18,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
+import { AccountMetricCard } from "@/components/accounts/account-metric-card";
 import { ConvertGoalToGroupDialog } from "@/components/goals/convert-goal-to-group-dialog";
 import {
   GOAL_STATUS_BADGE_CLASS,
@@ -32,7 +33,7 @@ import { GoalFormDialog } from "@/components/goals/goal-form-dialog";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { DeadlineAlert } from "@/components/ui/deadline-alert";
 import {
   Dialog,
@@ -498,39 +499,32 @@ export default function GoalDetailPage() {
 
           <DeadlineAlert alert={deadlineAlert} variant="banner" />
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs font-medium text-muted-foreground">Acumulado</CardTitle>
-              </CardHeader>
-              <CardContent className="text-2xl font-bold tabular-nums">
-                {formatCurrencyBRL(goal.currentAmount)}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs font-medium text-muted-foreground">Objetivo</CardTitle>
-              </CardHeader>
-              <CardContent className="text-2xl font-bold tabular-nums">
-                {goal.targetAmount !== null ? formatCurrencyBRL(goal.targetAmount) : "Sem valor-alvo"}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs font-medium text-muted-foreground">Restante</CardTitle>
-              </CardHeader>
-              <CardContent className="text-2xl font-bold tabular-nums">
-                {goal.remainingAmount !== null ? formatCurrencyBRL(goal.remainingAmount) : "—"}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs font-medium text-muted-foreground">Progresso</CardTitle>
-              </CardHeader>
-              <CardContent className="text-2xl font-bold tabular-nums">
-                {goal.progressPercentage !== null ? `${goal.progressPercentage}%` : "—"}
-              </CardContent>
-            </Card>
+          <div className="@container">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 @[760px]:grid-cols-4">
+              <AccountMetricCard
+                surface="card"
+                label="Acumulado"
+                value={goal.currentAmount}
+                valueFormat="currency"
+              />
+              <AccountMetricCard
+                surface="card"
+                label="Objetivo"
+                value={goal.targetAmount !== null ? goal.targetAmount : "Sem valor-alvo"}
+                valueFormat="currency"
+              />
+              <AccountMetricCard
+                surface="card"
+                label="Restante"
+                value={goal.remainingAmount !== null ? goal.remainingAmount : "—"}
+                valueFormat="currency"
+              />
+              <AccountMetricCard
+                surface="card"
+                label="Progresso"
+                value={goal.progressPercentage !== null ? `${goal.progressPercentage}%` : "—"}
+              />
+            </div>
           </div>
 
           {goal.targetAmount !== null && (

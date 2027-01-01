@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { Calendar, Users } from "lucide-react";
-import { GroupIcon } from "@/components/groups/group-icon";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DeadlineAlert } from "@/components/ui/deadline-alert";
@@ -16,8 +15,6 @@ const statusConfig: Record<
     label: string;
     badgeClass: string;
     dotClass: string;
-    iconBoxClass: string;
-    topBarClass: string;
     hoverBorderClass: string;
     amountClass: string;
     progressBarClass: string;
@@ -28,8 +25,6 @@ const statusConfig: Record<
     badgeClass:
       "border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
     dotClass: "bg-emerald-500",
-    iconBoxClass: "bg-[#015363] text-white dark:bg-[#00C7C4] dark:text-[#012048]",
-    topBarClass: "bg-gradient-to-r from-emerald-500 to-[#00C7C4]",
     hoverBorderClass: "hover:border-emerald-500/60",
     amountClass: "text-emerald-700 dark:text-emerald-400",
     progressBarClass: "bg-gradient-to-r from-emerald-500 to-[#00C7C4]",
@@ -38,8 +33,6 @@ const statusConfig: Record<
     label: "Concluído",
     badgeClass: "border-sky-500/30 bg-sky-500/15 text-sky-700 dark:text-sky-400",
     dotClass: "bg-sky-500",
-    iconBoxClass: "bg-sky-600 text-white dark:bg-sky-500 dark:text-slate-950",
-    topBarClass: "bg-gradient-to-r from-sky-500 to-cyan-500",
     hoverBorderClass: "hover:border-sky-500/60",
     amountClass: "text-sky-700 dark:text-sky-400",
     progressBarClass: "bg-gradient-to-r from-sky-500 to-cyan-500",
@@ -48,8 +41,6 @@ const statusConfig: Record<
     label: "Encerrado",
     badgeClass: "border-red-500/30 bg-red-500/15 text-red-700 dark:text-red-400",
     dotClass: "bg-red-500",
-    iconBoxClass: "bg-muted text-muted-foreground",
-    topBarClass: "bg-gradient-to-r from-red-500 to-rose-400",
     hoverBorderClass: "hover:border-red-500/50",
     amountClass: "text-muted-foreground",
     progressBarClass: "bg-red-400",
@@ -67,17 +58,9 @@ export function GroupCard({ group }: { group: GroupSummaryDto }) {
   return (
     <Link href={`/groups/${group.id}`} className="block h-full transition-transform hover:-translate-y-0.5">
       <Card className={`flex h-full cursor-pointer flex-col overflow-hidden border transition-colors ${style.hoverBorderClass}`}>
-        <div className={`h-1.5 w-full shrink-0 ${style.topBarClass}`} />
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span
-                className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${style.iconBoxClass}`}
-              >
-                <GroupIcon name={group.icon} className="size-4" />
-              </span>
-              <CardTitle className="line-clamp-1 text-lg">{group.name}</CardTitle>
-            </div>
+            <CardTitle className="line-clamp-1 min-w-0 text-lg">{group.name}</CardTitle>
             <Badge variant="outline" className={`shrink-0 gap-1.5 ${style.badgeClass}`}>
               <span className={`size-1.5 rounded-full ${style.dotClass}`} />
               {style.label}

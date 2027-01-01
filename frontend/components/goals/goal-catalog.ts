@@ -10,15 +10,21 @@ export const GOAL_STATUS_LABEL: Record<GoalStatus, string> = {
   CONVERTED: "Convertida",
 };
 
-export const GOAL_STATUS_BADGE_VARIANT: Record<GoalStatus, "default" | "secondary" | "outline"> = {
-  ACTIVE: "default",
-  PAUSED: "outline",
-  COMPLETED: "secondary",
+export const GOAL_STATUS_BADGE_VARIANT: Record<
+  GoalStatus,
+  "success" | "warning" | "outline"
+> = {
+  ACTIVE: "success",
+  PAUSED: "warning",
+  COMPLETED: "outline",
   CONVERTED: "outline",
 };
 
 export const GOAL_STATUS_BADGE_CLASS: Partial<Record<GoalStatus, string>> = {
-  CONVERTED: "border-[#00C7C4]/50 bg-[#00C7C4]/10 text-[#015363] dark:text-[#00C7C4]",
+  COMPLETED:
+    "border-sky-500/30 bg-sky-500/15 text-sky-700 dark:text-sky-300",
+  CONVERTED:
+    "border-[#015363]/30 bg-teal-500/15 text-[#015363] dark:border-[#00C7C4]/35 dark:text-[#00C7C4]",
 };
 
 export const GOAL_COLOR_OPTIONS = [

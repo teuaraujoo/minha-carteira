@@ -24,7 +24,7 @@ import { GroupInviteDialog } from "@/components/groups/group-invite-dialog";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { DeadlineAlert } from "@/components/ui/deadline-alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -319,62 +319,78 @@ export default function GroupDetailPage() {
 
           <DeadlineAlert alert={deadlineAlert} variant="banner" />
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card className="border-emerald-500/25 bg-emerald-500/[0.04]">
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-xs font-medium text-muted-foreground">Acumulado</CardTitle>
-                <div className="flex size-8 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                  <PiggyBank className="size-4" />
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+            <Card size="sm" className="min-w-0">
+              <CardContent className="flex flex-col justify-between gap-2.5 sm:gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-xs font-medium text-muted-foreground">
+                    Acumulado
+                  </span>
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                    <PiggyBank className="size-4" aria-hidden="true" />
+                  </span>
                 </div>
-              </CardHeader>
-              <CardContent className="text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
-                {formatCurrencyBRL(group.amount)}
-              </CardContent>
-            </Card>
-
-            <Card className="border-sky-500/25 bg-sky-500/[0.04]">
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-xs font-medium text-muted-foreground">Meta</CardTitle>
-                <div className="flex size-8 items-center justify-center rounded-md bg-sky-500/15 text-sky-600 dark:text-sky-400">
-                  <Target className="size-4" />
-                </div>
-              </CardHeader>
-              <CardContent className="text-2xl font-bold tabular-nums text-sky-700 dark:text-sky-400">
-                {group.goal !== null ? formatCurrencyBRL(group.goal) : "Sem meta"}
-              </CardContent>
-            </Card>
-
-            <Card className="border-[#00C7C4]/35 bg-[#00C7C4]/[0.05]">
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-xs font-medium text-muted-foreground">Progresso</CardTitle>
-                <div className="flex size-8 items-center justify-center rounded-md bg-[#00C7C4]/15 text-[#015363] dark:text-[#00C7C4]">
-                  <TrendingUp className="size-4" />
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <p className="text-2xl font-bold tabular-nums text-[#015363] dark:text-[#00C7C4]">
-                  {group.progressPercentage !== null ? `${group.progressPercentage}%` : "—"}
+                <p className="truncate text-base font-bold tracking-tight text-foreground tabular-nums sm:text-2xl">
+                  {formatCurrencyBRL(group.amount)}
                 </p>
-                {group.progressPercentage !== null && (
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-[#00C7C4] transition-all"
-                      style={{ width: `${Math.min(100, group.progressPercentage)}%` }}
-                    />
-                  </div>
-                )}
               </CardContent>
             </Card>
 
-            <Card className="border-[#015363]/25 bg-[#015363]/[0.04]">
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-xs font-medium text-muted-foreground">Integrantes</CardTitle>
-                <div className="flex size-8 items-center justify-center rounded-md bg-[#015363]/15 text-[#015363] dark:text-[#00C7C4]">
-                  <Users className="size-4" />
+            <Card size="sm" className="min-w-0">
+              <CardContent className="flex flex-col justify-between gap-2.5 sm:gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-xs font-medium text-muted-foreground">
+                    Meta
+                  </span>
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                    <Target className="size-4" aria-hidden="true" />
+                  </span>
                 </div>
-              </CardHeader>
-              <CardContent className="text-2xl font-bold tabular-nums text-[#015363] dark:text-[#00C7C4]">
-                {group.totalIntegrants}
+                <p className="truncate text-base font-bold tracking-tight text-foreground tabular-nums sm:text-2xl">
+                  {group.goal !== null ? formatCurrencyBRL(group.goal) : "Sem meta"}
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card size="sm" className="min-w-0">
+              <CardContent className="flex flex-col justify-between gap-2.5 sm:gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-xs font-medium text-muted-foreground">
+                    Progresso
+                  </span>
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <TrendingUp className="size-4" aria-hidden="true" />
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  <p className="text-base font-bold tracking-tight text-foreground tabular-nums sm:text-2xl">
+                    {group.progressPercentage !== null ? `${group.progressPercentage}%` : "—"}
+                  </p>
+                  {group.progressPercentage !== null && (
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-[#00C7C4] transition-all"
+                        style={{ width: `${Math.min(100, group.progressPercentage)}%` }}
+                      />
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card size="sm" className="min-w-0">
+              <CardContent className="flex flex-col justify-between gap-2.5 sm:gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-xs font-medium text-muted-foreground">
+                    Integrantes
+                  </span>
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-cyan-500/10 text-cyan-700 dark:text-cyan-400">
+                    <Users className="size-4" aria-hidden="true" />
+                  </span>
+                </div>
+                <p className="text-base font-bold tracking-tight text-foreground tabular-nums sm:text-2xl">
+                  {group.totalIntegrants}
+                </p>
               </CardContent>
             </Card>
           </div>
