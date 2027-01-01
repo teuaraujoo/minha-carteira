@@ -221,6 +221,7 @@ test("DashboardService orquestra repositório e BudgetsService em paralelo com i
             month: query.month ?? 11,
             limitAmount: 1000,
             notes: null,
+            autoRenew: false,
             spentAmount: 900,
             pendingAmount: 50,
             remainingAmount: 100,

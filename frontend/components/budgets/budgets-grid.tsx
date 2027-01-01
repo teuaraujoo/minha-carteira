@@ -7,6 +7,7 @@ import {
   Copy,
   Pencil,
   Plus,
+  Repeat,
   Trash2,
 } from "lucide-react";
 
@@ -219,6 +220,12 @@ export function BudgetsGrid({
                               hideValues,
                             )}`}
                       </span>
+                      {item.autoRenew ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-teal-500/25 bg-teal-500/10 px-2 py-0.5 text-[11px] font-medium text-[#015363] dark:border-[#00C7C4]/30 dark:bg-[#00C7C4]/10 dark:text-[#00C7C4]">
+                          <Repeat className="size-3" aria-hidden="true" />
+                          Repete todo mês
+                        </span>
+                      ) : null}
                     </div>
 
                     {item.pendingAmount > 0 ? (

@@ -23,6 +23,8 @@ export interface BudgetRecord {
   month: number;
   limitAmount: unknown;
   notes: string | null;
+  autoRenew?: boolean | undefined;
+  autoRenewedToCompetence?: string | null | undefined;
   createdAt: Date;
   updatedAt: Date;
   category?: BudgetCategoryRecord | undefined;
@@ -39,6 +41,8 @@ export class BudgetMapper {
       month: record.month,
       limitAmount: decimalToPositiveNumber(record.limitAmount),
       notes: record.notes,
+      autoRenew: record.autoRenew ?? false,
+      autoRenewedToCompetence: record.autoRenewedToCompetence ?? null,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
     });
@@ -65,6 +69,7 @@ export class BudgetMapper {
       month: budget.month,
       limitAmount: budget.limitAmount,
       notes: budget.notes,
+      autoRenew: budget.autoRenew,
       spentAmount: metrics.spentAmount,
       pendingAmount: metrics.pendingAmount,
       remainingAmount: metrics.remainingAmount,

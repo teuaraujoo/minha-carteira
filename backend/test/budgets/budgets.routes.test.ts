@@ -168,6 +168,15 @@ class HttpMemoryBudgetRepository implements IBudgetRepository {
     this.items.splice(idx, 1);
     return true;
   }
+  async autoRenewEligibleBudgetsForUser(): Promise<{
+    createdCount: number;
+    markedSourceCount: number;
+  }> {
+    return { createdCount: 0, markedSourceCount: 0 };
+  }
+  async findActiveUserIdsWithPendingAutoRenewal(): Promise<string[]> {
+    return [];
+  }
 }
 
 async function withBudgetsServer(
@@ -352,6 +361,19 @@ test("fluxo completo HTTP de /api/v1/budgets: CRUD, copy-previous, .strict() e a
     });
     assert.equal(forbiddenPatch.status, 400);
 
+    // PATCH válido com somente autoRenew -> 200 e não expõe campo interno autoRenewedToCompetence
+    const autoRenewPatchRes = await fetch(`${baseUrl}/${createdBody.data.id}`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({ autoRenew: true }),
+    });
+    assert.equal(autoRenewPatchRes.status, 200);
+    const autoRenewPatchBody = (await autoRenewPatchRes.json()) as {
+      data: { autoRenew: boolean; autoRenewedToCompetence?: unknown };
+    };
+    assert.equal(autoRenewPatchBody.data.autoRenew, true);
+    assert.equal("autoRenewedToCompetence" in autoRenewPatchBody.data, false);
+
     // PATCH válido -> 200
     const patchRes = await fetch(`${baseUrl}/${createdBody.data.id}`, {
       method: "PATCH",
@@ -359,9 +381,12 @@ test("fluxo completo HTTP de /api/v1/budgets: CRUD, copy-previous, .strict() e a
       body: JSON.stringify({ limitAmount: 1200, notes: "Atualizado" }),
     });
     assert.equal(patchRes.status, 200);
-    const patchBody = (await patchRes.json()) as { data: { limitAmount: number; alertStatus: string } };
+    const patchBody = (await patchRes.json()) as {
+      data: { limitAmount: number; alertStatus: string; autoRenew: boolean };
+    };
     assert.equal(patchBody.data.limitAmount, 1200);
     assert.equal(patchBody.data.alertStatus, BudgetAlertStatus.ON_TRACK);
+    assert.equal(patchBody.data.autoRenew, true);
 
     // Anti-IDOR (outro usuário recebe 404 em GET/PATCH/DELETE)
     for (const [method, body] of [

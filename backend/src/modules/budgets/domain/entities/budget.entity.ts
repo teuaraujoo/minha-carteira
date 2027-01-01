@@ -14,6 +14,38 @@ export const MAX_BUDGET_MONTH = 12;
 export const MAX_BUDGET_LIMIT_AMOUNT = 999_999_999_999.99;
 export const MAX_BUDGET_NOTES_LENGTH = 300;
 export const BUDGET_WARNING_THRESHOLD_PERCENT = 80;
+export const BUDGET_AUTO_RENEWAL_TIMEZONE = "America/Sao_Paulo";
+const COMPETENCE_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** Formata a competência numérica no padrão YYYY-MM. */
+export function formatBudgetCompetence(year: number, month: number): string {
+  const validYear = validateBudgetYear(year);
+  const validMonth = validateBudgetMonth(month);
+  return `${validYear}-${String(validMonth).padStart(2, "0")}`;
+}
+
+/** Retorna ano, mês e chave YYYY-MM correntes no fuso America/Sao_Paulo. */
+export function getCurrentSaoPauloCompetence(now: Date = new Date()): {
+  year: number;
+  month: number;
+  competence: string;
+} {
+  const validNow = copyValidDate(now, "data de referência");
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: BUDGET_AUTO_RENEWAL_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+  });
+  const parts = formatter.formatToParts(validNow);
+  const map = new Map(parts.map((part) => [part.type, part.value]));
+  const year = validateBudgetYear(Number(map.get("year") ?? "1970"));
+  const month = validateBudgetMonth(Number(map.get("month") ?? "1"));
+  return {
+    year,
+    month,
+    competence: formatBudgetCompetence(year, month),
+  };
+}
 
 /** Calcula o consumo, saldo restante, percentual e status de alerta de um orçamento. */
 export function calculateBudgetMetrics(
@@ -63,6 +95,8 @@ export class Budget {
   private readonly budgetMonth: number;
   private budgetLimitAmount: number;
   private budgetNotes: string | null;
+  private budgetAutoRenew: boolean;
+  private readonly budgetAutoRenewedToCompetence: string | null;
   private readonly budgetCreatedAt: Date;
   private budgetUpdatedAt: Date;
 
@@ -74,6 +108,10 @@ export class Budget {
     this.budgetMonth = validateBudgetMonth(props.month);
     this.budgetLimitAmount = validatePositiveCurrencyAmount(props.limitAmount);
     this.budgetNotes = normalizeOptionalNotes(props.notes);
+    this.budgetAutoRenew = validateBooleanFlag(props.autoRenew ?? false, "autoRenew");
+    this.budgetAutoRenewedToCompetence = normalizeOptionalCompetence(
+      props.autoRenewedToCompetence,
+    );
     this.budgetCreatedAt = copyValidDate(props.createdAt, "createdAt");
     this.budgetUpdatedAt = copyValidDate(props.updatedAt, "updatedAt");
 
@@ -92,6 +130,8 @@ export class Budget {
       month: props.month,
       limitAmount: props.limitAmount,
       notes: props.notes ?? null,
+      autoRenew: props.autoRenew ?? false,
+      autoRenewedToCompetence: props.autoRenewedToCompetence ?? null,
       createdAt: now,
       updatedAt: now,
     });
@@ -104,10 +144,12 @@ export class Budget {
   get month(): number { return this.budgetMonth; }
   get limitAmount(): number { return this.budgetLimitAmount; }
   get notes(): string | null { return this.budgetNotes; }
+  get autoRenew(): boolean { return this.budgetAutoRenew; }
+  get autoRenewedToCompetence(): string | null { return this.budgetAutoRenewedToCompetence; }
   get createdAt(): Date { return new Date(this.budgetCreatedAt.getTime()); }
   get updatedAt(): Date { return new Date(this.budgetUpdatedAt.getTime()); }
 
-  /** Atualiza exclusivamente o limite mensal e/ou observações do orçamento. */
+  /** Atualiza o limite mensal, observações e/ou repetição automática do orçamento. */
   updateDetails(props: UpdateBudgetDetailsProps, updatedAt: Date = new Date()): void {
     const nextUpdatedAt = copyValidDate(updatedAt, "updatedAt");
     if (nextUpdatedAt < this.budgetCreatedAt) {
@@ -122,9 +164,14 @@ export class Budget {
       props.notes !== undefined
         ? normalizeOptionalNotes(props.notes)
         : this.budgetNotes;
+    const nextAutoRenew =
+      props.autoRenew !== undefined
+        ? validateBooleanFlag(props.autoRenew, "autoRenew")
+        : this.budgetAutoRenew;
 
     this.budgetLimitAmount = nextLimitAmount;
     this.budgetNotes = nextNotes;
+    this.budgetAutoRenew = nextAutoRenew;
     this.budgetUpdatedAt = nextUpdatedAt;
   }
 
@@ -137,6 +184,8 @@ export class Budget {
       month: this.budgetMonth,
       limitAmount: this.budgetLimitAmount,
       notes: this.budgetNotes,
+      autoRenew: this.budgetAutoRenew,
+      autoRenewedToCompetence: this.budgetAutoRenewedToCompetence,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,
     };
@@ -213,6 +262,26 @@ function normalizeOptionalNotes(value: string | null | undefined): string | null
     throw new RangeError(
       `A observação do orçamento deve possuir no máximo ${MAX_BUDGET_NOTES_LENGTH} caracteres.`,
     );
+  }
+  return trimmed;
+}
+
+function validateBooleanFlag(value: boolean, field: string): boolean {
+  if (typeof value !== "boolean") {
+    throw new TypeError(`${field} deve ser booleano.`);
+  }
+  return value;
+}
+
+function normalizeOptionalCompetence(value: string | null | undefined): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string") {
+    throw new TypeError("Competência de renovação deve ser um texto.");
+  }
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return null;
+  if (!COMPETENCE_PATTERN.test(trimmed)) {
+    throw new RangeError("Competência de renovação inválida; esperado YYYY-MM.");
   }
   return trimmed;
 }

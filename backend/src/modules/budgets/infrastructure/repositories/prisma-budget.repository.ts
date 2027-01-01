@@ -1,7 +1,10 @@
+import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "../../../../../generated/prisma/client.js";
 import {
+  CategoryStatus as PrismaCategoryStatus,
   TransactionStatus as PrismaTransactionStatus,
   TransactionType as PrismaTransactionType,
+  UserStatus as PrismaUserStatus,
 } from "../../../../../generated/prisma/enums.js";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
 import {
@@ -13,6 +16,7 @@ import {
 import {
   Budget,
   calculateBudgetMetrics,
+  formatBudgetCompetence,
   roundCurrency,
 } from "../../domain/entities/budget.entity.js";
 import {
@@ -22,6 +26,7 @@ import {
 } from "../../domain/enums/budget.enums.js";
 import type { IBudgetRepository } from "../../domain/interfaces/budget-repository.interface.js";
 import type {
+  AutoRenewBudgetsResult,
   BudgetListQuery,
   BudgetMonthSummary,
   BudgetWithUsage,
@@ -49,6 +54,11 @@ export interface PrismaBudgetClient {
     | "deleteMany"
   >;
   transaction?: Pick<PrismaClient["transaction"], "groupBy"> | undefined;
+  $transaction?: PrismaClient["$transaction"] | undefined;
+}
+
+interface BudgetTransactionClient {
+  budget: Pick<PrismaClient["budget"], "createMany" | "updateMany">;
 }
 
 interface CategoryExpenseTotals {
@@ -70,6 +80,8 @@ export class PrismaBudgetRepository implements IBudgetRepository {
           month: budget.month,
           limitAmount: budget.limitAmount.toFixed(2),
           notes: budget.notes,
+          autoRenew: budget.autoRenew,
+          autoRenewedToCompetence: budget.autoRenewedToCompetence,
           createdAt: budget.createdAt,
           updatedAt: budget.updatedAt,
         },
@@ -103,6 +115,8 @@ export class PrismaBudgetRepository implements IBudgetRepository {
           month: budget.month,
           limitAmount: budget.limitAmount.toFixed(2),
           notes: budget.notes,
+          autoRenew: budget.autoRenew,
+          autoRenewedToCompetence: budget.autoRenewedToCompetence,
           createdAt: budget.createdAt,
           updatedAt: budget.updatedAt,
         })),
@@ -218,6 +232,7 @@ export class PrismaBudgetRepository implements IBudgetRepository {
         data: {
           limitAmount: budget.limitAmount.toFixed(2),
           notes: budget.notes,
+          autoRenew: budget.autoRenew,
           updatedAt: budget.updatedAt,
         },
       });
@@ -251,6 +266,141 @@ export class PrismaBudgetRepository implements IBudgetRepository {
     } catch (error) {
       throw mapPrismaBudgetError(error);
     }
+  }
+
+  async autoRenewEligibleBudgetsForUser(
+    userId: string,
+    targetYear: number,
+    targetMonth: number,
+    now: Date = new Date(),
+  ): Promise<AutoRenewBudgetsResult> {
+    const targetCompetence = formatBudgetCompetence(targetYear, targetMonth);
+
+    // Consulta indexada rápida: retorna imediatamente quando não há candidatos pendentes.
+    const candidateRecords = await this.prisma.budget.findMany({
+      where: {
+        userId,
+        autoRenew: true,
+        autoRenewedToCompetence: null,
+        category: { status: PrismaCategoryStatus.ACTIVE },
+        OR: [
+          { year: { lt: targetYear } },
+          { year: targetYear, month: { lt: targetMonth } },
+        ],
+      },
+      orderBy: [{ year: "desc" }, { month: "desc" }, { id: "asc" }],
+    });
+
+    if (candidateRecords.length === 0) {
+      return { createdCount: 0, markedSourceCount: 0 };
+    }
+
+    // Garante que apenas o orçamento mais recente da categoria anterior ao alvo determina a renovação.
+    const candidateCategoryIds = [...new Set(candidateRecords.map((item) => item.categoryId))];
+    const priorRecords = await this.prisma.budget.findMany({
+      where: {
+        userId,
+        categoryId: { in: candidateCategoryIds },
+        OR: [
+          { year: { lt: targetYear } },
+          { year: targetYear, month: { lt: targetMonth } },
+        ],
+      },
+      orderBy: [{ year: "desc" }, { month: "desc" }, { createdAt: "desc" }, { id: "asc" }],
+    });
+
+    const latestByCategory = new Map<string, (typeof priorRecords)[number]>();
+    for (const record of priorRecords) {
+      if (!latestByCategory.has(record.categoryId)) {
+        latestByCategory.set(record.categoryId, record);
+      }
+    }
+
+    const eligibleSources = candidateRecords
+      .filter((candidate) => latestByCategory.get(candidate.categoryId)?.id === candidate.id)
+      .sort((a, b) => a.id.localeCompare(b.id));
+
+    if (eligibleSources.length === 0) {
+      return { createdCount: 0, markedSourceCount: 0 };
+    }
+
+    const executeRenewal = async (tx: BudgetTransactionClient): Promise<AutoRenewBudgetsResult> => {
+      const claimedSources: typeof eligibleSources = [];
+      for (const source of eligibleSources) {
+        const claimed = await tx.budget.updateMany({
+          where: {
+            id: source.id,
+            userId,
+            autoRenewedToCompetence: null,
+          },
+          data: {
+            autoRenewedToCompetence: targetCompetence,
+            updatedAt: now,
+          },
+        });
+        if (claimed.count === 1) {
+          claimedSources.push(source);
+        }
+      }
+
+      if (claimedSources.length === 0) {
+        return { createdCount: 0, markedSourceCount: 0 };
+      }
+
+      const created = await tx.budget.createMany({
+        data: claimedSources.map((source) => ({
+          id: randomUUID(),
+          userId,
+          categoryId: source.categoryId,
+          year: targetYear,
+          month: targetMonth,
+          limitAmount: source.limitAmount,
+          notes: source.notes,
+          autoRenew: true,
+          autoRenewedToCompetence: null,
+          createdAt: now,
+          updatedAt: now,
+        })),
+        skipDuplicates: true,
+      });
+
+      return {
+        createdCount: created.count,
+        markedSourceCount: claimedSources.length,
+      };
+    };
+
+    if (typeof this.prisma.$transaction === "function") {
+      return this.prisma.$transaction((tx) => executeRenewal(tx as BudgetTransactionClient));
+    }
+    return executeRenewal(this.prisma as BudgetTransactionClient);
+  }
+
+  async findActiveUserIdsWithPendingAutoRenewal(
+    targetYear: number,
+    targetMonth: number,
+    limit: number,
+    afterUserId?: string,
+  ): Promise<string[]> {
+    const rows = await this.prisma.budget.findMany({
+      where: {
+        autoRenew: true,
+        autoRenewedToCompetence: null,
+        ...(afterUserId ? { userId: { gt: afterUserId } } : {}),
+        OR: [
+          { year: { lt: targetYear } },
+          { year: targetYear, month: { lt: targetMonth } },
+        ],
+        category: { status: PrismaCategoryStatus.ACTIVE },
+        user: { status: PrismaUserStatus.ACTIVE },
+      },
+      distinct: ["userId"],
+      select: { userId: true },
+      orderBy: [{ userId: "asc" }],
+      take: limit,
+    });
+
+    return rows.map((row) => row.userId);
   }
 
   /** Agrega despesas confirmadas e pendentes por categoria em uma única consulta groupBy (sem N+1). */

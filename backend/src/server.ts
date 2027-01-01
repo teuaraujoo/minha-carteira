@@ -7,6 +7,7 @@ try {
     logger,
     inactiveAccountsPurgeScheduler,
     recurringTransactionsScheduler,
+    budgetAutoRenewalScheduler,
   } = createCompositionRoot();
   const PORT = process.env.PORT ?? 8080;
 
@@ -18,11 +19,13 @@ try {
     });
     inactiveAccountsPurgeScheduler.start();
     recurringTransactionsScheduler.start();
+    budgetAutoRenewalScheduler.start();
   });
 
   server.on("error", (error) => {
     inactiveAccountsPurgeScheduler.stop();
     recurringTransactionsScheduler.stop();
+    budgetAutoRenewalScheduler.stop();
     logger.fatal({
       event: "server.failed",
       module: "server",
@@ -39,6 +42,7 @@ try {
     shuttingDown = true;
     inactiveAccountsPurgeScheduler.stop();
     recurringTransactionsScheduler.stop();
+    budgetAutoRenewalScheduler.stop();
     server.close(() => void logger.close());
   };
 

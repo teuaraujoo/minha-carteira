@@ -1,5 +1,6 @@
 import type { Budget } from "../entities/budget.entity.js";
 import type {
+  AutoRenewBudgetsResult,
   BudgetListQuery,
   BudgetWithUsage,
   PaginatedBudgetsResult,
@@ -19,4 +20,16 @@ export interface IBudgetRepository {
   findManyByUserId(query: BudgetListQuery): Promise<PaginatedBudgetsResult>;
   update(budget: Budget): Promise<BudgetWithUsage>;
   deleteByIdAndUserId(id: string, userId: string): Promise<boolean>;
+  autoRenewEligibleBudgetsForUser(
+    userId: string,
+    targetYear: number,
+    targetMonth: number,
+    now?: Date,
+  ): Promise<AutoRenewBudgetsResult>;
+  findActiveUserIdsWithPendingAutoRenewal(
+    targetYear: number,
+    targetMonth: number,
+    limit: number,
+    afterUserId?: string,
+  ): Promise<string[]>;
 }

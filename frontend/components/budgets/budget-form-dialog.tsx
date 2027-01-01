@@ -2,6 +2,7 @@
 
 import { createElement, useEffect, useId, useMemo, useRef } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Repeat } from "lucide-react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import toast from "react-hot-toast";
 import { z } from "zod";
@@ -79,6 +80,7 @@ const budgetFormSchema = z.object({
       MAX_BUDGET_NOTES_LENGTH,
       `A observação deve ter no máximo ${MAX_BUDGET_NOTES_LENGTH} caracteres.`,
     ),
+  autoRenew: z.boolean(),
 });
 
 type BudgetFormValues = z.infer<typeof budgetFormSchema>;
@@ -103,6 +105,7 @@ function buildDefaultValues(
       categoryId: availableCategories[0]?.id ?? "",
       limitAmountText: "",
       notes: "",
+      autoRenew: false,
     };
   }
 
@@ -110,6 +113,7 @@ function buildDefaultValues(
     categoryId: budgetToEdit.categoryId,
     limitAmountText: formatNumberToCurrencyInput(budgetToEdit.limitAmount),
     notes: budgetToEdit.notes ?? "",
+    autoRenew: budgetToEdit.autoRenew,
   };
 }
 
@@ -187,6 +191,7 @@ export function BudgetFormDialog({
 
   const selectedCategoryId = useWatch({ control, name: "categoryId" }) ?? "";
   const watchedNotes = useWatch({ control, name: "notes" }) ?? "";
+  const watchedAutoRenew = useWatch({ control, name: "autoRenew" }) ?? false;
   const displayYear = budgetToEdit?.year ?? year;
   const displayMonth = budgetToEdit?.month ?? month;
 
@@ -201,6 +206,7 @@ export function BudgetFormDialog({
           ? await budgetsService.update(budgetToEdit.id, {
               limitAmount,
               notes,
+              autoRenew: values.autoRenew,
             })
           : await budgetsService.create({
               categoryId: values.categoryId,
@@ -208,6 +214,7 @@ export function BudgetFormDialog({
               month,
               limitAmount,
               notes,
+              autoRenew: values.autoRenew,
             });
 
       toast.success(
@@ -346,6 +353,53 @@ export function BudgetFormDialog({
                 {errors.limitAmountText.message}
               </p>
             ) : null}
+          </div>
+
+          {/* Repetição mensal automática */}
+          <div className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border/80 bg-muted/30 px-3.5 py-3">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-background text-[#015363] dark:text-[#00C7C4]">
+                <Repeat className="size-3.5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-foreground">
+                  Repetir todo mês
+                </p>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Renova automaticamente este limite na virada do mês enquanto a
+                  categoria estiver ativa.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={watchedAutoRenew}
+              aria-label="Repetir orçamento todo mês"
+              disabled={isSubmitting}
+              onClick={() =>
+                setValue("autoRenew", !watchedAutoRenew, {
+                  shouldValidate: true,
+                  shouldDirty: true,
+                })
+              }
+              className={cn(
+                "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors",
+                "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+                watchedAutoRenew
+                  ? "bg-[#015363] dark:bg-[#00C7C4]"
+                  : "bg-muted-foreground/30",
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "pointer-events-none block size-5 rounded-full bg-white shadow-xs transition-transform dark:bg-[#07111E]",
+                  watchedAutoRenew ? "translate-x-5" : "translate-x-0",
+                )}
+              />
+            </button>
           </div>
 
           {/* Observação opcional */}

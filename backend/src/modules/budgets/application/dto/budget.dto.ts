@@ -17,6 +17,7 @@ export interface CreateBudgetDto {
   month: number;
   limitAmount: number;
   notes?: string | null | undefined;
+  autoRenew?: boolean | undefined;
 }
 
 export interface CopyPreviousMonthBudgetsDto {
@@ -30,6 +31,7 @@ export interface UpdateBudgetDto {
   budgetId: string;
   limitAmount?: number | undefined;
   notes?: string | null | undefined;
+  autoRenew?: boolean | undefined;
 }
 
 export interface ListBudgetsQueryDto {
@@ -63,6 +65,7 @@ export interface BudgetResponseDto {
   month: number;
   limitAmount: number;
   notes: string | null;
+  autoRenew: boolean;
   spentAmount: number;
   pendingAmount: number;
   remainingAmount: number;

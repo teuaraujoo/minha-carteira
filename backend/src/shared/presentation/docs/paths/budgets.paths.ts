@@ -96,7 +96,7 @@ export const budgetsPaths: Record<string, OpenApiPathItem> = {
     patch: {
       operationId: "updateBudget",
       tags: ["Orçamentos"],
-      summary: "Atualiza limite ou observação de um orçamento",
+      summary: "Atualiza limite, observação ou repetição mensal de um orçamento",
       security: authAndCsrfSecurity,
       parameters: [uuidPathParam("budgetId", "UUID do orçamento.")],
       requestBody: jsonRequestBody(updateBudgetSchema, "Campos de atualização do orçamento."),

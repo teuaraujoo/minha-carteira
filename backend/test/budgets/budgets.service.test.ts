@@ -180,6 +180,17 @@ class InMemoryBudgetRepository implements IBudgetRepository {
     this.items.splice(idx, 1);
     return true;
   }
+
+  async autoRenewEligibleBudgetsForUser(): Promise<{
+    createdCount: number;
+    markedSourceCount: number;
+  }> {
+    return { createdCount: 0, markedSourceCount: 0 };
+  }
+
+  async findActiveUserIdsWithPendingAutoRenewal(): Promise<string[]> {
+    return [];
+  }
 }
 
 test("BudgetsService executa CRUD, valida categoria ativa/duplicidade, copia mês anterior e isola por userId", async () => {
@@ -448,6 +459,9 @@ test("copyPreviousMonthBudgets contabiliza duplicatas ignoradas sob concorrênci
     findManyByUserId: (q) => baseRepo.findManyByUserId(q),
     update: (b) => baseRepo.update(b),
     deleteByIdAndUserId: (id, u) => baseRepo.deleteByIdAndUserId(id, u),
+    autoRenewEligibleBudgetsForUser: () => baseRepo.autoRenewEligibleBudgetsForUser(),
+    findActiveUserIdsWithPendingAutoRenewal: () =>
+      baseRepo.findActiveUserIdsWithPendingAutoRenewal(),
   };
 
   const service = new BudgetsService(concurrentRepo, categoriesService, noopLogger);
@@ -537,4 +551,78 @@ test("PrismaBudgetRepository filtra estritamente type = EXPENSE para não comput
 
   assert.equal(capturedGroupByWhere?.type, "EXPENSE");
   assert.equal(result.items[0]?.metrics.spentAmount, 0);
+});
+
+test("BudgetsService persiste autoRenew em create/update/copyPrevious e tolera falha no fallback sob demanda", async () => {
+  const categoryRepo = new TestCategoryRepository();
+  const categoriesService = new CategoriesService(categoryRepo, noopLogger);
+  const food = await categoriesService.createCategory({ userId: ownerId, name: "Alimentação" });
+  const leisure = await categoriesService.createCategory({ userId: ownerId, name: "Lazer" });
+  const budgetRepo = new InMemoryBudgetRepository(categoryRepo);
+
+  let loggedFallbackError = false;
+  const service = new BudgetsService(
+    budgetRepo,
+    categoriesService,
+    {
+      ...noopLogger,
+      error: () => {
+        loggedFallbackError = true;
+      },
+    },
+    {
+      renewForUserIfCurrentCompetence: async () => {
+        throw new Error("Erro transitório na renovação");
+      },
+    },
+  );
+
+  const createdAuto = await service.createBudget({
+    userId: ownerId,
+    categoryId: food.id,
+    year: 2026,
+    month: 11,
+    limitAmount: 1000,
+    autoRenew: true,
+  });
+  assert.equal(createdAuto.autoRenew, true);
+
+  const createdDefault = await service.createBudget({
+    userId: ownerId,
+    categoryId: leisure.id,
+    year: 2026,
+    month: 11,
+    limitAmount: 500,
+  });
+  assert.equal(createdDefault.autoRenew, false);
+
+  // PATCH alterando apenas autoRenew deve funcionar sem exigir limitAmount ou notes.
+  const toggled = await service.updateBudget({
+    userId: ownerId,
+    budgetId: createdDefault.id,
+    autoRenew: true,
+  });
+  assert.equal(toggled.autoRenew, true);
+  assert.equal(toggled.limitAmount, 500);
+
+  // copyPreviousMonthBudgets preserva autoRenew dos orçamentos copiados.
+  const copied = await service.copyPreviousMonthBudgets({
+    userId: ownerId,
+    year: 2026,
+    month: 12,
+  });
+  assert.equal(copied.copiedCount, 2);
+  assert.equal(copied.items.every((item) => item.autoRenew === true), true);
+
+  // Falha no fallback sob demanda não deve quebrar a listagem de orçamentos.
+  const listed = await service.listBudgets({
+    userId: ownerId,
+    year: 2026,
+    month: 12,
+    page: 1,
+    pageSize: 20,
+    offset: 0,
+  });
+  assert.equal(loggedFallbackError, true);
+  assert.equal(listed.items.length, 2);
 });
