@@ -203,39 +203,77 @@ export function AppShell({ children }: { children: ReactNode }) {
     ease: "easeOut" as const,
   };
 
-  const renderProfileAvatarLink = (visibilityClassName: string) => (
-    <Link
-      href="/settings"
-      aria-label="Abrir configurações do perfil"
-      aria-current={pathname === "/settings" ? "page" : undefined}
-      title={
-        currentUser ? `${currentUser.name} — Configurações` : "Configurações"
-      }
-      className={cn(
-        "items-center justify-center overflow-hidden rounded-full bg-secondary text-secondary-foreground",
-        "outline-none transition-colors hover:ring-2 hover:ring-ring",
-        "motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring",
-        pathname === "/settings" && "ring-2 ring-ring",
-        visibilityClassName,
-      )}
-    >
-      {currentUser?.profileImage?.url &&
-      currentUser.profileImage.url !== failedAvatarUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={currentUser.profileImage.url}
-          alt={currentUser.name}
-          referrerPolicy="no-referrer"
-          onError={() =>
-            setFailedAvatarUrl(currentUser.profileImage?.url ?? null)
-          }
-          className="size-full object-cover"
-        />
-      ) : (
-        <UserRound className="size-5" aria-hidden="true" />
-      )}
-    </Link>
-  );
+  const renderProfileAvatarLink = (variant: "mobile" | "desktop") => {
+    const isMobile = variant === "mobile";
+    return (
+      <Link
+        href="/settings"
+        aria-label="Abrir configurações do perfil"
+        aria-current={pathname === "/settings" ? "page" : undefined}
+        title={
+          currentUser ? `${currentUser.name} — Configurações` : "Configurações"
+        }
+        className={cn(
+          "group min-w-0 items-center gap-2.5 rounded-full py-1 pr-2.5 pl-0.5 transition-colors outline-none",
+          "hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+          pathname === "/settings" && "bg-muted/60",
+          isMobile ? "flex md:hidden" : "hidden md:flex",
+        )}
+      >
+        <span
+          className={cn(
+            "flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-secondary text-secondary-foreground transition-shadow",
+            "group-hover:ring-2 group-hover:ring-ring motion-reduce:transition-none",
+            pathname === "/settings" && "ring-2 ring-ring",
+            isMobile ? "size-10" : "size-9",
+          )}
+        >
+          {currentUser?.profileImage?.url &&
+          currentUser.profileImage.url !== failedAvatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={currentUser.profileImage.url}
+              alt={currentUser.name}
+              referrerPolicy="no-referrer"
+              onError={() =>
+                setFailedAvatarUrl(currentUser.profileImage?.url ?? null)
+              }
+              className="size-full object-cover"
+            />
+          ) : (
+            <UserRound className="size-5" aria-hidden="true" />
+          )}
+        </span>
+
+        {currentUser ? (
+          <span className="flex min-w-0 flex-col text-left">
+            <span
+              className={cn(
+                "truncate text-sm leading-tight font-semibold text-foreground",
+                isMobile
+                  ? "max-w-[180px] sm:max-w-[240px]"
+                  : "max-w-[150px] lg:max-w-[200px]",
+              )}
+            >
+              {currentUser.name}
+            </span>
+            {currentUser.username ? (
+              <span
+                className={cn(
+                  "truncate text-[11px] leading-tight text-muted-foreground",
+                  isMobile
+                    ? "max-w-[180px] sm:max-w-[240px]"
+                    : "max-w-[150px] lg:max-w-[200px]",
+                )}
+              >
+                @{currentUser.username}
+              </span>
+            ) : null}
+          </span>
+        ) : null}
+      </Link>
+    );
+  };
 
   return (
     <TooltipProvider>
@@ -405,8 +443,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           <header className="pt-safe sticky top-0 z-30 border-b border-border bg-card">
             <div className="flex h-16 items-center justify-between gap-3 px-4 md:px-8">
               <div className="flex min-w-0 items-center gap-2">
-                {/* No mobile, o avatar do usuário substitui o título no lado esquerdo */}
-                {renderProfileAvatarLink("flex size-10 shrink-0 md:hidden")}
+                {/* No mobile, o avatar e nome do usuário substituem o título no lado esquerdo */}
+                {renderProfileAvatarLink("mobile")}
 
                 <Tooltip>
                   <TooltipTrigger
@@ -460,7 +498,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
               <div className="flex shrink-0 items-center gap-1.5 md:gap-4">
                 <NotificationsBell />
-                {renderProfileAvatarLink("hidden size-9 md:flex")}
+                {renderProfileAvatarLink("desktop")}
               </div>
             </div>
           </header>
