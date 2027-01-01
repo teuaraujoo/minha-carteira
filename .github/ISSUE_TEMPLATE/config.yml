@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Reportar vulnerabilidade de segurança
+    url: https://github.com/teuaraujoo/minha-carteira/blob/main/SECURITY.md
+    about: Leia nossa política de segurança — nunca exponha falhas de segurança em issues públicas.
+  - name: Consultar a documentação e FAQ
+    url: https://github.com/teuaraujoo/minha-carteira/blob/main/docs/README.md
+    about: Verifique primeiro se sua dúvida já está respondida na documentação ou no FAQ.

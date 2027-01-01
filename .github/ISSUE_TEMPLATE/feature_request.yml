@@ -1,0 +1,28 @@
+name: Sugerir uma melhoria ou funcionalidade
+description: Proponha uma nova funcionalidade ou evolução de interface/experiência para o Minha Carteira.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qual problema ou necessidade isso resolve?
+      placeholder: "Descreva a dor atual ou o cenário de uso no seu controle financeiro."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Solução sugerida
+      placeholder: "Explique como você imagina o comportamento ideal no app (desktop e/ou mobile)."
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas (opcional)
+      placeholder: "Existe outra forma de resolver isso hoje na plataforma?"
+    validations:
+      required: false

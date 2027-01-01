@@ -1,0 +1,71 @@
+name: Relatar um bug
+description: Informe um comportamento inesperado no Minha Carteira para que possamos investigar e corrigir.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por relatar o problema! Preencha os campos abaixo com o máximo de clareza possível.
+        **Atenção:** para vulnerabilidades de segurança, não abra uma issue pública — consulte `SECURITY.md`.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área afetada
+      options:
+        - Frontend (Desktop)
+        - Frontend (Mobile / PWA)
+        - Backend / API
+        - Autenticação (Login, MFA, Google OAuth)
+        - Banco de dados / Migrations
+        - Documentação
+    validations:
+      required: true
+
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Onde ocorreu?
+      options:
+        - Produção (https://minhacart.vercel.app/)
+        - Ambiente local (desenvolvimento)
+        - Self-hosting (instância própria)
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: O que aconteceu?
+      description: Descreva o comportamento observado e o que você esperava que acontecesse.
+      placeholder: "Ex.: Ao abrir o tour guiado no celular, o passo 3 não abria o menu Mais."
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passos para reproduzir
+      placeholder: |
+        1. Acesse '...'
+        2. Clique em '...'
+        3. Observe o erro '...'
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Dispositivo e navegador
+      placeholder: "Ex.: iPhone 15 (Safari PWA) / Windows 11 (Chrome 132)"
+    validations:
+      required: false
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Capturas de tela ou logs (opcional)
+      description: Cole prints ou mensagens de erro. Remova sempre tokens, cookies ou dados financeiros sensíveis antes de enviar.
+    validations:
+      required: false
