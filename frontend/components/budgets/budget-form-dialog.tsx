@@ -98,11 +98,10 @@ interface BudgetFormDialogProps {
 
 function buildDefaultValues(
   budgetToEdit: BudgetDto | null | undefined,
-  availableCategories: CategoryDto[],
 ): BudgetFormValues {
   if (!budgetToEdit) {
     return {
-      categoryId: availableCategories[0]?.id ?? "",
+      categoryId: "",
       limitAmountText: "",
       notes: "",
       autoRenew: false,
@@ -154,7 +153,6 @@ export function BudgetFormDialog({
     register,
     handleSubmit,
     setValue,
-    getValues,
     setError,
     clearErrors,
     reset,
@@ -162,7 +160,7 @@ export function BudgetFormDialog({
     formState: { errors, isSubmitting },
   } = useForm<BudgetFormValues>({
     resolver: zodResolver(budgetFormSchema),
-    defaultValues: buildDefaultValues(budgetToEdit, availableCategories),
+    defaultValues: buildDefaultValues(budgetToEdit),
   });
 
   const initializedSessionRef = useRef<string | null>(null);
@@ -176,18 +174,9 @@ export function BudgetFormDialog({
     const sessionKey = budgetToEdit?.id ?? `__create__:${year}:${month}`;
     if (initializedSessionRef.current !== sessionKey) {
       initializedSessionRef.current = sessionKey;
-      reset(buildDefaultValues(budgetToEdit, availableCategories));
+      reset(buildDefaultValues(budgetToEdit));
     }
-  }, [open, budgetToEdit, year, month, availableCategories, reset]);
-
-  useEffect(() => {
-    if (!open || isEditing) return;
-    if (!getValues("categoryId") && availableCategories.length > 0) {
-      setValue("categoryId", availableCategories[0].id, {
-        shouldValidate: false,
-      });
-    }
-  }, [open, isEditing, availableCategories, getValues, setValue]);
+  }, [open, budgetToEdit, year, month, reset]);
 
   const selectedCategoryId = useWatch({ control, name: "categoryId" }) ?? "";
   const watchedNotes = useWatch({ control, name: "notes" }) ?? "";

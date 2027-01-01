@@ -215,11 +215,9 @@ interface RecurringTransactionFormDialogProps {
 function buildDefaultValues(
   recurring: RecurringTransactionDto | null | undefined,
   selectableAccounts: AccountDto[],
-  selectableCategories: CategoryDto[],
 ): RecurringFormValues {
   if (!recurring) {
     const defaultAccountId = selectableAccounts[0]?.id ?? "";
-    const defaultCategoryId = selectableCategories[0]?.id ?? "NONE";
 
     return {
       type: "EXPENSE",
@@ -227,7 +225,7 @@ function buildDefaultValues(
       amountText: "",
       accountId: defaultAccountId,
       destinationAccountId: "",
-      categoryId: defaultCategoryId,
+      categoryId: "NONE",
       presetKey: "MONTHLY_1",
       frequency: "MONTHLY",
       intervalText: "1",
@@ -347,7 +345,6 @@ export function RecurringTransactionFormDialog({
     defaultValues: buildDefaultValues(
       recurringToEdit,
       selectableAccounts,
-      selectableCategories,
     ),
   });
 
@@ -362,15 +359,9 @@ export function RecurringTransactionFormDialog({
     const sessionKey = recurringToEdit?.id ?? "__create__";
     if (initializedSessionRef.current !== sessionKey) {
       initializedSessionRef.current = sessionKey;
-      reset(
-        buildDefaultValues(
-          recurringToEdit,
-          selectableAccounts,
-          selectableCategories,
-        ),
-      );
+      reset(buildDefaultValues(recurringToEdit, selectableAccounts));
     }
-  }, [open, recurringToEdit, selectableAccounts, selectableCategories, reset]);
+  }, [open, recurringToEdit, selectableAccounts, reset]);
 
   // Se o modal abrir antes das contas/categorias terminarem de carregar,
   // preenche apenas a conta padrão vazia sem apagar os demais campos digitados.
@@ -479,10 +470,7 @@ export function RecurringTransactionFormDialog({
       transferCategoryId &&
       selectedCategoryId === transferCategoryId
     ) {
-      const fallbackCategoryId =
-        selectableCategories.find((item) => item.id !== transferCategoryId)
-          ?.id ?? "NONE";
-      setValue("categoryId", fallbackCategoryId, { shouldValidate: true });
+      setValue("categoryId", "NONE", { shouldValidate: true });
     }
   };
 
