@@ -1,3 +1,4 @@
+import type { OAuthProvider } from "../../domain/enums/auth.enums.js";
 import type { RequestMetadata } from "../../domain/interfaces/auth.interfaces.js";
 
 export interface RequestMfaInput {
@@ -18,12 +19,18 @@ export interface IdentifyEmailInput {
 }
 
 export type IdentifyEmailOutput =
-  | { isRegistered: true }
+  | {
+      isRegistered: true;
+      hasPassword?: boolean | undefined;
+      authProviders?: OAuthProvider[] | undefined;
+    }
   | ({ isRegistered: false } & RequestMfaOutput);
 
 export interface OnboardingStatusOutput {
   active: boolean;
   email?: string | undefined;
+  oauthProvider?: OAuthProvider | undefined;
+  suggestedName?: string | null | undefined;
   clearCookie?: boolean | undefined;
 }
 
@@ -54,9 +61,19 @@ export function mapRequestMfaOutput(output: RequestMfaOutput): { sent: true; cha
 
 export function mapIdentifyEmailOutput(
   output: IdentifyEmailOutput,
-): { isRegistered: true } | { isRegistered: false; sent: true; challengeId: string; nextAttemptAt: string } {
+):
+  | {
+      isRegistered: true;
+      hasPassword?: boolean;
+      authProviders?: OAuthProvider[];
+    }
+  | { isRegistered: false; sent: true; challengeId: string; nextAttemptAt: string } {
   if (output.isRegistered) {
-    return { isRegistered: true };
+    return {
+      isRegistered: true,
+      ...(output.hasPassword !== undefined ? { hasPassword: output.hasPassword } : {}),
+      ...(output.authProviders !== undefined ? { authProviders: output.authProviders } : {}),
+    };
   }
   return {
     isRegistered: false,

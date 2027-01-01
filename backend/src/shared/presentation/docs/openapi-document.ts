@@ -71,6 +71,11 @@ function buildComponentSchemas(): Record<string, OpenApiSchemaObject> {
         isActive: { type: "boolean" },
         allowFriendRequests: { type: "boolean" },
         allowGroupInvites: { type: "boolean" },
+        hasPassword: { type: "boolean" },
+        authProviders: {
+          type: "array",
+          items: { type: "string", enum: ["GOOGLE"] },
+        },
         mfaEnabled: { type: "boolean" },
         profileImageUrl: nullableString(),
         createdAt: { type: "string", format: "date-time" },

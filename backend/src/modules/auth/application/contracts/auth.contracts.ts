@@ -6,15 +6,29 @@ export type {
   PasswordResetEmail,
 } from "../../../../shared/application/interfaces/auth-emails.interfaces.js";
 import type { UserRoles } from "../../../users/domain/enums/users.enums.js";
+import type { OAuthProvider } from "../../domain/enums/auth.enums.js";
 
 export interface TokenSubject {
   userId: string;
   sessionId: string;
 }
 
+export interface OnboardingOAuthMetadata {
+  provider: OAuthProvider;
+  providerAccountId: string;
+  suggestedName: string | null;
+}
+
 export interface OnboardingTokenSubject {
   email: string;
   challengeId: string;
+  oauth?: OnboardingOAuthMetadata | undefined;
+}
+
+export interface OAuthStateTokenSubject {
+  state: string;
+  codeVerifier: string;
+  nonce: string;
 }
 
 export interface VerifiedToken extends TokenSubject {
@@ -33,13 +47,23 @@ export interface VerifiedOnboardingToken extends OnboardingTokenSubject {
   expiresAt: Date;
 }
 
+export interface VerifiedOAuthStateToken extends OAuthStateTokenSubject {
+  tokenId: string;
+  type: "oauth_state";
+  issuer: string;
+  issuedAt: Date;
+  expiresAt: Date;
+}
+
 export interface JwtProvider {
   signAccessToken(subject: TokenSubject): Promise<string>;
   signRefreshToken(subject: TokenSubject): Promise<string>;
   signOnboardingToken(subject: OnboardingTokenSubject): Promise<string>;
+  signOAuthStateToken?(subject: OAuthStateTokenSubject): Promise<string>;
   verifyAccessToken(token: string): Promise<VerifiedToken>;
   verifyRefreshToken(token: string): Promise<VerifiedToken>;
   verifyOnboardingToken(token: string): Promise<VerifiedOnboardingToken>;
+  verifyOAuthStateToken?(token: string): Promise<VerifiedOAuthStateToken>;
 }
 
 export interface TokenHasher {

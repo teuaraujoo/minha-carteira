@@ -30,6 +30,16 @@ export const createUserSchema = z
   })
   .strict();
 
+export const createOAuthUserSchema = createUserSchema
+  .omit({ password: true })
+  .extend({
+    password: z
+      .string({ error: "Senha deve ser uma string." })
+      .min(8, "Senha é obrigatória.")
+      .optional(),
+  })
+  .strict();
+
 
 export const uploadProfileImageSchema = z.object({
   image: z.object({
@@ -79,6 +89,7 @@ export const updateUserOnboardingSchema = z
   );
 
 export type CreateUserRequestDto = z.infer<typeof createUserSchema>;
+export type CreateOAuthUserRequestDto = z.infer<typeof createOAuthUserSchema>;
 export type UploadProfileImageRequestDto = z.infer<typeof uploadProfileImageSchema>;
 export type UpdateUserProfileRequestDto = z.infer<typeof updateUserProfileSchema>;
 export type UpdateUserOnboardingRequestDto = z.infer<typeof updateUserOnboardingSchema>;

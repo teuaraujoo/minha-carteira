@@ -20,6 +20,8 @@ export const usersPaths: Record<string, OpenApiPathItem> = {
       operationId: "getCurrentUserProfile",
       tags: ["Usuários"],
       summary: "Obtém o perfil do usuário autenticado",
+      description:
+        "Retorna os dados do perfil autenticado, incluindo `hasPassword` e provedores sociais vinculados (`authProviders`).",
       security: authSecurity,
       responses: {
         200: successResponse("Perfil retornado com sucesso.", schemaRef("UserProfile")),

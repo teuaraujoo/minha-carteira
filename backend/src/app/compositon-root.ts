@@ -94,12 +94,15 @@ import { CryptoTokenGenerator } from "../modules/auth/infrastructure/security/cr
 import { InMemoryPasswordResetRateLimiter } from "../modules/auth/infrastructure/security/in-memory-password-reset-rate-limiter.js";
 import { PrismaAccessInviteRepository } from "../modules/auth/infrastructure/repositories/access-invite.repository.js";
 import { PrismaChallengeRepository } from "../modules/auth/infrastructure/repositories/challenge.repository.js";
+import { HttpGoogleOAuthClient, PrismaOAuthAccountRepository } from "../modules/auth/index.js";
 
 export function createCompositionRoot() {
   const logger = createPinoAppLogger();
   const failureRecorder = new PrismaOperationalFailureRecorder(prisma, logger);
   const passwordHasher = new BcryptPasswordHasher(Number(process.env.BCRYPT_SALT_ROUNDS ?? 12));
   const usersRepository = new PrismaUsersRepository(prisma);
+  const oauthAccountRepository = new PrismaOAuthAccountRepository(prisma);
+  const googleOAuthClient = new HttpGoogleOAuthClient();
   const challengRepository = new PrismaChallengeRepository(prisma);
   const accessInviteRepository = new PrismaAccessInviteRepository(prisma);
   const refreshTokenRepository = new PrismaRefreshTokenRepository(prisma);
@@ -110,10 +113,18 @@ export function createCompositionRoot() {
     bucket: process.env.CLOUDFLARE_R2_BUCKET_NAME ?? "",
   });
   const storageService = new StorageService(new PrismaStoredFileRepository(), new R2StorageService(r2.client, r2.bucket));
-  const userService = new UserService(usersRepository, storageService, logger, passwordHasher, prisma);
+  const userService = new UserService(
+    usersRepository,
+    storageService,
+    logger,
+    passwordHasher,
+    prisma,
+    oauthAccountRepository,
+  );
   const jwtProvider = new JsonWebTokenProvider(process.env.JWT_SECRET);
   const tokenHasher = new Sha256TokenHasher();
   const allowedOrigins = configuredOrigins();
+  const frontendUrl = requiredFrontendUrl();
   const emailProvider = new ResendEmailProvider(
     new Resend(requiredEnvironment("RESEND_API_KEY")),
     requiredEnvironment("RESEND_FROM_EMAIL"),
@@ -129,13 +140,26 @@ export function createCompositionRoot() {
     userService,
     allowedOrigins,
   );
-  const authService = new AuthService(refreshTokenRepository, tokenHasher, passwordHasher, userService, jwtProvider, prisma, challengRepository, {
-    emailProvider,
-    tokenGenerator: new CryptoTokenGenerator(),
-    rateLimiter: new InMemoryPasswordResetRateLimiter(),
-    frontendUrl: requiredFrontendUrl(),
-    logger,
-  }, notificationsService, accessInviteRepository);
+  const authService = new AuthService(
+    refreshTokenRepository,
+    tokenHasher,
+    passwordHasher,
+    userService,
+    jwtProvider,
+    prisma,
+    challengRepository,
+    {
+      emailProvider,
+      tokenGenerator: new CryptoTokenGenerator(),
+      rateLimiter: new InMemoryPasswordResetRateLimiter(),
+      frontendUrl,
+      logger,
+    },
+    notificationsService,
+    accessInviteRepository,
+    oauthAccountRepository,
+    googleOAuthClient,
+  );
   const authRouter = createAuthRouter(
     authService,
     tokenHasher,
@@ -143,6 +167,7 @@ export function createCompositionRoot() {
     userService,
     refreshTokenRepository,
     allowedOrigins,
+    frontendUrl,
   );
   const userOnboardingRepository = new PrismaUserOnboardingRepository(prisma);
   const userOnboardingService = new UserOnboardingService(userOnboardingRepository, logger);

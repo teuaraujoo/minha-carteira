@@ -18,7 +18,8 @@ import {
   UserDeactivationSource as PrismaUserDeactivationSource,
   UserStatus as PrismaUserStatus,
 } from "../../../../../generated/prisma/enums.js";
-import { RefreshTokenRevokeReason } from "../../../auth/domain/enums/auth.enums.js";
+import { OAuthProvider, RefreshTokenRevokeReason } from "../../../auth/domain/enums/auth.enums.js";
+import type { IOAuthAccountRepository } from "../../../auth/domain/interfaces/oauth-account-repository.interface.js";
 import { PrismaRefreshTokenRepository } from "../../../auth/infrastructure/repositories/refresh-token.repository.js";
 
 
@@ -29,6 +30,10 @@ export class UserService {
     private readonly logger: AppLogger,
     private readonly passwordHasher: PasswordHasher,
     private readonly prisma: PrismaClient,
+    private readonly oauthAccountRepository?: Pick<
+      IOAuthAccountRepository,
+      "findProvidersByUserId"
+    >,
   ) { }
 
   async deactivateMyAccount(userId: string): Promise<void> {
@@ -136,12 +141,34 @@ export class UserService {
     const user = await this.userRepository.findActiveById(userId);
     if (!user) throw new AppError({ status: 404, code: ErrorCode.NOT_FOUND, message: "Usuário não encontrado." });
 
-    const profileImage = await this.storageProvider.getActiveFileUrl(StorageContextType.USER_PROFILE, userId);
+    const [profileImage, authProviders] = await Promise.all([
+      this.storageProvider.getActiveFileUrl(StorageContextType.USER_PROFILE, userId),
+      this.oauthAccountRepository
+        ? this.oauthAccountRepository.findProvidersByUserId(userId)
+        : Promise.resolve([] as OAuthProvider[]),
+    ]);
     return {
       ...user.toJSON(),
       allowFriendRequests: user.allowFriendRequests,
       allowGroupInvites: user.allowGroupInvites,
+      hasPassword: user.hasPassword,
+      authProviders,
       profileImage,
+    };
+  }
+
+  async findAuthProfileInfoById(
+    userId: string,
+  ): Promise<{ hasPassword: boolean; authProviders: OAuthProvider[] }> {
+    const [user, authProviders] = await Promise.all([
+      this.userRepository.findById(userId),
+      this.oauthAccountRepository
+        ? this.oauthAccountRepository.findProvidersByUserId(userId)
+        : Promise.resolve([] as OAuthProvider[]),
+    ]);
+    return {
+      hasPassword: user?.hasPassword ?? false,
+      authProviders,
     };
   }
 
@@ -190,25 +217,42 @@ export class UserService {
     return { url: stored.url, expiresAt: stored.expiresAt };
   }
 
-  async registerUser(input: RegisterUserInput): Promise<RegisterUserOutput> {
+  async registerUser(
+    input: RegisterUserInput,
+    options?: {
+      allowWithoutPassword?: boolean;
+      repository?: IUsersRepository;
+    },
+  ): Promise<RegisterUserOutput> {
     const username = input.username.trim().toLowerCase();
     const email = input.email.trim().toLowerCase();
     const name = input.name.trim();
     const phone = input.phone.trim();
+    const repo = options?.repository ?? this.userRepository;
 
-    if (await this.userRepository.findByEmail(email)) {
+    if (await repo.findByEmail(email)) {
       throw new AppError({ status: 409, code: ErrorCode.CONFLICT, message: "E-mail ou nome de usuário já está em uso." });
     }
-    if (await this.userRepository.findByUsername(username)) {
+    if (await repo.findByUsername(username)) {
       throw new AppError({ status: 409, code: ErrorCode.CONFLICT, message: "E-mail ou nome de usuário já está em uso." });
     }
-    if (await this.userRepository.findByPhone(phone)) {
+    if (await repo.findByPhone(phone)) {
       throw new AppError({ status: 409, code: ErrorCode.CONFLICT, message: "Este número de telefone já está em uso." });
     }
 
-    const passwordHash = await this.passwordHasher.hash(input.password);
-    if (typeof passwordHash !== "string" || !passwordHash.trim()) {
-      throw new TypeError("O hash da senha é obrigatório.");
+    let passwordHash: string | null = null;
+    if (typeof input.password === "string" && input.password.length > 0) {
+      const hashed = await this.passwordHasher.hash(input.password);
+      if (typeof hashed !== "string" || !hashed.trim()) {
+        throw new TypeError("O hash da senha é obrigatório.");
+      }
+      passwordHash = hashed;
+    } else if (!options?.allowWithoutPassword) {
+      throw new AppError({
+        status: 400,
+        code: ErrorCode.VALIDATION_ERROR,
+        message: "Senha é obrigatória.",
+      });
     }
 
     const newUser = User.prepareCreation({
@@ -220,7 +264,7 @@ export class UserService {
       createdAt: new Date(),
     });
 
-    const user = await this.userRepository.create(newUser);
+    const user = await repo.create(newUser);
 
     return mapRegisterUserOutput(user);
   }
@@ -267,6 +311,18 @@ export class UserService {
 
   async findAuthStatusByEmail(email: string): Promise<UserAuthEmailStatus | null> {
     const user = await this.userRepository.findByEmail(email.trim().toLowerCase());
+    if (!user) return null;
+    return {
+      id: user.id,
+      email: user.email,
+      status: user.status,
+      inactivatedAt: user.inactivatedAt,
+      deactivatedByType: user.deactivatedByType,
+    };
+  }
+
+  async findAuthStatusById(userId: string): Promise<UserAuthEmailStatus | null> {
+    const user = await this.userRepository.findById(userId);
     if (!user) return null;
     return {
       id: user.id,

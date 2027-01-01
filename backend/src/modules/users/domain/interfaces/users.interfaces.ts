@@ -10,7 +10,7 @@ export interface AuthUser {
 export interface AuthUserCredentials {
   id: string;
   email: string;
-  passwordHash: string;
+  passwordHash: string | null;
   status: UserStatus;
 }
 

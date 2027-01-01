@@ -1,3 +1,5 @@
+import type { OAuthProvider } from "../../../auth/domain/enums/auth.enums.js";
+
 export interface UploadProfileImageInput {
     userId: string;
     image: ImageInput
@@ -33,6 +35,8 @@ export interface UserProfileOutput {
     status: string;
     allowFriendRequests: boolean;
     allowGroupInvites: boolean;
+    hasPassword: boolean;
+    authProviders: OAuthProvider[];
     createdAt: Date;
     updatedAt: Date;
     inactivatedAt: Date | null;
