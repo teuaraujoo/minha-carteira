@@ -754,6 +754,14 @@ export class AuthService {
     };
   }
 
+  /** Retorna a política pública de acesso necessária para parametrizar a tela de login. */
+  async getPublicAccessPolicy(): Promise<{ inviteOnlyEnabled: boolean }> {
+    const inviteOnlyEnabled = this.accessInviteRepository
+      ? await this.accessInviteRepository.isInviteOnlyEnabled()
+      : false;
+    return { inviteOnlyEnabled };
+  }
+
   /** Inicia o fluxo OAuth 2.0 + PKCE gerando state, nonce e code_verifier assinados em cookie temporário. */
   async startGoogleOAuth(): Promise<StartGoogleOAuthOutput> {
     if (!this.googleOAuthClient?.isConfigured() || typeof this.jwtProvider.signOAuthStateToken !== "function") {

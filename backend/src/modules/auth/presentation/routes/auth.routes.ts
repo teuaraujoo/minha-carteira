@@ -65,6 +65,16 @@ export function createAuthRouter(
     response.status(200).json({ data: { token } });
   });
 
+  router.get("/access-policy", async (_request, response) => {
+    const policy =
+      typeof authService.getPublicAccessPolicy === "function"
+        ? await authService.getPublicAccessPolicy()
+        : { inviteOnlyEnabled: false };
+    response.setHeader("Cache-Control", "no-store, private");
+    response.setHeader("Pragma", "no-cache");
+    sendSuccess(response, policy);
+  });
+
   router.post("/register", validateCsrf, async (request, response) => {
     const onboardingToken = request.cookies?.[AUTH_COOKIE_NAMES.onboarding];
     let verifiedOnboarding: Awaited<ReturnType<JwtProvider["verifyOnboardingToken"]>> | null = null;

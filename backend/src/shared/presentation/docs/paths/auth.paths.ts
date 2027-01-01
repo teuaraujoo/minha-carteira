@@ -45,6 +45,26 @@ export const authPaths: Record<string, OpenApiPathItem> = {
       },
     },
   },
+  "/api/v1/auth/access-policy": {
+    get: {
+      operationId: "getPublicAuthAccessPolicy",
+      tags: ["Autenticação"],
+      summary: "Consulta a política pública de acesso da autenticação",
+      description:
+        "Informa se o modo de acesso somente para convidados (`inviteOnlyEnabled`) está ativo no servidor para parametrizar os métodos exibidos na tela de login.",
+      security: publicSecurity,
+      responses: {
+        200: successResponse("Política pública de acesso retornada com sucesso.", {
+          type: "object",
+          required: ["inviteOnlyEnabled"],
+          properties: {
+            inviteOnlyEnabled: { type: "boolean" },
+          },
+        }),
+        ...standardErrorResponses([429]),
+      },
+    },
+  },
   "/api/v1/auth/register": {
     post: {
       operationId: "registerUser",
