@@ -445,21 +445,22 @@ export function SettingsView() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => void handleSendPasswordReset()}
                   disabled={sendingReset}
+                  className="gap-2"
                 >
                   {sendingReset ? (
                     <>
-                      <Loader2 className="mr-1.5 size-4 animate-spin" />
+                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                       Enviando link...
                     </>
                   ) : (
                     <>
-                      <KeyRound className="mr-1.5 size-4" />
+                      <KeyRound className="size-4" aria-hidden="true" />
                       Enviar link para redefinir senha
                     </>
                   )}
@@ -471,8 +472,9 @@ export function SettingsView() {
                   loading={loggingOut}
                   loadingText="Saindo..."
                   onClick={() => void handleLogout()}
+                  className="gap-2"
                 >
-                  <LogOut className="mr-1.5 size-4" aria-hidden="true" />
+                  <LogOut className="size-4" aria-hidden="true" />
                   Sair da conta
                 </Button>
               </div>

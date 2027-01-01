@@ -5,8 +5,6 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {
-  Eye,
-  EyeOff,
   LayoutGrid,
   Layers,
   Plus,
@@ -25,10 +23,7 @@ import {
   useAccountsQuery,
   useCategoriesQuery,
 } from "@/hooks/use-app-queries";
-import {
-  toggleHideValuesPreference,
-  useHideValuesPreference,
-} from "@/lib/formatters";
+import { useHideValuesPreference } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import {
   accountsService,
@@ -195,20 +190,6 @@ export default function AccountsPage() {
                       hidden={hideValues}
                     />
                   </h2>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={toggleHideValuesPreference}
-                    aria-label={hideValues ? "Exibir saldos" : "Ocultar saldos"}
-                    title={hideValues ? "Exibir saldos" : "Ocultar saldos"}
-                  >
-                    {hideValues ? (
-                      <Eye className="size-4" aria-hidden="true" />
-                    ) : (
-                      <EyeOff className="size-4" aria-hidden="true" />
-                    )}
-                  </Button>
                 </div>
               </div>
 

@@ -9,6 +9,8 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   ChartPie,
+  Eye,
+  EyeOff,
   LayoutDashboard,
   PanelLeftClose,
   PanelLeftOpen,
@@ -39,6 +41,10 @@ import toast, { ToastBar, Toaster } from "react-hot-toast";
 import { WhatsappSupportCard } from "@/components/whatsapp-support-card";
 import { useAdminOverviewQuery } from "@/hooks/use-admin-queries";
 import { useCurrentUserQuery } from "@/hooks/use-app-queries";
+import {
+  toggleHideValuesPreference,
+  useHideValuesPreference,
+} from "@/lib/formatters";
 import { queryKeys } from "@/lib/query-keys";
 import type { UserProfileDto } from "@/services/users.service";
 import { cn } from "@/lib/utils";
@@ -139,6 +145,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isAdminUser = currentUser?.role === "ADMIN";
   const isAdminRoute = pathname === "/admin" || pathname?.startsWith("/admin/") || false;
   const isAdminMode = Boolean(isAdminUser && isAdminRoute);
+  const hideValues = useHideValuesPreference();
   const { data: adminOverview } = useAdminOverviewQuery(isAdminMode);
   const openFailuresTotal = adminOverview?.health.openFailuresTotal ?? 0;
 
@@ -482,9 +489,41 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </AnimatePresence>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1.5 md:gap-4">
+              <div className="flex shrink-0 items-center gap-1 md:gap-2">
+                {!isAdminMode ? (
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={toggleHideValuesPreference}
+                          aria-label={
+                            hideValues
+                              ? "Exibir valores financeiros"
+                              : "Ocultar valores financeiros"
+                          }
+                          aria-pressed={hideValues}
+                          className="size-11 text-muted-foreground hover:text-foreground md:size-9"
+                        >
+                          {hideValues ? (
+                            <EyeOff className="size-5" aria-hidden="true" />
+                          ) : (
+                            <Eye className="size-5" aria-hidden="true" />
+                          )}
+                        </Button>
+                      }
+                    />
+                    <TooltipContent side="bottom">
+                      {hideValues ? "Exibir valores" : "Ocultar valores"}
+                    </TooltipContent>
+                  </Tooltip>
+                ) : null}
                 <NotificationsBell />
-                {renderProfileAvatarLink("desktop")}
+                <div className="hidden md:ml-2 md:flex">
+                  {renderProfileAvatarLink("desktop")}
+                </div>
               </div>
             </div>
           </header>
