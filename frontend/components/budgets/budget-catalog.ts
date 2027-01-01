@@ -51,6 +51,11 @@ export function formatCompetenceLabel(year: number, month: number): string {
   return `${monthName} ${year}`;
 }
 
+export function formatFriendlyCompetenceLabel(year: number, month: number): string {
+  const monthName = PORTUGUESE_MONTH_NAMES[month - 1] ?? String(month);
+  return `${monthName} de ${year}`;
+}
+
 export function formatBudgetPercentage(value: number): string {
   return `${new Intl.NumberFormat("pt-BR", {
     minimumFractionDigits: 1,

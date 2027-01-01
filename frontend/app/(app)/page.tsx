@@ -12,6 +12,7 @@ import {
 
 import {
   formatCompetenceLabel,
+  formatFriendlyCompetenceLabel,
   shiftCompetence,
 } from "@/components/budgets/budget-catalog";
 import { DashboardAccountsCard } from "@/components/dashboard/dashboard-accounts-card";
@@ -96,7 +97,11 @@ export default function Home() {
           <CardContent className="flex flex-col gap-3 @[640px]:flex-row @[640px]:items-center @[640px]:justify-between">
             <div className="min-w-0 space-y-0.5">
               <h2 className="text-base font-semibold tracking-tight text-foreground">
-                Resumo da competência
+                Resumo de{" "}
+                {formatFriendlyCompetenceLabel(
+                  competence.year,
+                  competence.month,
+                )}
               </h2>
               <p className="text-xs text-muted-foreground">
                 Acompanhe saldos, fluxo mensal, orçamentos e compromissos da sua carteira.
