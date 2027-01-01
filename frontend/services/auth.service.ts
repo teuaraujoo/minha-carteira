@@ -9,6 +9,10 @@ import {
 
 export type OAuthProvider = "GOOGLE";
 
+export interface PublicAccessPolicyResponse {
+  inviteOnlyEnabled: boolean;
+}
+
 export interface RequestMfaPayload {
   email: string;
   challengeId?: string;
@@ -98,6 +102,17 @@ export interface AuthenticatedUserSummary {
 export const authService = {
   getGoogleOAuthStartUrl(): string {
     return "/api/v1/auth/oauth/google/start";
+  },
+
+  async getAccessPolicy(): Promise<PublicAccessPolicyResponse> {
+    const { data } = await apiRequest<PublicAccessPolicyResponse>(
+      "/api/v1/auth/access-policy",
+      {
+        method: "GET",
+        skipAuthRefresh: true,
+      },
+    );
+    return data;
   },
 
   async initCsrf(): Promise<string> {

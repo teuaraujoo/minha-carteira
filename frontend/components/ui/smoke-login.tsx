@@ -51,6 +51,10 @@ export type SmokeLoginProps = {
   initialEmail?: string;
   initialOAuthError?: string;
   initialRestrictionReason?: string;
+  /** Estado inicial do modo somente convidados resolvido no servidor (`null` dispara fallback no cliente). */
+  initialInviteOnlyEnabled?: boolean | null;
+  /** Permite forçar explicitamente a exibição ou ocultação do bloco de login com Google. */
+  showGoogleSignIn?: boolean;
   /** Chamado com o e-mail validado do formulário. */
   onSubmit?: (values: SmokeLoginFormValues) => void | Promise<void>;
   onGoogleSignIn?: () => void | Promise<void>;
@@ -141,6 +145,8 @@ export function SmokeLogin({
   initialEmail = "",
   initialOAuthError = "",
   initialRestrictionReason = "",
+  initialInviteOnlyEnabled,
+  showGoogleSignIn,
   onSubmit,
   onGoogleSignIn,
   mfaHref = "/login/mfa",
@@ -152,6 +158,9 @@ export function SmokeLogin({
   const [step, setStep] = useState<"email" | "password">("email");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState<null | "form" | "google">(null);
+  const [inviteOnlyEnabled, setInviteOnlyEnabled] = useState<boolean | null>(
+    () => (initialInviteOnlyEnabled === undefined ? false : initialInviteOnlyEnabled),
+  );
   const [accessRestriction, setAccessRestriction] =
     useState<AccessRestrictionState | null>(() =>
       resolveInitialRestriction(initialRestrictionReason),
@@ -162,6 +171,33 @@ export function SmokeLogin({
       : resolveInitialOAuthError(initialOAuthError),
   );
   const reduce = useReducedMotion();
+
+  useEffect(() => {
+    if (showGoogleSignIn !== undefined || inviteOnlyEnabled !== null) {
+      return;
+    }
+
+    let active = true;
+    authService
+      .getAccessPolicy()
+      .then((policy) => {
+        if (active) {
+          setInviteOnlyEnabled(policy.inviteOnlyEnabled);
+        }
+      })
+      .catch(() => {
+        // Mantém oculto em caso de indisponibilidade para não exibir login Google indevidamente no modo invite-only.
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [showGoogleSignIn, inviteOnlyEnabled]);
+
+  const shouldShowGoogleSignIn =
+    showGoogleSignIn !== undefined
+      ? showGoogleSignIn
+      : inviteOnlyEnabled === false;
 
   useEffect(() => {
     const handlePageShow = (event: PageTransitionEvent) => {
@@ -240,7 +276,9 @@ export function SmokeLogin({
 
         if (result.hasPassword === false) {
           setErrorMessage(
-            'Esta conta utiliza login com Google. Clique em "Entrar com Google" acima ou defina uma senha em "Esqueceu sua senha?".',
+            shouldShowGoogleSignIn
+              ? 'Esta conta utiliza login com Google. Clique em "Entrar com Google" acima ou defina uma senha em "Esqueceu sua senha?".'
+              : 'Esta conta utiliza login com Google, indisponível no modo somente convidados. Defina uma senha em "Esqueceu sua senha?".',
           );
           return;
         }
@@ -366,27 +404,35 @@ export function SmokeLogin({
         {subtitle}
       </motion.p>
 
-      <motion.div {...createRiseMotion(reduce, 4)} className="mt-9">
-        <ProviderButton
-          onClick={handleGoogle}
-          busy={busy === "google"}
-          disabled={!!busy}
-        >
-          <GoogleIcon className="size-[18px]" />
-          Entrar com Google
-        </ProviderButton>
-      </motion.div>
+      {shouldShowGoogleSignIn ? (
+        <>
+          <motion.div {...createRiseMotion(reduce, 4)} className="mt-9">
+            <ProviderButton
+              onClick={handleGoogle}
+              busy={busy === "google"}
+              disabled={!!busy}
+            >
+              <GoogleIcon className="size-[18px]" />
+              Entrar com Google
+            </ProviderButton>
+          </motion.div>
 
-      <motion.div
-        {...createRiseMotion(reduce, 5)}
-        className="my-7 flex items-center gap-3 text-[12px] text-[var(--muted)]"
+          <motion.div
+            {...createRiseMotion(reduce, 5)}
+            className="my-7 flex items-center gap-3 text-[12px] text-[var(--muted)]"
+          >
+            <span className="h-px flex-1 bg-[var(--line)]" />
+            <span>Ou entre com e-mail</span>
+            <span className="h-px flex-1 bg-[var(--line)]" />
+          </motion.div>
+        </>
+      ) : null}
+
+      <form
+        onSubmit={submitForm}
+        noValidate
+        className={cn("space-y-4", !shouldShowGoogleSignIn && "mt-9")}
       >
-        <span className="h-px flex-1 bg-[var(--line)]" />
-        <span>Ou entre com e-mail</span>
-        <span className="h-px flex-1 bg-[var(--line)]" />
-      </motion.div>
-
-      <form onSubmit={submitForm} noValidate className="space-y-4">
         {step === "email" ? (
           <motion.div {...createRiseMotion(reduce, 6)}>
             <AuthLabel htmlFor={emailId}>E-mail de acesso</AuthLabel>
