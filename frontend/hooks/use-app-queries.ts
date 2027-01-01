@@ -6,6 +6,14 @@ import {
   useQuery,
   type QueryClient,
 } from "@tanstack/react-query";
+import {
+  buildDefaultBudgetsQueryParams,
+  DASHBOARD_MONTHS_WINDOW,
+  DEFAULT_RECURRING_QUERY_PARAMS,
+  DEFAULT_TRANSACTIONS_QUERY_PARAMS,
+  formatYearMonthCompetence,
+  getCurrentSaoPauloCompetence,
+} from "@/lib/query-defaults";
 import { queryKeys } from "@/lib/query-keys";
 import { accountsService } from "@/services/accounts.service";
 import {
@@ -37,7 +45,6 @@ export function useCurrentUserQuery() {
   return useQuery({
     queryKey: queryKeys.me,
     queryFn: () => usersService.getMe(),
-    staleTime: FIVE_MINUTES_MS,
   });
 }
 
@@ -45,7 +52,6 @@ export function useAccountsQuery(enabled = true) {
   const query = useQuery({
     queryKey: queryKeys.accounts.list,
     queryFn: () => accountsService.listAccounts({ pageSize: 100 }),
-    staleTime: TWO_MINUTES_MS,
     enabled,
   });
 
@@ -66,7 +72,6 @@ export function useCategoriesQuery(enabled = true) {
   const query = useQuery({
     queryKey: queryKeys.categories.list,
     queryFn: () => categoriesService.listCategories({ pageSize: 100 }),
-    staleTime: FIVE_MINUTES_MS,
     enabled,
   });
 
@@ -88,7 +93,6 @@ export function useTransactionsListQuery(
   return useQuery({
     queryKey: queryKeys.transactions.list(params),
     queryFn: () => transactionsService.listTransactions(params),
-    staleTime: ONE_MINUTE_MS,
     placeholderData: keepPreviousData,
     enabled,
   });
@@ -101,7 +105,6 @@ export function useRecurringTransactionsListQuery(
   return useQuery({
     queryKey: queryKeys.recurringTransactions.list(params),
     queryFn: () => recurringTransactionsService.list(params),
-    staleTime: ONE_MINUTE_MS,
     placeholderData: keepPreviousData,
     enabled,
   });
@@ -114,7 +117,6 @@ export function useBudgetsListQuery(
   return useQuery({
     queryKey: queryKeys.budgets.list(params),
     queryFn: () => budgetsService.list(params),
-    staleTime: ONE_MINUTE_MS,
     placeholderData: keepPreviousData,
     enabled,
   });
@@ -124,7 +126,6 @@ export function useNotificationPreferencesQuery(enabled = true) {
   return useQuery({
     queryKey: queryKeys.notifications.preferences,
     queryFn: () => notificationsService.getPreferences(),
-    staleTime: FIVE_MINUTES_MS,
     enabled,
   });
 }
@@ -133,7 +134,6 @@ export function useDashboardQuery(competence: string, months = 6) {
   return useQuery({
     queryKey: queryKeys.dashboard.byCompetence(competence, months),
     queryFn: () => dashboardService.getDashboard({ competence, months }),
-    staleTime: ONE_MINUTE_MS,
   });
 }
 
@@ -157,7 +157,7 @@ export function useReceivedFriendRequestsQuery(enabled = true) {
   const query = useQuery({
     queryKey: queryKeys.friendships.received,
     queryFn: () => friendshipsService.listReceivedRequests(1, 50),
-    staleTime: ONE_MINUTE_MS,
+    staleTime: TWO_MINUTES_MS,
     enabled,
   });
 
@@ -173,7 +173,7 @@ export function useSentFriendRequestsQuery(enabled = true) {
   const query = useQuery({
     queryKey: queryKeys.friendships.sent,
     queryFn: () => friendshipsService.listSentRequests(1, 50),
-    staleTime: ONE_MINUTE_MS,
+    staleTime: TWO_MINUTES_MS,
     enabled,
   });
 
@@ -209,7 +209,6 @@ export function useGoalsListQuery(
     queryKey: queryKeys.goals.list(status),
     queryFn: () =>
       goalsService.listGoals(status === "ALL" ? undefined : status, 1, 50),
-    staleTime: ONE_MINUTE_MS,
     enabled,
   });
 }
@@ -218,7 +217,7 @@ export function useGroupsListQuery(enabled = true) {
   const query = useQuery({
     queryKey: queryKeys.groups.list,
     queryFn: () => groupsService.listGroups(undefined, 1, 50),
-    staleTime: ONE_MINUTE_MS,
+    staleTime: TWO_MINUTES_MS,
     enabled,
   });
 
@@ -234,7 +233,7 @@ export function usePendingGroupInvitesQuery(enabled = true) {
   const query = useQuery({
     queryKey: queryKeys.groups.invites,
     queryFn: () => groupsService.listPendingInvites(1, 50),
-    staleTime: ONE_MINUTE_MS,
+    staleTime: TWO_MINUTES_MS,
     enabled,
   });
 
@@ -250,9 +249,154 @@ export function useOnboardingQuery(enabled = true) {
   return useQuery({
     queryKey: queryKeys.onboarding,
     queryFn: () => onboardingService.getMyOnboarding(),
-    staleTime: FIVE_MINUTES_MS,
     enabled,
   });
+}
+
+/** Pré-aquece em segundo plano as consultas de uma rota sem refazer chamadas já presentes em cache. */
+export function prefetchRouteData(queryClient: QueryClient, href: string): void {
+  const competence = getCurrentSaoPauloCompetence();
+  const competenceParam = formatYearMonthCompetence(
+    competence.year,
+    competence.month,
+  );
+
+  switch (href) {
+    case "/": {
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.dashboard.byCompetence(
+          competenceParam,
+          DASHBOARD_MONTHS_WINDOW,
+        ),
+        queryFn: () =>
+          dashboardService.getDashboard({
+            competence: competenceParam,
+            months: DASHBOARD_MONTHS_WINDOW,
+          }),
+      });
+      return;
+    }
+    case "/accounts": {
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.accounts.list,
+        queryFn: () => accountsService.listAccounts({ pageSize: 100 }),
+      });
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.categories.list,
+        queryFn: () => categoriesService.listCategories({ pageSize: 100 }),
+      });
+      return;
+    }
+    case "/transactions": {
+      const params = DEFAULT_TRANSACTIONS_QUERY_PARAMS;
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.transactions.list(params),
+        queryFn: () => transactionsService.listTransactions(params),
+      });
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.accounts.list,
+        queryFn: () => accountsService.listAccounts({ pageSize: 100 }),
+      });
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.categories.list,
+        queryFn: () => categoriesService.listCategories({ pageSize: 100 }),
+      });
+      return;
+    }
+    case "/recurring-transactions": {
+      const params = DEFAULT_RECURRING_QUERY_PARAMS;
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.recurringTransactions.list(params),
+        queryFn: () => recurringTransactionsService.list(params),
+      });
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.accounts.list,
+        queryFn: () => accountsService.listAccounts({ pageSize: 100 }),
+      });
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.categories.list,
+        queryFn: () => categoriesService.listCategories({ pageSize: 100 }),
+      });
+      return;
+    }
+    case "/budgets": {
+      const params = buildDefaultBudgetsQueryParams(
+        competence.year,
+        competence.month,
+      );
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.budgets.list(params),
+        queryFn: () => budgetsService.list(params),
+      });
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.categories.list,
+        queryFn: () => categoriesService.listCategories({ pageSize: 100 }),
+      });
+      return;
+    }
+    case "/categories": {
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.categories.list,
+        queryFn: () => categoriesService.listCategories({ pageSize: 100 }),
+      });
+      return;
+    }
+    case "/goals": {
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.goals.list("ALL"),
+        queryFn: () => goalsService.listGoals(undefined, 1, 50),
+      });
+      return;
+    }
+    case "/groups": {
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.groups.list,
+        queryFn: () => groupsService.listGroups(undefined, 1, 50),
+        staleTime: TWO_MINUTES_MS,
+      });
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.groups.invites,
+        queryFn: () => groupsService.listPendingInvites(1, 50),
+        staleTime: TWO_MINUTES_MS,
+      });
+      return;
+    }
+    case "/friends": {
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.friendships.friends,
+        queryFn: () => friendshipsService.listFriends(1, 50),
+        staleTime: TWO_MINUTES_MS,
+      });
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.friendships.received,
+        queryFn: () => friendshipsService.listReceivedRequests(1, 50),
+        staleTime: TWO_MINUTES_MS,
+      });
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.friendships.sent,
+        queryFn: () => friendshipsService.listSentRequests(1, 50),
+        staleTime: TWO_MINUTES_MS,
+      });
+      return;
+    }
+    case "/settings": {
+      void queryClient.prefetchQuery({
+        queryKey: queryKeys.notifications.preferences,
+        queryFn: () => notificationsService.getPreferences(),
+      });
+      return;
+    }
+    default:
+      return;
+  }
+}
+
+/** Aquece silenciosamente os dados mais acessados da sessão para tornar instantânea até a primeira troca de aba. */
+export function prefetchCoreAppData(queryClient: QueryClient): void {
+  prefetchRouteData(queryClient, "/accounts");
+  prefetchRouteData(queryClient, "/transactions");
+  prefetchRouteData(queryClient, "/budgets");
+  prefetchRouteData(queryClient, "/goals");
 }
 
 /** Invalida o estado e progresso do checklist de onboarding do usuário. */
@@ -270,11 +414,14 @@ export async function invalidateAccountsAndDashboard(
     queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.transactions.all }),
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.recurringTransactions.all,
+    }),
     queryClient.invalidateQueries({ queryKey: queryKeys.onboarding }),
   ]);
 }
 
-/** Invalida categorias e dados dependentes (orçamentos/dashboard). */
+/** Invalida categorias e dados dependentes (orçamentos, transações, recorrências e dashboard). */
 export async function invalidateCategoriesAndDashboard(
   queryClient: QueryClient,
 ): Promise<void> {
@@ -282,6 +429,10 @@ export async function invalidateCategoriesAndDashboard(
     queryClient.invalidateQueries({ queryKey: queryKeys.categories.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.budgets.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.transactions.all }),
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.recurringTransactions.all,
+    }),
   ]);
 }
 
@@ -295,6 +446,10 @@ export async function invalidateAfterTransactionMutation(
     queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.budgets.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.goals.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.groups.all }),
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.recurringTransactions.all,
+    }),
     queryClient.invalidateQueries({ queryKey: queryKeys.onboarding }),
   ]);
 }

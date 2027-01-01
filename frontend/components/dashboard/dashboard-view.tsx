@@ -28,18 +28,23 @@ import { useHideValuesPreference } from "@/lib/formatters";
 import {
   DASHBOARD_MONTHS_WINDOW,
   formatYearMonthCompetence,
+  getCurrentSaoPauloCompetence,
   type CompetenceYearMonth,
 } from "@/lib/query-defaults";
 import { cn } from "@/lib/utils";
 import { ApiClientError } from "@/services/api-client";
 
 interface DashboardViewProps {
-  initialCompetence: CompetenceYearMonth;
+  initialCompetence?: CompetenceYearMonth;
 }
 
 export function DashboardView({ initialCompetence }: DashboardViewProps) {
   const hideValues = useHideValuesPreference();
-  const [competence, setCompetence] = useState(initialCompetence);
+  const baseCompetence = useMemo(
+    () => initialCompetence ?? getCurrentSaoPauloCompetence(),
+    [initialCompetence],
+  );
+  const [competence, setCompetence] = useState(baseCompetence);
 
   const competenceParam = useMemo(
     () => formatYearMonthCompetence(competence.year, competence.month),
@@ -47,8 +52,8 @@ export function DashboardView({ initialCompetence }: DashboardViewProps) {
   );
 
   const isCurrentCompetence =
-    competence.year === initialCompetence.year &&
-    competence.month === initialCompetence.month;
+    competence.year === baseCompetence.year &&
+    competence.month === baseCompetence.month;
 
   const {
     data: dashboard = null,
@@ -69,8 +74,8 @@ export function DashboardView({ initialCompetence }: DashboardViewProps) {
   }, []);
 
   const handleResetCompetence = useCallback(() => {
-    setCompetence(initialCompetence);
-  }, [initialCompetence]);
+    setCompetence(baseCompetence);
+  }, [baseCompetence]);
 
   const handleRetry = useCallback(() => {
     void refetch();

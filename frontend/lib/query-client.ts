@@ -9,8 +9,9 @@ function createAppQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        staleTime: 60_000,
-        gcTime: 10 * 60_000,
+        // Mantém dados pessoais em cache até que uma mutação invalide as chaves afetadas.
+        staleTime: Number.POSITIVE_INFINITY,
+        gcTime: 30 * 60_000,
         refetchOnWindowFocus: false,
         refetchOnReconnect: false,
         retry: (failureCount, error) => {

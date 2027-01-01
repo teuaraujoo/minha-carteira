@@ -50,6 +50,7 @@ import {
 } from "@/lib/formatters";
 import {
   DEFAULT_LIST_PAGE_SIZE,
+  getCurrentSaoPauloCompetence,
   type CompetenceYearMonth,
 } from "@/lib/query-defaults";
 import { cn } from "@/lib/utils";
@@ -106,14 +107,18 @@ const FILTER_CHIP_ACTIVE_CLASS =
   "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 dark:border-accent/45 dark:bg-accent/15 dark:text-accent dark:hover:bg-accent/20";
 
 interface BudgetsViewProps {
-  initialCompetence: CompetenceYearMonth;
+  initialCompetence?: CompetenceYearMonth;
 }
 
 export function BudgetsView({ initialCompetence }: BudgetsViewProps) {
   const queryClient = useQueryClient();
   const hideValues = useHideValuesPreference();
+  const baseCompetence = useMemo(
+    () => initialCompetence ?? getCurrentSaoPauloCompetence(),
+    [initialCompetence],
+  );
 
-  const [competence, setCompetence] = useState(initialCompetence);
+  const [competence, setCompetence] = useState(baseCompetence);
   const { categories } = useCategoriesQuery();
   const [extraBudgetedCategoryIds, setExtraBudgetedCategoryIds] =
     useState<Set<string> | null>(null);
@@ -258,8 +263,8 @@ export function BudgetsView({ initialCompetence }: BudgetsViewProps) {
   }, [budgets, canDeriveBudgetedIdsFromList, extraBudgetedCategoryIds]);
 
   const isCurrentMonth =
-    competence.year === initialCompetence.year &&
-    competence.month === initialCompetence.month;
+    competence.year === baseCompetence.year &&
+    competence.month === baseCompetence.month;
 
   const hasActiveFilters = Boolean(searchTerm.trim() || alertFilter !== "ALL");
   const alertCount = meta.warningCount + meta.exceededCount;
@@ -414,7 +419,7 @@ export function BudgetsView({ initialCompetence }: BudgetsViewProps) {
                   variant="ghost"
                   size="sm"
                   onClick={() => {
-                    setCompetence(initialCompetence);
+                    setCompetence(baseCompetence);
                     setPage(1);
                   }}
                   className="w-full sm:w-auto"

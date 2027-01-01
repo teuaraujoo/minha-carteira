@@ -40,7 +40,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import toast, { ToastBar, Toaster } from "react-hot-toast";
 import { WhatsappSupportCard } from "@/components/whatsapp-support-card";
 import { useAdminOverviewQuery } from "@/hooks/use-admin-queries";
-import { useCurrentUserQuery } from "@/hooks/use-app-queries";
+import {
+  prefetchCoreAppData,
+  prefetchRouteData,
+  useCurrentUserQuery,
+} from "@/hooks/use-app-queries";
 import {
   toggleHideValuesPreference,
   useHideValuesPreference,
@@ -151,6 +155,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const lastUserRouteRef = useRef<string>("/");
   const lastAdminRouteRef = useRef<string>("/admin");
+  const prefetchedCoreForUserRef = useRef<string | null>(null);
 
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const [sidebarIconFx, setSidebarIconFx] = useState<{
@@ -189,6 +194,41 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, [queryClient]);
 
+  // Aquece silenciosamente em tempo ocioso as consultas mais usadas após autenticar a sessão.
+  useEffect(() => {
+    const userId = currentUser?.id ?? null;
+    if (!userId || isAdminMode || prefetchedCoreForUserRef.current === userId) {
+      return;
+    }
+
+    prefetchedCoreForUserRef.current = userId;
+    const win = window as Window & {
+      requestIdleCallback?: (
+        callback: () => void,
+        options?: { timeout: number },
+      ) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+
+    if (typeof win.requestIdleCallback === "function") {
+      const idleId = win.requestIdleCallback(
+        () => prefetchCoreAppData(queryClient),
+        { timeout: 2000 },
+      );
+      return () => {
+        win.cancelIdleCallback?.(idleId);
+      };
+    }
+
+    const timerId = window.setTimeout(
+      () => prefetchCoreAppData(queryClient),
+      900,
+    );
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [currentUser?.id, isAdminMode, queryClient]);
+
   const handleToggleAdminMode = () => {
     if (!isAdminUser) return;
     if (isAdminMode) {
@@ -217,6 +257,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         href="/settings"
         aria-label="Abrir configurações do perfil"
         aria-current={pathname === "/settings" ? "page" : undefined}
+        onMouseEnter={() => prefetchRouteData(queryClient, "/settings")}
+        onFocus={() => prefetchRouteData(queryClient, "/settings")}
         title={
           currentUser ? `${currentUser.name} — Configurações` : "Configurações"
         }
@@ -365,6 +407,16 @@ export function AppShell({ children }: { children: ReactNode }) {
                             href={href}
                             data-onboarding-target={targetId}
                             aria-current={active ? "page" : undefined}
+                            onMouseEnter={() => {
+                              if (!isAdminMode) {
+                                prefetchRouteData(queryClient, href);
+                              }
+                            }}
+                            onFocus={() => {
+                              if (!isAdminMode) {
+                                prefetchRouteData(queryClient, href);
+                              }
+                            }}
                             onClick={() =>
                               setSidebarIconFx((prev) => ({
                                 href,
