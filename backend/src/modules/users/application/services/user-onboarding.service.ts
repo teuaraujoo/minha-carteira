@@ -95,16 +95,26 @@ export class UserOnboardingService {
     }
     if (input.restoreChecklist) {
       patch.checklistDismissedAt = null;
-      // Garante que usuários antigos que pedem para reexibir o checklist não reabram o modal de 1º acesso.
+    } else if (input.dismissChecklist) {
+      patch.checklistDismissedAt = now;
+    }
+
+    // Garante que usuários antigos sem registro prévio não reabram o modal de 1º acesso
+    // ao refazer o tour ou restaurar o checklist nas Configurações.
+    if (
+      (input.restoreChecklist || input.resetTour || input.markTourCompleted) &&
+      patch.welcomeCompletedAt === undefined
+    ) {
       const existing = await this.repository.findByUserId(userId);
-      if (existing === null && patch.welcomeCompletedAt === undefined) {
+      if (existing === null) {
         const counts = await this.repository.getUserProgressCounts(userId);
         if (counts.accountsCount > 0 || counts.transactionsCount > 0) {
           patch.welcomeCompletedAt = now;
+          if (!input.restoreChecklist && patch.checklistDismissedAt === undefined) {
+            patch.checklistDismissedAt = now;
+          }
         }
       }
-    } else if (input.dismissChecklist) {
-      patch.checklistDismissedAt = now;
     }
 
     await this.repository.upsertPatch(userId, patch, now);

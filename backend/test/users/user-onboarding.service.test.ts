@@ -103,6 +103,22 @@ test("UserOnboardingService protege usuários antigos sem registro prévio e per
   assert.equal(restored.shouldShowChecklist, true);
 });
 
+test("UserOnboardingService protege usuários antigos ao acionar resetTour sem reabrir welcome nem checklist", async () => {
+  const repo = new MemoryOnboardingRepo();
+  repo.counts.accountsCount = 1;
+  const service = new UserOnboardingService(repo, noopLogger);
+
+  const afterReset = await service.updateMyOnboarding(
+    userId,
+    { resetTour: true },
+    new Date("2026-12-25T15:10:00.000Z"),
+  );
+  assert.equal(afterReset.isVeteranUser, false);
+  assert.equal(afterReset.shouldShowWelcome, false);
+  assert.equal(afterReset.shouldShowChecklist, false);
+  assert.equal(afterReset.tourCompletedAt, null);
+});
+
 test("UserOnboardingService atualiza flags e preenche completedAt automaticamente em 5/5", async () => {
   const repo = new MemoryOnboardingRepo();
   const service = new UserOnboardingService(repo, noopLogger);
