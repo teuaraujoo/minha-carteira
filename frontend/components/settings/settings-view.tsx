@@ -281,9 +281,6 @@ export function SettingsView() {
     <div className="w-full space-y-5">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Configurações</h1>
-        <p className="text-sm text-muted-foreground">
-          Gerencie seu perfil, aparência, notificações, segurança e ciclo de vida da sua conta.
-        </p>
       </div>
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
@@ -294,10 +291,10 @@ export function SettingsView() {
             <CardHeader>
               <CardTitle>Foto de perfil</CardTitle>
               <CardDescription>
-                Envie uma imagem JPEG, PNG ou WebP de até 10 MiB para exibir no seu cabeçalho.
+                Envie uma imagem JPEG, PNG ou WebP de até 10 MiB.
               </CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <CardContent className="flex flex-row items-end justify-between gap-4 sm:items-center sm:justify-start">
               <div className="relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-secondary text-base font-semibold text-secondary-foreground">
                 {showAvatarImage ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -315,7 +312,7 @@ export function SettingsView() {
                 )}
               </div>
 
-              <div className="space-y-1.5">
+              <div>
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -343,9 +340,6 @@ export function SettingsView() {
                     </>
                   )}
                 </Button>
-                <p className="text-xs text-muted-foreground">
-                  Formatos aceitos: JPEG, PNG e WebP (máximo de 10 MiB).
-                </p>
               </div>
             </CardContent>
           </Card>
@@ -354,9 +348,6 @@ export function SettingsView() {
           <Card size="sm">
             <CardHeader>
               <CardTitle>Dados pessoais</CardTitle>
-              <CardDescription>
-                Atualize seu nome e telefone celular ou confira os identificadores da conta.
-              </CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSavePersonalData} className="space-y-3.5">
@@ -440,26 +431,24 @@ export function SettingsView() {
           <Card size="sm">
             <CardHeader>
               <CardTitle>Segurança e Acesso</CardTitle>
-              <CardDescription>
-                Redefina sua senha por e-mail ou encerre sua sessão atual.
-              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => void handleSendPasswordReset()}
                   disabled={sendingReset}
+                  className="gap-2"
                 >
                   {sendingReset ? (
                     <>
-                      <Loader2 className="mr-1.5 size-4 animate-spin" />
+                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                       Enviando link...
                     </>
                   ) : (
                     <>
-                      <KeyRound className="mr-1.5 size-4" />
+                      <KeyRound className="size-4" aria-hidden="true" />
                       Enviar link para redefinir senha
                     </>
                   )}
@@ -471,8 +460,9 @@ export function SettingsView() {
                   loading={loggingOut}
                   loadingText="Saindo..."
                   onClick={() => void handleLogout()}
+                  className="gap-2"
                 >
-                  <LogOut className="mr-1.5 size-4" aria-hidden="true" />
+                  <LogOut className="size-4" aria-hidden="true" />
                   Sair da conta
                 </Button>
               </div>
@@ -498,9 +488,6 @@ export function SettingsView() {
           <Card size="sm">
             <CardHeader>
               <CardTitle>Aparência</CardTitle>
-              <CardDescription>
-                Escolha o tema visual da aplicação neste navegador.
-              </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-3 sm:grid-cols-3">
               <button
@@ -673,9 +660,6 @@ function SettingsOnboardingGuideCard() {
           <Compass className="size-5 text-primary" aria-hidden="true" />
           Guia inicial
         </CardTitle>
-        <CardDescription>
-          Refaça o tour interativo ou volte a exibir os primeiros passos na sua Visão Geral.
-        </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
         <Button

@@ -18,6 +18,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
+import { AccountMetricCard } from "@/components/accounts/account-metric-card";
 import { ConvertGoalToGroupDialog } from "@/components/goals/convert-goal-to-group-dialog";
 import {
   GOAL_STATUS_BADGE_CLASS,
@@ -32,7 +33,7 @@ import { GoalFormDialog } from "@/components/goals/goal-form-dialog";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { DeadlineAlert } from "@/components/ui/deadline-alert";
 import {
   Dialog,
@@ -418,7 +419,7 @@ export default function GoalDetailPage() {
                 <p className="text-sm text-muted-foreground">{goal.description}</p>
               )}
               <p className="text-xs text-muted-foreground">
-                Última atualização: {new Date(goal.updatedAt).toLocaleString("pt-BR")}
+                Atualizado em {new Date(goal.updatedAt).toLocaleDateString("pt-BR")}
                 {goal.targetDate && ` • Prazo: ${formatTargetDateBR(goal.targetDate)}`}
               </p>
             </div>
@@ -498,39 +499,32 @@ export default function GoalDetailPage() {
 
           <DeadlineAlert alert={deadlineAlert} variant="banner" />
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs font-medium text-muted-foreground">Acumulado</CardTitle>
-              </CardHeader>
-              <CardContent className="text-2xl font-bold tabular-nums">
-                {formatCurrencyBRL(goal.currentAmount)}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs font-medium text-muted-foreground">Objetivo</CardTitle>
-              </CardHeader>
-              <CardContent className="text-2xl font-bold tabular-nums">
-                {goal.targetAmount !== null ? formatCurrencyBRL(goal.targetAmount) : "Sem valor-alvo"}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs font-medium text-muted-foreground">Restante</CardTitle>
-              </CardHeader>
-              <CardContent className="text-2xl font-bold tabular-nums">
-                {goal.remainingAmount !== null ? formatCurrencyBRL(goal.remainingAmount) : "—"}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs font-medium text-muted-foreground">Progresso</CardTitle>
-              </CardHeader>
-              <CardContent className="text-2xl font-bold tabular-nums">
-                {goal.progressPercentage !== null ? `${goal.progressPercentage}%` : "—"}
-              </CardContent>
-            </Card>
+          <div className="@container">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 @[760px]:grid-cols-4">
+              <AccountMetricCard
+                surface="card"
+                label="Acumulado"
+                value={goal.currentAmount}
+                valueFormat="currency"
+              />
+              <AccountMetricCard
+                surface="card"
+                label="Objetivo"
+                value={goal.targetAmount !== null ? goal.targetAmount : "Sem valor-alvo"}
+                valueFormat="currency"
+              />
+              <AccountMetricCard
+                surface="card"
+                label="Restante"
+                value={goal.remainingAmount !== null ? goal.remainingAmount : "—"}
+                valueFormat="currency"
+              />
+              <AccountMetricCard
+                surface="card"
+                label="Progresso"
+                value={goal.progressPercentage !== null ? `${goal.progressPercentage}%` : "—"}
+              />
+            </div>
           </div>
 
           {goal.targetAmount !== null && (
@@ -562,11 +556,8 @@ export default function GoalDetailPage() {
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {goal.monthlyRequiredAmount === 0
-                        ? "Objetivo atingido — você já acumulou o valor-alvo desta meta."
-                        : goal.remainingAmount !== null &&
-                            goal.monthlyRequiredAmount >= goal.remainingAmount
-                          ? `Valor restante necessário para alcançar a meta até ${formatTargetDateBR(goal.targetDate)}.`
-                          : `Estimativa mensal para completar ${goal.targetAmount !== null ? formatCurrencyBRL(goal.targetAmount) : "a meta"} até ${formatTargetDateBR(goal.targetDate)}.`}
+                        ? "Objetivo atingido."
+                        : `Ritmo até ${formatTargetDateBR(goal.targetDate)}`}
                     </p>
                   </div>
                 </div>
@@ -595,9 +586,29 @@ export default function GoalDetailPage() {
           <GoalContributionsChart series={series} accentColor={accentColor} />
 
           <div className="space-y-3">
-            <h2 className="text-lg font-semibold">
-              Histórico de contribuições ({contributions.length})
-            </h2>
+            <div className="space-y-1">
+              <h2 className="text-lg font-semibold">
+                Histórico de contribuições ({contributions.length})
+              </h2>
+              {contributions.some(
+                (item) =>
+                  item.kind !== "REVERSAL" &&
+                  !item.isReversed &&
+                  item.transactionId !== null,
+              ) ? (
+                <p className="text-xs text-muted-foreground">
+                  Aportes vinculados a contas podem ser estornados excluindo a
+                  movimentação em{" "}
+                  <Link
+                    href="/transactions"
+                    className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
+                  >
+                    Transações
+                  </Link>
+                  .
+                </p>
+              ) : null}
+            </div>
             {contributions.length === 0 ? (
               <Card>
                 <CardContent className="p-6 text-center text-sm text-muted-foreground">
@@ -615,10 +626,6 @@ export default function GoalDetailPage() {
                     item.mode === "RECORD_ONLY" &&
                     item.transactionId === null &&
                     goal.status !== "CONVERTED";
-                  const isLinkedToTransaction =
-                    !isReversal &&
-                    !item.isReversed &&
-                    item.transactionId !== null;
 
                   return (
                     <Card key={item.id}>
@@ -644,18 +651,6 @@ export default function GoalDetailPage() {
                             {formatContributionOriginSummary(item)} •{" "}
                             {new Date(item.contributedAt).toLocaleDateString("pt-BR")}
                           </p>
-                          {isLinkedToTransaction ? (
-                            <p className="text-[11px] text-muted-foreground">
-                              Estorno disponível ao excluir a transação vinculada em{" "}
-                              <Link
-                                href="/transactions"
-                                className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
-                              >
-                                Transações
-                              </Link>
-                              .
-                            </p>
-                          ) : null}
                         </div>
 
                         <div className="flex items-center justify-between gap-3 sm:justify-end">

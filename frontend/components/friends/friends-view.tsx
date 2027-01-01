@@ -1,0 +1,410 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import toast from "react-hot-toast";
+import { ShieldCheck } from "lucide-react";
+import { BlockedUsersList } from "@/components/friends/blocked-users-list";
+import { FriendsList } from "@/components/friends/friends-list";
+import { FriendRequestsList } from "@/components/friends/friend-requests-list";
+import {
+  UserSearchBar,
+  UserSearchResults,
+} from "@/components/friends/user-search-panel";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  invalidateOnboarding,
+  useBlockedUsersQuery,
+  useFriendsQuery,
+  useReceivedFriendRequestsQuery,
+  useSentFriendRequestsQuery,
+} from "@/hooks/use-app-queries";
+import { queryKeys } from "@/lib/query-keys";
+import { ApiClientError } from "@/services/api-client";
+import {
+  friendshipsService,
+  type UserSearchResultDto,
+} from "@/services/friendships.service";
+
+type FriendshipBucket = "friends" | "received" | "sent" | "blocked";
+
+export function FriendsView() {
+  const queryClient = useQueryClient();
+  const {
+    friends,
+    isLoading: loadingFriends,
+    error: friendsError,
+  } = useFriendsQuery();
+  const {
+    received,
+    isLoading: loadingReceived,
+    error: receivedError,
+  } = useReceivedFriendRequestsQuery();
+  const {
+    sent,
+    isLoading: loadingSent,
+    error: sentError,
+  } = useSentFriendRequestsQuery();
+  const {
+    blocked,
+    isLoading: loadingBlocked,
+    error: blockedError,
+  } = useBlockedUsersQuery();
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchedQuery, setSearchedQuery] = useState<string | null>(null);
+  const [searchResults, setSearchResults] = useState<UserSearchResultDto[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const loading =
+    loadingFriends || loadingReceived || loadingSent || loadingBlocked;
+
+  useEffect(() => {
+    const err = friendsError ?? receivedError ?? sentError ?? blockedError;
+    if (err instanceof ApiClientError && err.status !== 401) {
+      toast.error(err.message);
+    }
+  }, [friendsError, receivedError, sentError, blockedError]);
+
+  const reloadBuckets = useCallback(
+    async (buckets: readonly FriendshipBucket[]) => {
+      const tasks: Array<Promise<void>> = [];
+
+      if (buckets.includes("friends")) {
+        tasks.push(
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.friendships.friends,
+          }),
+        );
+      }
+      if (buckets.includes("received")) {
+        tasks.push(
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.friendships.received,
+          }),
+        );
+      }
+      if (buckets.includes("sent")) {
+        tasks.push(
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.friendships.sent,
+          }),
+        );
+      }
+      if (buckets.includes("blocked")) {
+        tasks.push(
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.friendships.blocked,
+          }),
+        );
+      }
+
+      await Promise.all(tasks);
+    },
+    [queryClient],
+  );
+
+  function handleSearchQueryChange(value: string) {
+    setSearchQuery(value);
+    if (value.trim().length === 0) {
+      setSearchedQuery(null);
+      setSearchResults([]);
+    }
+  }
+
+  function handleClearSearch() {
+    setSearchQuery("");
+    setSearchedQuery(null);
+    setSearchResults([]);
+  }
+
+  async function handleSearch(query: string) {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) return;
+    try {
+      setSearching(true);
+      setSearchedQuery(trimmed);
+      const res = await friendshipsService.searchUsers(trimmed, 1, 20);
+      setSearchResults(res.items);
+    } catch (error) {
+      toast.error(
+        error instanceof ApiClientError
+          ? error.message
+          : "Erro ao buscar usuários.",
+      );
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  async function handleSendRequest(userId: string) {
+    try {
+      setBusyId(userId);
+      const created = await friendshipsService.sendRequest(userId);
+      toast.success(
+        created.status === "ACCEPTED"
+          ? "Vocês agora são amigos!"
+          : "Solicitação de amizade enviada.",
+      );
+      setSearchResults((prev) =>
+        prev.map((u) =>
+          u.id === userId
+            ? {
+                ...u,
+                friendshipId: created.id,
+                friendshipStatus: created.status,
+                direction: "SENT",
+              }
+            : u,
+        ),
+      );
+      await Promise.all([
+        reloadBuckets(
+          created.status === "ACCEPTED"
+            ? ["friends", "received", "sent"]
+            : ["sent"],
+        ),
+        invalidateOnboarding(queryClient),
+      ]);
+    } catch (error) {
+      toast.error(
+        error instanceof ApiClientError
+          ? error.message
+          : "Erro ao enviar solicitação.",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleAccept(friendshipId: string) {
+    try {
+      setBusyId(friendshipId);
+      await friendshipsService.acceptRequest(friendshipId);
+      toast.success("Solicitação de amizade aceita!");
+      await reloadBuckets(["friends", "received"]);
+    } catch (error) {
+      toast.error(
+        error instanceof ApiClientError
+          ? error.message
+          : "Erro ao aceitar solicitação.",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleDecline(friendshipId: string) {
+    try {
+      setBusyId(friendshipId);
+      await friendshipsService.declineRequest(friendshipId);
+      toast.success("Solicitação recusada.");
+      await reloadBuckets(["received"]);
+    } catch (error) {
+      toast.error(
+        error instanceof ApiClientError
+          ? error.message
+          : "Erro ao recusar solicitação.",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleRemoveOrCancel(friendshipId: string) {
+    try {
+      setBusyId(friendshipId);
+      await friendshipsService.removeOrCancel(friendshipId);
+      toast.success("Registro de amizade removido.");
+      await reloadBuckets(["friends", "sent"]);
+    } catch (error) {
+      toast.error(
+        error instanceof ApiClientError
+          ? error.message
+          : "Erro ao remover amizade.",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleBlock(friendshipId: string) {
+    try {
+      setBusyId(friendshipId);
+      await friendshipsService.blockUser(friendshipId);
+      toast.success("Usuário bloqueado.");
+      await reloadBuckets(["friends", "received", "blocked"]);
+    } catch (error) {
+      toast.error(
+        error instanceof ApiClientError
+          ? error.message
+          : "Erro ao bloquear usuário.",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleUnblock(friendshipId: string) {
+    try {
+      setBusyId(friendshipId);
+      await friendshipsService.removeOrCancel(friendshipId);
+      toast.success("Usuário desbloqueado.");
+      setSearchResults((prev) =>
+        prev.map((u) =>
+          u.friendshipId === friendshipId
+            ? {
+                ...u,
+                friendshipId: null,
+                friendshipStatus: null,
+                direction: null,
+              }
+            : u,
+        ),
+      );
+      await reloadBuckets(["blocked"]);
+    } catch (error) {
+      toast.error(
+        error instanceof ApiClientError
+          ? error.message
+          : "Erro ao desbloquear usuário.",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Amigos
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Gerencie suas conexões para convidar amigos aos seus grupos de
+            economia.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-800 dark:text-emerald-300">
+          <ShieldCheck className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+          <span>Suas contas, saldos e transações permanecem privados</span>
+        </div>
+      </div>
+
+      <Tabs defaultValue="friends" className="min-w-0 space-y-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <TabsList className="w-full justify-start sm:w-fit">
+            <TabsTrigger value="friends" className="gap-2">
+              Meus Amigos
+              <Badge
+                variant="outline"
+                className="h-5 border-emerald-500/30 bg-emerald-500/15 px-1.5 text-xs text-emerald-700 dark:text-emerald-400"
+              >
+                {friends.length}
+              </Badge>
+            </TabsTrigger>
+            <TabsTrigger value="received" className="gap-2">
+              Recebidos
+              {received.length > 0 && (
+                <Badge
+                  variant="outline"
+                  className="h-5 border-amber-500/30 bg-amber-500/15 px-1.5 text-xs text-amber-700 dark:text-amber-400"
+                >
+                  {received.length}
+                </Badge>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="sent" className="gap-2">
+              Enviados
+              {sent.length > 0 && (
+                <Badge
+                  variant="outline"
+                  className="h-5 border-sky-500/30 bg-sky-500/15 px-1.5 text-xs text-sky-700 dark:text-sky-400"
+                >
+                  {sent.length}
+                </Badge>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="blocked" className="gap-2">
+              Bloqueados
+              {blocked.length > 0 && (
+                <Badge
+                  variant="outline"
+                  className="h-5 border-red-500/30 bg-red-500/15 px-1.5 text-xs text-red-700 dark:text-red-400"
+                >
+                  {blocked.length}
+                </Badge>
+              )}
+            </TabsTrigger>
+          </TabsList>
+
+          <UserSearchBar
+            query={searchQuery}
+            searching={searching}
+            onQueryChange={handleSearchQueryChange}
+            onSearch={handleSearch}
+            onClear={handleClearSearch}
+          />
+        </div>
+
+        {searchedQuery !== null ? (
+          <UserSearchResults
+            searchedQuery={searchedQuery}
+            results={searchResults}
+            searching={searching}
+            busyUserId={busyId}
+            onSendRequest={handleSendRequest}
+            onClear={handleClearSearch}
+          />
+        ) : null}
+
+        {loading ? (
+          <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">
+            Carregando amizades...
+          </div>
+        ) : (
+          <>
+            <TabsContent value="friends">
+              <FriendsList
+                friends={friends}
+                busyId={busyId}
+                onRemove={handleRemoveOrCancel}
+                onBlock={handleBlock}
+              />
+            </TabsContent>
+
+            <TabsContent value="received">
+              <FriendRequestsList
+                mode="received"
+                requests={received}
+                busyId={busyId}
+                onAccept={handleAccept}
+                onDecline={handleDecline}
+              />
+            </TabsContent>
+
+            <TabsContent value="sent">
+              <FriendRequestsList
+                mode="sent"
+                requests={sent}
+                busyId={busyId}
+                onCancel={handleRemoveOrCancel}
+              />
+            </TabsContent>
+
+            <TabsContent value="blocked">
+              <BlockedUsersList
+                blocked={blocked}
+                busyId={busyId}
+                onUnblock={handleUnblock}
+              />
+            </TabsContent>
+          </>
+        )}
+      </Tabs>
+    </div>
+  );
+}

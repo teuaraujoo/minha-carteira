@@ -14,8 +14,6 @@ import {
   Calendar,
   CheckCircle2,
   Clock3,
-  Eye,
-  EyeOff,
   Pencil,
   Plus,
   Power,
@@ -28,7 +26,6 @@ import {
   ACCOUNT_TYPE_MAP,
   formatCurrencyBRL,
   formatDisplayCurrency,
-  resolveAccountBrand,
   resolveCategoryIcon,
 } from "@/components/accounts/account-catalog";
 import { AccountFormDialog } from "@/components/accounts/account-form-dialog";
@@ -43,10 +40,7 @@ import {
   useAccountsQuery,
   useCategoriesQuery,
 } from "@/hooks/use-app-queries";
-import {
-  toggleHideValuesPreference,
-  useHideValuesPreference,
-} from "@/lib/formatters";
+import { useHideValuesPreference } from "@/lib/formatters";
 import {
   accountsService,
   type AccountDetailDto,
@@ -263,7 +257,6 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
   }
 
   const typeMeta = ACCOUNT_TYPE_MAP[account.type];
-  const brandMeta = resolveAccountBrand(account.brand);
   const { metrics } = account;
   const monthlyFlowSeries = metrics.monthlySeries;
   const categorySpend = metrics.categorySpend;
@@ -383,28 +376,10 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
             <h2 className="text-2xl font-bold tracking-tight text-foreground">
               {account.name}
             </h2>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={toggleHideValuesPreference}
-              aria-label={hideValues ? "Exibir saldos" : "Ocultar saldos"}
-              title={hideValues ? "Exibir saldos" : "Ocultar saldos"}
-            >
-              {hideValues ? (
-                <Eye className="size-4" aria-hidden="true" />
-              ) : (
-                <EyeOff className="size-4" aria-hidden="true" />
-              )}
-            </Button>
             <Badge variant={account.status === "ACTIVE" ? "success" : "warning"}>
               {account.status === "ACTIVE" ? "Ativa" : "Inativa"}
             </Badge>
             <Badge variant="outline">{typeMeta.label}</Badge>
-            {account.institution ? (
-              <Badge variant="muted">{account.institution}</Badge>
-            ) : null}
-            {brandMeta ? <Badge variant="muted">{brandMeta.label}</Badge> : null}
           </div>
         </div>
 
@@ -514,7 +489,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
 
           {/* Faixa padronizada de 6 KPIs */}
           <div className="@container">
-            <div className="grid grid-cols-1 gap-3 @[360px]:grid-cols-2 @[640px]:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 @[640px]:grid-cols-3">
               <AccountMetricCard
                 surface="card"
                 label="Saldo atual"
@@ -579,9 +554,6 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
         <Card>
           <CardHeader>
             <CardTitle>Entradas vs Saídas (últimos 6 meses)</CardTitle>
-            <CardDescription>
-              Comparativo mensal entre receitas e despesas confirmadas nesta conta.
-            </CardDescription>
           </CardHeader>
           <CardContent>
             <ChartContainer
@@ -590,7 +562,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
             >
               <BarChart
                 data={monthlyFlowSeries}
-                margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+                margin={{ top: 8, right: 8, left: 4, bottom: 0 }}
               >
                 <CartesianGrid vertical={false} strokeDasharray="3 3" />
                 <XAxis
@@ -602,7 +574,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
                 <YAxis
                   tickLine={false}
                   axisLine={false}
-                  width={44}
+                  width={56}
                   tickFormatter={(value: number) =>
                     hideValues ? "•••" : `R$${Math.round(value / 1000)}k`
                   }
@@ -645,7 +617,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
           <CardHeader>
             <CardTitle>Gastos por categoria</CardTitle>
             <CardDescription>
-              Distribuição das saídas em {monthItemsRecord[selectedMonth] ?? selectedMonth}.
+              {monthItemsRecord[selectedMonth] ?? selectedMonth}
             </CardDescription>
           </CardHeader>
           <CardContent>

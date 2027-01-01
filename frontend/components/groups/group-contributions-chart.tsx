@@ -27,7 +27,7 @@ export function GroupContributionsChart({
       <CardHeader>
         <CardTitle className="text-base">Evolução das Contribuições</CardTitle>
         <CardDescription>
-          Histórico acumulado dos aportes realizados pelos participantes do grupo.
+          Histórico acumulado dos aportes
         </CardDescription>
       </CardHeader>
       <CardContent>

@@ -46,7 +46,7 @@ export function AccountMetricCard({
   return (
     <div
       className={cn(
-        "@container flex min-w-0 flex-col justify-between gap-1.5 overflow-hidden px-3.5 py-3",
+        "@container flex min-w-0 flex-col justify-between gap-1.5 overflow-hidden px-3 py-2.5 sm:px-3.5 sm:py-3",
         surface === "card"
           ? "rounded-2xl border border-border bg-card shadow-xs"
           : "rounded-xl border border-border/80 bg-muted/40",
@@ -58,7 +58,7 @@ export function AccountMetricCard({
       </p>
       <p
         className={cn(
-          "flex flex-wrap items-baseline gap-x-1.5 text-[15px] font-bold tracking-tight tabular-nums @[170px]:text-base @[210px]:text-lg",
+          "flex flex-wrap items-baseline gap-x-1.5 text-sm font-bold tracking-tight tabular-nums @[155px]:text-[15px] @[180px]:text-base @[210px]:text-lg",
           TONE_VALUE_CLASSES[tone],
         )}
       >

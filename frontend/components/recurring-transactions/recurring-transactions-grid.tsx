@@ -312,17 +312,30 @@ export function RecurringTransactionsGrid({
                 </div>
 
                 {/* 4. Rodapé de ações do card */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
+                <div className="space-y-2 border-t border-border/70 pt-3">
                   {isClosed ? (
-                    <span className="text-xs text-muted-foreground">
-                      Regra encerrada (somente leitura)
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="min-w-0 truncate text-xs text-muted-foreground">
+                        Regra encerrada (somente leitura)
+                      </span>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="icon-sm"
+                        onClick={() => onRequestDelete(item)}
+                        aria-label={`Excluir recorrência ${item.name}`}
+                        title="Excluir recorrência"
+                      >
+                        <Trash2 className="size-3.5" aria-hidden="true" />
+                      </Button>
+                    </div>
                   ) : (
-                    <div className="flex flex-wrap items-center gap-2">
+                    <>
                       {isActive ? (
                         <Button
                           type="button"
                           size="sm"
+                          className="w-full"
                           disabled={!canProcessNow || isProcessingNow}
                           onClick={() => onProcessNow(item)}
                           title={
@@ -339,55 +352,64 @@ export function RecurringTransactionsGrid({
                         </Button>
                       ) : null}
 
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => onEditRecurring(item)}
-                        aria-label={`Editar recorrência ${item.name}`}
-                      >
-                        <Pencil className="size-3.5" aria-hidden="true" />
-                        Editar
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="min-w-0 flex-1 shrink"
+                          onClick={() => onEditRecurring(item)}
+                          aria-label={`Editar recorrência ${item.name}`}
+                        >
+                          <Pencil className="size-3.5" aria-hidden="true" />
+                          <span className="truncate">Editar</span>
+                        </Button>
 
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        loading={isTogglingStatus}
-                        loadingText={isActive ? "Desativando..." : "Reativando..."}
-                        onClick={() => onToggleStatus(item)}
-                        aria-label={
-                          isActive
-                            ? `Desativar recorrência ${item.name}`
-                            : `Reativar recorrência ${item.name}`
-                        }
-                      >
-                        {isActive ? (
-                          <>
-                            <Power className="size-3.5" aria-hidden="true" />
-                            Desativar
-                          </>
-                        ) : (
-                          <>
-                            <RotateCcw className="size-3.5" aria-hidden="true" />
-                            Reativar
-                          </>
-                        )}
-                      </Button>
-                    </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="min-w-0 flex-1 shrink"
+                          loading={isTogglingStatus}
+                          loadingText={
+                            isActive ? "Desativando..." : "Reativando..."
+                          }
+                          onClick={() => onToggleStatus(item)}
+                          aria-label={
+                            isActive
+                              ? `Desativar recorrência ${item.name}`
+                              : `Reativar recorrência ${item.name}`
+                          }
+                        >
+                          {isActive ? (
+                            <>
+                              <Power className="size-3.5" aria-hidden="true" />
+                              <span className="truncate">Desativar</span>
+                            </>
+                          ) : (
+                            <>
+                              <RotateCcw
+                                className="size-3.5"
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">Reativar</span>
+                            </>
+                          )}
+                        </Button>
+
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="icon-sm"
+                          onClick={() => onRequestDelete(item)}
+                          aria-label={`Excluir recorrência ${item.name}`}
+                          title="Excluir recorrência"
+                        >
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </>
                   )}
-
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="icon-sm"
-                    onClick={() => onRequestDelete(item)}
-                    aria-label={`Excluir recorrência ${item.name}`}
-                    title="Excluir recorrência"
-                  >
-                    <Trash2 className="size-3.5" aria-hidden="true" />
-                  </Button>
                 </div>
               </CardContent>
             </Card>

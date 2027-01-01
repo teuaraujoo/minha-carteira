@@ -31,7 +31,7 @@ export function FriendsList({ friends, busyId, onRemove, onBlock }: FriendsListP
           </EmptyMedia>
           <EmptyTitle>Você ainda não tem amigos adicionados</EmptyTitle>
           <EmptyDescription>
-            Busque usuários pelo nome ou @username para enviar uma solicitação de amizade e convidá-los para seus grupos.
+            Busque pelo nome ou @usuário para enviar um convite.
           </EmptyDescription>
         </EmptyHeader>
       </Empty>

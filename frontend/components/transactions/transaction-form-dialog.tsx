@@ -144,12 +144,11 @@ function buildDefaultValues(
         accounts.find((item) => item.id !== defaultAccountId)?.id ??
         "")
       : "";
-  const activeCategories = categories.filter((item) => item.status === "ACTIVE");
   const transferCategoryId = findDefaultTransferCategoryId(categories);
   const defaultCategoryId =
     kind === "TRANSFER" && transferCategoryId
       ? transferCategoryId
-      : (activeCategories[0]?.id ?? "NONE");
+      : "NONE";
 
   return {
     kind,
@@ -310,10 +309,7 @@ export function TransactionFormDialog({
 
     setValue("destinationAccountId", "", { shouldValidate: false });
     if (transferCategoryId && selectedCategoryId === transferCategoryId) {
-      const fallbackCategoryId =
-        selectableCategories.find((item) => item.id !== transferCategoryId)
-          ?.id ?? "NONE";
-      setValue("categoryId", fallbackCategoryId, { shouldValidate: true });
+      setValue("categoryId", "NONE", { shouldValidate: true });
     }
   };
 

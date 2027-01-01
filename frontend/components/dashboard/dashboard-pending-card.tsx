@@ -37,7 +37,7 @@ export function DashboardPendingCard({
             <h3>Compromissos Pendentes</h3>
           </CardTitle>
           <CardDescription>
-            Lançamentos previstos em aberto, independentemente do mês selecionado.
+            Em aberto (todos os meses)
           </CardDescription>
         </div>
         <CardAction>
@@ -55,7 +55,7 @@ export function DashboardPendingCard({
       </CardHeader>
       <CardContent className="space-y-4">
         {pending.totalCount === 0 ? (
-          <div className="flex min-h-[200px] flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/25 p-6 text-center">
+          <div className="flex min-h-[150px] flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/25 p-5 text-center">
             <span className="mb-2 flex size-10 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="size-5" aria-hidden="true" />
             </span>

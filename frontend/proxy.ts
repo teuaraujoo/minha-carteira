@@ -395,6 +395,21 @@ export async function proxy(request: NextRequest) {
         state.setCookies,
       );
     }
+    if (state.setCookies.length > 0) {
+      // Encaminha os cookies recém-renovados aos Server Components da mesma requisição.
+      const requestHeaders = new Headers(request.headers);
+      const mergedCookies = mergeSetCookiesIntoCookieHeader(
+        request.headers.get("cookie") ?? "",
+        state.setCookies,
+      );
+      if (mergedCookies) {
+        requestHeaders.set("cookie", mergedCookies);
+      }
+      return applyResponseCookies(
+        NextResponse.next({ request: { headers: requestHeaders } }),
+        state.setCookies,
+      );
+    }
     return applyResponseCookies(NextResponse.next(), state.setCookies);
   }
 
