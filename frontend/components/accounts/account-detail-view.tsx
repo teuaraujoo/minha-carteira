@@ -14,8 +14,6 @@ import {
   Calendar,
   CheckCircle2,
   Clock3,
-  Eye,
-  EyeOff,
   Pencil,
   Plus,
   Power,
@@ -28,7 +26,6 @@ import {
   ACCOUNT_TYPE_MAP,
   formatCurrencyBRL,
   formatDisplayCurrency,
-  resolveAccountBrand,
   resolveCategoryIcon,
 } from "@/components/accounts/account-catalog";
 import { AccountFormDialog } from "@/components/accounts/account-form-dialog";
@@ -43,10 +40,7 @@ import {
   useAccountsQuery,
   useCategoriesQuery,
 } from "@/hooks/use-app-queries";
-import {
-  toggleHideValuesPreference,
-  useHideValuesPreference,
-} from "@/lib/formatters";
+import { useHideValuesPreference } from "@/lib/formatters";
 import {
   accountsService,
   type AccountDetailDto,
@@ -263,7 +257,6 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
   }
 
   const typeMeta = ACCOUNT_TYPE_MAP[account.type];
-  const brandMeta = resolveAccountBrand(account.brand);
   const { metrics } = account;
   const monthlyFlowSeries = metrics.monthlySeries;
   const categorySpend = metrics.categorySpend;
@@ -383,28 +376,10 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
             <h2 className="text-2xl font-bold tracking-tight text-foreground">
               {account.name}
             </h2>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={toggleHideValuesPreference}
-              aria-label={hideValues ? "Exibir saldos" : "Ocultar saldos"}
-              title={hideValues ? "Exibir saldos" : "Ocultar saldos"}
-            >
-              {hideValues ? (
-                <Eye className="size-4" aria-hidden="true" />
-              ) : (
-                <EyeOff className="size-4" aria-hidden="true" />
-              )}
-            </Button>
             <Badge variant={account.status === "ACTIVE" ? "success" : "warning"}>
               {account.status === "ACTIVE" ? "Ativa" : "Inativa"}
             </Badge>
             <Badge variant="outline">{typeMeta.label}</Badge>
-            {account.institution ? (
-              <Badge variant="muted">{account.institution}</Badge>
-            ) : null}
-            {brandMeta ? <Badge variant="muted">{brandMeta.label}</Badge> : null}
           </div>
         </div>
 

@@ -1,15 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Popover } from "@base-ui/react/popover";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
-  Eye,
-  EyeOff,
+  Calendar,
+  ChevronDown,
   RotateCcw,
   Search,
+  X,
 } from "lucide-react";
 import toast from "react-hot-toast";
 
@@ -26,22 +28,20 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from "@/components/ui/select";
 import {
   invalidateAfterTransactionMutation,
   useAccountsQuery,
   useCategoriesQuery,
 } from "@/hooks/use-app-queries";
-import {
-  toggleHideValuesPreference,
-  useHideValuesPreference,
-} from "@/lib/formatters";
+import { useHideValuesPreference } from "@/lib/formatters";
+import { cn } from "@/lib/utils";
 import { ApiClientError } from "@/services/api-client";
 import {
   transactionsService,
@@ -61,6 +61,46 @@ const SORT_OPTIONS: Record<SortOptionValue, string> = {
   "amount-desc": "Valor (maior primeiro)",
   "amount-asc": "Valor (menor primeiro)",
 };
+
+const SORT_CHIP_LABELS: Record<SortOptionValue, string> = {
+  "date-desc": "Ordenar",
+  "date-asc": "Mais antigas",
+  "amount-desc": "Maior valor",
+  "amount-asc": "Menor valor",
+};
+
+const FILTER_CHIP_BASE_CLASS =
+  "h-9 w-auto shrink-0 gap-1.5 rounded-full border px-3.5 py-0 text-xs font-medium shadow-none transition-colors";
+const FILTER_CHIP_IDLE_CLASS =
+  "border-border/80 bg-muted/65 text-foreground hover:bg-muted dark:border-white/10 dark:bg-muted/75 dark:hover:bg-muted";
+const FILTER_CHIP_ACTIVE_CLASS =
+  "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 dark:border-accent/45 dark:bg-accent/15 dark:text-accent dark:hover:bg-accent/20";
+
+function formatLocalIsoDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function formatShortDateBr(isoDate: string): string {
+  const [, month, day] = isoDate.split("-");
+  if (!month || !day) return isoDate;
+  return `${day}/${month}`;
+}
+
+function getPeriodChipLabel(dateFrom: string, dateTo: string): string {
+  if (dateFrom && dateTo) {
+    return `${formatShortDateBr(dateFrom)} – ${formatShortDateBr(dateTo)}`;
+  }
+  if (dateFrom) {
+    return `De ${formatShortDateBr(dateFrom)}`;
+  }
+  if (dateTo) {
+    return `Até ${formatShortDateBr(dateTo)}`;
+  }
+  return "Período";
+}
 
 export default function TransactionsPage() {
   const queryClient = useQueryClient();
@@ -225,7 +265,7 @@ export default function TransactionsPage() {
     [],
   );
 
-  const accountItemsRecord = useMemo(
+  const accountItemsRecord = useMemo<Record<string, string>>(
     () => ({
       ALL: "Todas as contas",
       ...Object.fromEntries(
@@ -235,7 +275,7 @@ export default function TransactionsPage() {
     [accounts],
   );
 
-  const categoryItemsRecord = useMemo(
+  const categoryItemsRecord = useMemo<Record<string, string>>(
     () => ({
       ALL: "Todas as categorias",
       ...Object.fromEntries(
@@ -277,6 +317,48 @@ export default function TransactionsPage() {
     setDateFrom("");
     setDateTo("");
   };
+
+  const applyPeriodPreset = (preset: "today" | "7d" | "30d" | "month") => {
+    const today = new Date();
+    const end = formatLocalIsoDate(today);
+
+    if (preset === "today") {
+      setDateFrom(end);
+      setDateTo(end);
+      return;
+    }
+
+    if (preset === "month") {
+      const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+      setDateFrom(formatLocalIsoDate(firstDay));
+      setDateTo(end);
+      return;
+    }
+
+    const daysBack = preset === "7d" ? 6 : 29;
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysBack);
+    setDateFrom(formatLocalIsoDate(start));
+    setDateTo(end);
+  };
+
+  const hasPeriodFilter = Boolean(dateFrom || dateTo);
+  const periodChipLabel = getPeriodChipLabel(dateFrom, dateTo);
+  const categoryChipLabel =
+    categoryFilter === "ALL"
+      ? "Categorias"
+      : (categoryItemsRecord[categoryFilter] ?? "Categorias");
+  const typeChipLabel =
+    typeFilter === "ALL"
+      ? "Tipo"
+      : (typeItemsRecord[typeFilter] ?? "Tipo");
+  const statusChipLabel =
+    statusFilter === "ALL"
+      ? "Status"
+      : (statusItemsRecord[statusFilter] ?? "Status");
+  const accountChipLabel =
+    accountFilter === "ALL"
+      ? "Conta"
+      : (accountItemsRecord[accountFilter] ?? "Conta");
 
   const handleToggleSort = (field: TransactionSortField) => {
     if (sortField === field) {
@@ -348,20 +430,6 @@ export default function TransactionsPage() {
                   <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                     Transações
                   </h2>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={toggleHideValuesPreference}
-                    aria-label={hideValues ? "Exibir valores" : "Ocultar valores"}
-                    title={hideValues ? "Exibir valores" : "Ocultar valores"}
-                  >
-                    {hideValues ? (
-                      <Eye className="size-4" aria-hidden="true" />
-                    ) : (
-                      <EyeOff className="size-4" aria-hidden="true" />
-                    )}
-                  </Button>
                 </div>
               </div>
 
@@ -399,7 +467,7 @@ export default function TransactionsPage() {
 
             {/* Faixa padronizada de métricas */}
             <div className="@container">
-              <div className="grid grid-cols-1 gap-3 @[360px]:grid-cols-2 @[760px]:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3 @[760px]:grid-cols-4">
                 <AccountMetricCard
                   label="Entradas"
                   value={metrics.totalIncome}
@@ -443,26 +511,244 @@ export default function TransactionsPage() {
           </CardContent>
         </Card>
 
-        {/* Barra de filtros e ordenação */}
+        {/* Barra de busca e filtros horizontais em pílula */}
         <Card size="sm">
           <CardContent className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {/* Busca por descrição ou observação */}
-              <div className="relative">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <Input
-                  value={searchTerm}
-                  onChange={(event) => setSearchTerm(event.target.value)}
-                  placeholder="Buscar descrição ou nota..."
-                  aria-label="Buscar por descrição ou observação"
-                  className="pl-9"
-                />
-              </div>
+            {/* Busca em linha cheia */}
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                placeholder="Pesquisar descrição ou nota..."
+                aria-label="Pesquisar por descrição ou observação"
+                className={cn(
+                  "rounded-full pl-10",
+                  searchTerm.length > 0 && "pr-9",
+                )}
+              />
+              {searchTerm.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm("")}
+                  aria-label="Limpar busca"
+                  className="absolute top-1/2 right-2.5 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <X className="size-3.5" aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
 
-              {/* Filtro por tipo */}
+            {/* Faixa horizontal de filtros e ordenação lado a lado */}
+            <div
+              role="group"
+              aria-label="Filtros e ordenação de transações"
+              className="flex items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] md:flex-wrap md:overflow-visible [&::-webkit-scrollbar]:hidden"
+            >
+              {/* Ordenar */}
+              <Select
+                value={sortOption}
+                items={SORT_OPTIONS}
+                onValueChange={(value) => {
+                  if (
+                    value === "date-desc" ||
+                    value === "date-asc" ||
+                    value === "amount-desc" ||
+                    value === "amount-asc"
+                  ) {
+                    setSortOption(value);
+                  }
+                }}
+              >
+                <SelectTrigger
+                  aria-label="Ordenar transações"
+                  className={cn(
+                    FILTER_CHIP_BASE_CLASS,
+                    sortOption !== "date-desc"
+                      ? FILTER_CHIP_ACTIVE_CLASS
+                      : FILTER_CHIP_IDLE_CLASS,
+                  )}
+                >
+                  <span className="max-w-[130px] truncate">
+                    {SORT_CHIP_LABELS[sortOption]}
+                  </span>
+                </SelectTrigger>
+                <SelectContent className="min-w-48">
+                  <SelectItem value="date-desc">Data (mais recente)</SelectItem>
+                  <SelectItem value="date-asc">Data (mais antiga)</SelectItem>
+                  <SelectItem value="amount-desc">
+                    Valor (maior primeiro)
+                  </SelectItem>
+                  <SelectItem value="amount-asc">
+                    Valor (menor primeiro)
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+
+              {/* Período (data inicial e final no popover) */}
+              <Popover.Root>
+                <Popover.Trigger
+                  aria-label="Filtrar por período"
+                  className={cn(
+                    "inline-flex cursor-pointer items-center justify-between outline-none",
+                    "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40",
+                    FILTER_CHIP_BASE_CLASS,
+                    hasPeriodFilter
+                      ? FILTER_CHIP_ACTIVE_CLASS
+                      : FILTER_CHIP_IDLE_CLASS,
+                  )}
+                >
+                  <span className="max-w-[140px] truncate">
+                    {periodChipLabel}
+                  </span>
+                  <ChevronDown
+                    className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 [[data-popup-open]_&]:rotate-180"
+                    aria-hidden="true"
+                  />
+                </Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Positioner
+                    sideOffset={6}
+                    align="start"
+                    className="z-50"
+                  >
+                    <Popover.Popup
+                      className={cn(
+                        "w-[min(20rem,calc(100vw-2rem))] space-y-3.5 rounded-2xl border border-border bg-popover p-4 text-popover-foreground shadow-xl outline-none",
+                        "transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none",
+                        "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
+                        "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                          <Calendar
+                            className="size-3.5 text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                          <span>Período das transações</span>
+                        </div>
+                        {hasPeriodFilter ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDateFrom("");
+                              setDateTo("");
+                            }}
+                            className="cursor-pointer text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+                          >
+                            Limpar
+                          </button>
+                        ) : null}
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        {(
+                          [
+                            ["today", "Hoje"],
+                            ["7d", "7 dias"],
+                            ["30d", "30 dias"],
+                            ["month", "Este mês"],
+                          ] as const
+                        ).map(([presetKey, label]) => (
+                          <button
+                            key={presetKey}
+                            type="button"
+                            onClick={() => applyPeriodPreset(presetKey)}
+                            className="cursor-pointer rounded-full border border-border/80 bg-muted/50 px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3">
+                        <div className="min-w-0 space-y-1">
+                          <Label
+                            htmlFor="tx-filter-date-from"
+                            className="text-xs text-muted-foreground"
+                          >
+                            Data inicial
+                          </Label>
+                          <Input
+                            id="tx-filter-date-from"
+                            type="date"
+                            value={dateFrom}
+                            onChange={(event) =>
+                              setDateFrom(event.target.value)
+                            }
+                            aria-label="Data inicial"
+                          />
+                        </div>
+
+                        <div className="min-w-0 space-y-1">
+                          <Label
+                            htmlFor="tx-filter-date-to"
+                            className="text-xs text-muted-foreground"
+                          >
+                            Data final
+                          </Label>
+                          <Input
+                            id="tx-filter-date-to"
+                            type="date"
+                            value={dateTo}
+                            onChange={(event) => setDateTo(event.target.value)}
+                            aria-label="Data final"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex justify-end pt-0.5">
+                        <Popover.Close
+                          render={
+                            <Button type="button" size="xs">
+                              Aplicar
+                            </Button>
+                          }
+                        />
+                      </div>
+                    </Popover.Popup>
+                  </Popover.Positioner>
+                </Popover.Portal>
+              </Popover.Root>
+
+              {/* Categorias */}
+              <Select
+                value={categoryFilter}
+                items={categoryItemsRecord}
+                onValueChange={(value) => {
+                  if (typeof value === "string") {
+                    setCategoryFilter(value);
+                  }
+                }}
+              >
+                <SelectTrigger
+                  aria-label="Filtrar por categoria"
+                  className={cn(
+                    FILTER_CHIP_BASE_CLASS,
+                    categoryFilter !== "ALL"
+                      ? FILTER_CHIP_ACTIVE_CLASS
+                      : FILTER_CHIP_IDLE_CLASS,
+                  )}
+                >
+                  <span className="max-w-[130px] truncate">
+                    {categoryChipLabel}
+                  </span>
+                </SelectTrigger>
+                <SelectContent className="min-w-48">
+                  <SelectItem value="ALL">Todas as categorias</SelectItem>
+                  {categories.map((category) => (
+                    <SelectItem key={category.id} value={category.id}>
+                      {category.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {/* Tipo */}
               <Select
                 value={typeFilter}
                 items={typeItemsRecord}
@@ -477,10 +763,20 @@ export default function TransactionsPage() {
                   }
                 }}
               >
-                <SelectTrigger aria-label="Filtrar por tipo">
-                  <SelectValue placeholder="Tipo" />
+                <SelectTrigger
+                  aria-label="Filtrar por tipo"
+                  className={cn(
+                    FILTER_CHIP_BASE_CLASS,
+                    typeFilter !== "ALL"
+                      ? FILTER_CHIP_ACTIVE_CLASS
+                      : FILTER_CHIP_IDLE_CLASS,
+                  )}
+                >
+                  <span className="max-w-[120px] truncate">
+                    {typeChipLabel}
+                  </span>
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="min-w-44">
                   <SelectItem value="ALL">Todos os tipos</SelectItem>
                   <SelectItem value="INCOME">Receitas</SelectItem>
                   <SelectItem value="EXPENSE">Despesas</SelectItem>
@@ -488,7 +784,7 @@ export default function TransactionsPage() {
                 </SelectContent>
               </Select>
 
-              {/* Filtro por status */}
+              {/* Status */}
               <Select
                 value={statusFilter}
                 items={statusItemsRecord}
@@ -502,17 +798,27 @@ export default function TransactionsPage() {
                   }
                 }}
               >
-                <SelectTrigger aria-label="Filtrar por status">
-                  <SelectValue placeholder="Status" />
+                <SelectTrigger
+                  aria-label="Filtrar por status"
+                  className={cn(
+                    FILTER_CHIP_BASE_CLASS,
+                    statusFilter !== "ALL"
+                      ? FILTER_CHIP_ACTIVE_CLASS
+                      : FILTER_CHIP_IDLE_CLASS,
+                  )}
+                >
+                  <span className="max-w-[110px] truncate">
+                    {statusChipLabel}
+                  </span>
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="min-w-40">
                   <SelectItem value="ALL">Todos os status</SelectItem>
                   <SelectItem value="CONFIRMED">Confirmada</SelectItem>
                   <SelectItem value="PENDING">Pendente</SelectItem>
                 </SelectContent>
               </Select>
 
-              {/* Filtro por conta */}
+              {/* Conta */}
               <Select
                 value={accountFilter}
                 items={accountItemsRecord}
@@ -522,10 +828,20 @@ export default function TransactionsPage() {
                   }
                 }}
               >
-                <SelectTrigger aria-label="Filtrar por conta">
-                  <SelectValue placeholder="Conta" />
+                <SelectTrigger
+                  aria-label="Filtrar por conta"
+                  className={cn(
+                    FILTER_CHIP_BASE_CLASS,
+                    accountFilter !== "ALL"
+                      ? FILTER_CHIP_ACTIVE_CLASS
+                      : FILTER_CHIP_IDLE_CLASS,
+                  )}
+                >
+                  <span className="max-w-[130px] truncate">
+                    {accountChipLabel}
+                  </span>
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="min-w-48">
                   <SelectItem value="ALL">Todas as contas</SelectItem>
                   {accounts.map((account) => (
                     <SelectItem key={account.id} value={account.id}>
@@ -534,63 +850,9 @@ export default function TransactionsPage() {
                   ))}
                 </SelectContent>
               </Select>
-
-              {/* Filtro por categoria */}
-              <Select
-                value={categoryFilter}
-                items={categoryItemsRecord}
-                onValueChange={(value) => {
-                  if (typeof value === "string") {
-                    setCategoryFilter(value);
-                  }
-                }}
-              >
-                <SelectTrigger aria-label="Filtrar por categoria">
-                  <SelectValue placeholder="Categoria" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">Todas as categorias</SelectItem>
-                  {categories.map((category) => (
-                    <SelectItem key={category.id} value={category.id}>
-                      {category.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              {/* Filtros por data inicial e final empilhados no mobile e integrados ao grid em telas maiores */}
-              <div className="grid grid-cols-1 gap-2 sm:contents">
-                <div className="min-w-0">
-                  <span className="mb-1 block text-[11px] font-medium text-muted-foreground sm:hidden">
-                    Data inicial
-                  </span>
-                  <Input
-                    type="date"
-                    value={dateFrom}
-                    onChange={(event) => setDateFrom(event.target.value)}
-                    aria-label="Data inicial"
-                    title="Data inicial"
-                    className="px-2.5 sm:px-3"
-                  />
-                </div>
-
-                <div className="min-w-0">
-                  <span className="mb-1 block text-[11px] font-medium text-muted-foreground sm:hidden">
-                    Data final
-                  </span>
-                  <Input
-                    type="date"
-                    value={dateTo}
-                    onChange={(event) => setDateTo(event.target.value)}
-                    aria-label="Data final"
-                    title="Data final"
-                    className="px-2.5 sm:px-3"
-                  />
-                </div>
-              </div>
             </div>
 
-            <div className="flex flex-col items-stretch justify-between gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span>
                   Exibindo{" "}
@@ -605,60 +867,18 @@ export default function TransactionsPage() {
                 </span>
               </div>
 
-              {/* Limpar filtros e ordenação por data ou valor */}
-              <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5">
+              {hasActiveFilters ? (
                 <Button
                   type="button"
-                  variant="outline"
-                  size="sm"
+                  variant="ghost"
+                  size="xs"
                   onClick={clearFilters}
-                  disabled={!hasActiveFilters}
-                  className="h-9 w-full gap-1.5 sm:w-auto"
+                  className="gap-1.5 text-muted-foreground hover:text-foreground"
                 >
-                  <RotateCcw className="size-3.5" aria-hidden="true" />
+                  <RotateCcw className="size-3" aria-hidden="true" />
                   Limpar filtros
                 </Button>
-
-                <div className="flex items-center gap-2">
-                  <span className="shrink-0 text-xs font-medium text-muted-foreground">
-                    Ordenar por
-                  </span>
-                  <div className="w-full sm:w-52">
-                    <Select
-                    value={sortOption}
-                    items={SORT_OPTIONS}
-                    onValueChange={(value) => {
-                      if (
-                        value === "date-desc" ||
-                        value === "date-asc" ||
-                        value === "amount-desc" ||
-                        value === "amount-asc"
-                      ) {
-                        setSortOption(value);
-                      }
-                    }}
-                  >
-                    <SelectTrigger aria-label="Ordenar transações" className="h-9">
-                      <SelectValue placeholder="Ordenar por" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="date-desc">
-                        Data (mais recente)
-                      </SelectItem>
-                      <SelectItem value="date-asc">
-                        Data (mais antiga)
-                      </SelectItem>
-                      <SelectItem value="amount-desc">
-                        Valor (maior primeiro)
-                      </SelectItem>
-                      <SelectItem value="amount-asc">
-                        Valor (menor primeiro)
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                  </div>
-                </div>
-              </div>
+              ) : null}
             </div>
           </CardContent>
         </Card>

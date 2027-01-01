@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus, RotateCcw, Search } from "lucide-react";
+import { Plus, RotateCcw, Search, X } from "lucide-react";
 import toast from "react-hot-toast";
 
 import { AccountMetricCard } from "@/components/accounts/account-metric-card";
@@ -279,7 +279,7 @@ export default function CategoriesPage() {
 
             {/* Faixa padronizada de métricas */}
             <div className="@container">
-              <div className="grid grid-cols-1 gap-3 @[360px]:grid-cols-2 @[760px]:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3 @[760px]:grid-cols-4">
                 <AccountMetricCard
                   label="Total cadastradas"
                   value={totalCount}
@@ -309,22 +309,38 @@ export default function CategoriesPage() {
 
         {/* Barra de busca */}
         <Card size="sm">
-          <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative w-full sm:max-w-sm">
+          <CardContent className="space-y-3">
+            <div className="relative">
               <Search
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
               />
               <Input
                 value={searchTerm}
                 onChange={(event) => setSearchTerm(event.target.value)}
-                placeholder="Buscar categoria pelo nome..."
+                placeholder="Pesquisar categoria pelo nome..."
                 aria-label="Buscar categoria pelo nome"
-                className="pl-9"
+                className={cn(
+                  "rounded-full pl-10",
+                  searchTerm.length > 0 && "pr-9",
+                )}
               />
+              {searchTerm.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchTerm("");
+                    setDebouncedSearchTerm("");
+                  }}
+                  aria-label="Limpar busca"
+                  className="absolute top-1/2 right-2.5 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <X className="size-3.5" aria-hidden="true" />
+                </button>
+              ) : null}
             </div>
 
-            <div className="flex flex-col items-stretch justify-between gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
               <span className="text-xs text-muted-foreground">
                 Exibindo{" "}
                 <strong className="font-semibold text-foreground">
@@ -337,17 +353,18 @@ export default function CategoriesPage() {
                 categorias
               </span>
 
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={clearFilters}
-                disabled={!hasActiveFilters}
-                className="h-9 w-full gap-1.5 sm:w-auto"
-              >
-                <RotateCcw className="size-3.5" aria-hidden="true" />
-                Limpar filtros
-              </Button>
+              {hasActiveFilters ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  onClick={clearFilters}
+                  className="gap-1.5 text-muted-foreground hover:text-foreground"
+                >
+                  <RotateCcw className="size-3" aria-hidden="true" />
+                  Limpar filtros
+                </Button>
+              ) : null}
             </div>
           </CardContent>
         </Card>

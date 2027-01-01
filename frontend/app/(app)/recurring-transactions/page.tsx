@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Eye, EyeOff, Plus, RotateCcw, Search } from "lucide-react";
+import { Plus, RotateCcw, Search, X } from "lucide-react";
 import toast from "react-hot-toast";
 
 import { AccountMetricCard } from "@/components/accounts/account-metric-card";
@@ -28,48 +28,51 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from "@/components/ui/select";
 import {
   invalidateOnboarding,
   useAccountsQuery,
   useCategoriesQuery,
 } from "@/hooks/use-app-queries";
-import {
-  toggleHideValuesPreference,
-  useHideValuesPreference,
-} from "@/lib/formatters";
+import { useHideValuesPreference } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { ApiClientError } from "@/services/api-client";
 import {
   recurringTransactionsService,
   type ListRecurringTransactionsMetaDto,
-  type RecurringSortOrder,
   type RecurringTransactionDto,
-  type RecurringTransactionSortBy,
   type RecurringTransactionStatusFilter,
   type RecurringTransactionType,
 } from "@/services/recurring-transactions.service";
 
 type TypeFilterValue = "ALL" | RecurringTransactionType;
-type SortOptionValue =
-  | "nextRunDate-asc"
-  | "amount-desc"
-  | "amount-asc"
-  | "name-asc";
 
-const SORT_OPTIONS: Record<SortOptionValue, string> = {
-  "nextRunDate-asc": "Próxima ocorrência",
-  "amount-desc": "Maior valor",
-  "amount-asc": "Menor valor",
-  "name-asc": "Nome (A–Z)",
-};
+const FILTER_CHIP_BASE_CLASS =
+  "h-9 w-full min-w-0 gap-1.5 rounded-full border px-3 py-0 text-xs font-medium shadow-none transition-colors md:w-auto md:shrink-0 md:px-3.5";
+const FILTER_CHIP_IDLE_CLASS =
+  "border-border/80 bg-muted/65 text-foreground hover:bg-muted dark:border-white/10 dark:bg-muted/75 dark:hover:bg-muted";
+const FILTER_CHIP_ACTIVE_CLASS =
+  "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 dark:border-accent/45 dark:bg-accent/15 dark:text-accent dark:hover:bg-accent/20";
 
 const TYPE_ITEMS: Record<TypeFilterValue, string> = {
   ALL: "Todos os tipos",
   INCOME: "Receitas",
   EXPENSE: "Despesas",
   TRANSFER: "Transferências",
+};
+
+const STATUS_ITEMS: Record<RecurringTransactionStatusFilter, string> = {
+  ACTIVE: "Ativas",
+  INACTIVE: "Inativas",
+  CLOSED: "Encerradas",
+  ALL: "Todos os status",
+};
+
+const STATUS_CHIP_LABELS: Record<RecurringTransactionStatusFilter, string> = {
+  ACTIVE: "Ativas",
+  INACTIVE: "Inativas",
+  CLOSED: "Encerradas",
+  ALL: "Todas",
 };
 
 const PAGE_SIZE = 50;
@@ -104,8 +107,6 @@ export default function RecurringTransactionsPage() {
   const [accountFilter, setAccountFilter] = useState<string>("ALL");
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
-  const [sortOption, setSortOption] =
-    useState<SortOptionValue>("nextRunDate-asc");
   const [refreshTick, setRefreshTick] = useState(0);
 
   useEffect(() => {
@@ -126,16 +127,6 @@ export default function RecurringTransactionsPage() {
   const [recurringToDelete, setRecurringToDelete] =
     useState<RecurringTransactionDto | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-
-  const [sortBy, sortOrder] = useMemo<
-    [RecurringTransactionSortBy, RecurringSortOrder]
-  >(() => {
-    const [field, order] = sortOption.split("-") as [
-      RecurringTransactionSortBy,
-      RecurringSortOrder,
-    ];
-    return [field, order];
-  }, [sortOption]);
 
   const reloadRecurringTransactions = useCallback(() => {
     setRefreshTick((prev) => prev + 1);
@@ -182,8 +173,8 @@ export default function RecurringTransactionsPage() {
         type: typeFilter === "ALL" ? undefined : typeFilter,
         accountId: accountFilter === "ALL" ? undefined : accountFilter,
         search: debouncedSearchTerm || undefined,
-        sortBy,
-        sortOrder,
+        sortBy: "nextRunDate",
+        sortOrder: "asc",
       })
       .then((response) => {
         if (!active) return;
@@ -222,8 +213,6 @@ export default function RecurringTransactionsPage() {
     typeFilter,
     accountFilter,
     debouncedSearchTerm,
-    sortBy,
-    sortOrder,
     refreshTick,
   ]);
 
@@ -237,7 +226,7 @@ export default function RecurringTransactionsPage() {
     [categories],
   );
 
-  const accountItemsRecord = useMemo(
+  const accountItemsRecord = useMemo<Record<string, string>>(
     () => ({
       ALL: "Todas as contas",
       ...Object.fromEntries(
@@ -246,6 +235,14 @@ export default function RecurringTransactionsPage() {
     }),
     [accounts],
   );
+
+  const typeChipLabel =
+    typeFilter === "ALL" ? "Tipo" : (TYPE_ITEMS[typeFilter] ?? "Tipo");
+  const statusChipLabel = STATUS_CHIP_LABELS[statusFilter] ?? "Status";
+  const accountChipLabel =
+    accountFilter === "ALL"
+      ? "Conta"
+      : (accountItemsRecord[accountFilter] ?? "Conta");
 
   const hasActiveFilters = Boolean(
     searchTerm.trim() ||
@@ -335,7 +332,7 @@ export default function RecurringTransactionsPage() {
       aria-label="Transações recorrentes"
       className="mx-auto w-full max-w-[1440px] space-y-6"
     >
-        {/* Cabeçalho consolidado com filtro de status, ocultar valores, ação e métricas */}
+        {/* Cabeçalho consolidado com ação e métricas */}
         <Card size="sm">
           <CardContent className="space-y-4">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -366,64 +363,10 @@ export default function RecurringTransactionsPage() {
                   <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                     Recorrências
                   </h2>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={toggleHideValuesPreference}
-                    aria-label={
-                      hideValues ? "Exibir valores" : "Ocultar valores"
-                    }
-                    title={hideValues ? "Exibir valores" : "Ocultar valores"}
-                  >
-                    {hideValues ? (
-                      <Eye className="size-4" aria-hidden="true" />
-                    ) : (
-                      <EyeOff className="size-4" aria-hidden="true" />
-                    )}
-                  </Button>
                 </div>
               </div>
 
               <div className="flex flex-col items-stretch gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
-                {/* Filtro rápido de status */}
-                <div
-                  role="group"
-                  aria-label="Filtrar recorrências por status"
-                  className="inline-flex w-full items-center justify-between rounded-full border border-border bg-muted/60 p-1 sm:w-auto sm:justify-start"
-                >
-                  {(
-                    [
-                      { key: "ACTIVE", label: "Ativas" },
-                      { key: "INACTIVE", label: "Inativas" },
-                      { key: "CLOSED", label: "Encerradas" },
-                      { key: "ALL", label: "Todas" },
-                    ] as const
-                  ).map((option) => {
-                    const active = statusFilter === option.key;
-                    return (
-                      <button
-                        key={option.key}
-                        type="button"
-                        onClick={() => {
-                          setStatusFilter(option.key);
-                          setPage(1);
-                        }}
-                        aria-pressed={active}
-                        className={cn(
-                          "flex-1 cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors sm:flex-initial sm:py-1",
-                          "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                          active
-                            ? "bg-card text-foreground shadow-xs"
-                            : "text-muted-foreground hover:text-foreground",
-                        )}
-                      >
-                        {option.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
                 <Button
                   type="button"
                   onClick={openCreateDialog}
@@ -437,7 +380,7 @@ export default function RecurringTransactionsPage() {
 
             {/* Faixa padronizada de métricas */}
             <div className="@container">
-              <div className="grid grid-cols-1 gap-3 @[360px]:grid-cols-2 @[760px]:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3 @[760px]:grid-cols-4">
                 <AccountMetricCard
                   label="Regras ativas"
                   value={meta.activeCount}
@@ -468,30 +411,52 @@ export default function RecurringTransactionsPage() {
           </CardContent>
         </Card>
 
-        {/* Barra de busca e filtros */}
+        {/* Barra de busca e filtros horizontais em pílula */}
         <Card size="sm">
           <CardContent className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {/* Busca textual por nome ou descrição */}
-              <div className="relative">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <Input
-                  value={searchTerm}
-                  maxLength={80}
-                  onChange={(event) => {
-                    setSearchTerm(event.target.value);
+            {/* Busca em linha cheia */}
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                value={searchTerm}
+                maxLength={80}
+                onChange={(event) => {
+                  setSearchTerm(event.target.value);
+                  setPage(1);
+                }}
+                placeholder="Pesquisar por nome ou descrição..."
+                aria-label="Pesquisar recorrência por nome ou descrição"
+                className={cn(
+                  "rounded-full pl-10",
+                  searchTerm.length > 0 && "pr-9",
+                )}
+              />
+              {searchTerm.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchTerm("");
+                    setDebouncedSearchTerm("");
                     setPage(1);
                   }}
-                  placeholder="Buscar por nome ou descrição..."
-                  aria-label="Buscar recorrência por nome ou descrição"
-                  className="pl-9"
-                />
-              </div>
+                  aria-label="Limpar busca"
+                  className="absolute top-1/2 right-2.5 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <X className="size-3.5" aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
 
-              {/* Filtro por tipo */}
+            {/* Faixa horizontal de filtros alinhada à barra de pesquisa */}
+            <div
+              role="group"
+              aria-label="Filtros de recorrências"
+              className="grid grid-cols-3 gap-2 md:flex md:flex-wrap md:items-center"
+            >
+              {/* Tipo */}
               <Select
                 value={typeFilter}
                 items={TYPE_ITEMS}
@@ -507,10 +472,20 @@ export default function RecurringTransactionsPage() {
                   }
                 }}
               >
-                <SelectTrigger aria-label="Filtrar por tipo">
-                  <SelectValue placeholder="Tipo" />
+                <SelectTrigger
+                  aria-label="Filtrar por tipo"
+                  className={cn(
+                    FILTER_CHIP_BASE_CLASS,
+                    typeFilter !== "ALL"
+                      ? FILTER_CHIP_ACTIVE_CLASS
+                      : FILTER_CHIP_IDLE_CLASS,
+                  )}
+                >
+                  <span className="min-w-0 truncate md:max-w-[120px]">
+                    {typeChipLabel}
+                  </span>
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="min-w-44">
                   <SelectItem value="ALL">Todos os tipos</SelectItem>
                   <SelectItem value="INCOME">Receitas</SelectItem>
                   <SelectItem value="EXPENSE">Despesas</SelectItem>
@@ -518,7 +493,44 @@ export default function RecurringTransactionsPage() {
                 </SelectContent>
               </Select>
 
-              {/* Filtro por conta vinculada */}
+              {/* Status */}
+              <Select
+                value={statusFilter}
+                items={STATUS_ITEMS}
+                onValueChange={(value) => {
+                  if (
+                    value === "ACTIVE" ||
+                    value === "INACTIVE" ||
+                    value === "CLOSED" ||
+                    value === "ALL"
+                  ) {
+                    setStatusFilter(value);
+                    setPage(1);
+                  }
+                }}
+              >
+                <SelectTrigger
+                  aria-label="Filtrar por status"
+                  className={cn(
+                    FILTER_CHIP_BASE_CLASS,
+                    statusFilter !== "ACTIVE"
+                      ? FILTER_CHIP_ACTIVE_CLASS
+                      : FILTER_CHIP_IDLE_CLASS,
+                  )}
+                >
+                  <span className="min-w-0 truncate md:max-w-[120px]">
+                    {statusChipLabel}
+                  </span>
+                </SelectTrigger>
+                <SelectContent className="min-w-44">
+                  <SelectItem value="ACTIVE">Ativas</SelectItem>
+                  <SelectItem value="INACTIVE">Inativas</SelectItem>
+                  <SelectItem value="CLOSED">Encerradas</SelectItem>
+                  <SelectItem value="ALL">Todos os status</SelectItem>
+                </SelectContent>
+              </Select>
+
+              {/* Conta vinculada */}
               <Select
                 value={accountFilter}
                 items={accountItemsRecord}
@@ -529,10 +541,20 @@ export default function RecurringTransactionsPage() {
                   }
                 }}
               >
-                <SelectTrigger aria-label="Filtrar por conta">
-                  <SelectValue placeholder="Conta" />
+                <SelectTrigger
+                  aria-label="Filtrar por conta"
+                  className={cn(
+                    FILTER_CHIP_BASE_CLASS,
+                    accountFilter !== "ALL"
+                      ? FILTER_CHIP_ACTIVE_CLASS
+                      : FILTER_CHIP_IDLE_CLASS,
+                  )}
+                >
+                  <span className="min-w-0 truncate md:max-w-[130px]">
+                    {accountChipLabel}
+                  </span>
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="min-w-48">
                   <SelectItem value="ALL">Todas as contas</SelectItem>
                   {accounts.map((account) => (
                     <SelectItem key={account.id} value={account.id}>
@@ -541,38 +563,9 @@ export default function RecurringTransactionsPage() {
                   ))}
                 </SelectContent>
               </Select>
-
-              {/* Ordenação */}
-              <Select
-                value={sortOption}
-                items={SORT_OPTIONS}
-                onValueChange={(value) => {
-                  if (
-                    value === "nextRunDate-asc" ||
-                    value === "amount-desc" ||
-                    value === "amount-asc" ||
-                    value === "name-asc"
-                  ) {
-                    setSortOption(value);
-                    setPage(1);
-                  }
-                }}
-              >
-                <SelectTrigger aria-label="Ordenar recorrências">
-                  <SelectValue placeholder="Ordenar por" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="nextRunDate-asc">
-                    Próxima ocorrência
-                  </SelectItem>
-                  <SelectItem value="amount-desc">Maior valor</SelectItem>
-                  <SelectItem value="amount-asc">Menor valor</SelectItem>
-                  <SelectItem value="name-asc">Nome (A–Z)</SelectItem>
-                </SelectContent>
-              </Select>
             </div>
 
-            <div className="flex flex-col items-stretch justify-between gap-2.5 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
               <span className="text-xs text-muted-foreground">
                 Exibindo{" "}
                 <strong className="font-semibold text-foreground">
@@ -585,17 +578,18 @@ export default function RecurringTransactionsPage() {
                 recorrências
               </span>
 
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={clearFilters}
-                disabled={!hasActiveFilters}
-                className="h-9 w-full gap-1.5 sm:w-auto"
-              >
-                <RotateCcw className="size-3.5" aria-hidden="true" />
-                Limpar filtros
-              </Button>
+              {hasActiveFilters ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  onClick={clearFilters}
+                  className="gap-1.5 text-muted-foreground hover:text-foreground"
+                >
+                  <RotateCcw className="size-3" aria-hidden="true" />
+                  Limpar filtros
+                </Button>
+              ) : null}
             </div>
           </CardContent>
         </Card>

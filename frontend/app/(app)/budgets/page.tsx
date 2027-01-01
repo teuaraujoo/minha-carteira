@@ -7,11 +7,10 @@ import {
   ChevronRight,
   Clock,
   Copy,
-  Eye,
-  EyeOff,
   Plus,
   RotateCcw,
   Search,
+  X,
 } from "lucide-react";
 import toast from "react-hot-toast";
 
@@ -39,12 +38,10 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from "@/components/ui/select";
 import { useCategoriesQuery } from "@/hooks/use-app-queries";
 import {
   formatDisplayCurrency,
-  toggleHideValuesPreference,
   useHideValuesPreference,
 } from "@/lib/formatters";
 import { queryKeys } from "@/lib/query-keys";
@@ -71,6 +68,34 @@ const SORT_OPTIONS: Record<SortOptionValue, string> = {
   "spentAmount-desc": "Maior gasto",
   "categoryName-asc": "Categoria (A–Z)",
 };
+
+const SORT_CHIP_LABELS: Record<SortOptionValue, string> = {
+  "usagePercentage-desc": "Ordenar",
+  "limitAmount-desc": "Maior limite",
+  "spentAmount-desc": "Maior gasto",
+  "categoryName-asc": "Categoria (A–Z)",
+};
+
+const ALERT_STATUS_ITEMS: Record<BudgetAlertStatusFilter, string> = {
+  ALL: "Todos os status",
+  ON_TRACK: "No limite",
+  WARNING: "Atenção",
+  EXCEEDED: "Estourados",
+};
+
+const ALERT_STATUS_CHIP_LABELS: Record<BudgetAlertStatusFilter, string> = {
+  ALL: "Status",
+  ON_TRACK: "No limite",
+  WARNING: "Atenção",
+  EXCEEDED: "Estourados",
+};
+
+const FILTER_CHIP_BASE_CLASS =
+  "h-9 w-full min-w-0 gap-1.5 rounded-full border px-3 py-0 text-xs font-medium shadow-none transition-colors md:w-auto md:shrink-0 md:px-3.5";
+const FILTER_CHIP_IDLE_CLASS =
+  "border-border/80 bg-muted/65 text-foreground hover:bg-muted dark:border-white/10 dark:bg-muted/75 dark:hover:bg-muted";
+const FILTER_CHIP_ACTIVE_CLASS =
+  "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 dark:border-accent/45 dark:bg-accent/15 dark:text-accent dark:hover:bg-accent/20";
 
 const PAGE_SIZE = 50;
 
@@ -378,22 +403,6 @@ export default function BudgetsPage() {
                   <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                     Orçamentos
                   </h2>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={toggleHideValuesPreference}
-                    aria-label={
-                      hideValues ? "Exibir valores" : "Ocultar valores"
-                    }
-                    title={hideValues ? "Exibir valores" : "Ocultar valores"}
-                  >
-                    {hideValues ? (
-                      <Eye className="size-4" aria-hidden="true" />
-                    ) : (
-                      <EyeOff className="size-4" aria-hidden="true" />
-                    )}
-                  </Button>
                 </div>
               </div>
 
@@ -463,7 +472,7 @@ export default function BudgetsPage() {
 
             {/* Faixa padronizada de métricas */}
             <div className="@container">
-              <div className="grid grid-cols-1 gap-3 @[360px]:grid-cols-2 @[760px]:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3 @[760px]:grid-cols-4">
                 <AccountMetricCard
                   label="Total planejado"
                   value={meta.totalLimit}
@@ -518,102 +527,131 @@ export default function BudgetsPage() {
           </CardContent>
         </Card>
 
-        {/* Barra de busca, status e ordenação */}
+        {/* Barra de busca e filtros horizontais em pílula */}
         <Card size="sm">
           <CardContent className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_auto_minmax(190px,220px)] xl:items-center">
-              {/* Busca textual */}
-              <div className="relative min-w-0">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <Input
-                  value={searchTerm}
-                  maxLength={80}
-                  onChange={(event) => {
-                    setSearchTerm(event.target.value);
+            {/* Busca em linha cheia */}
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                value={searchTerm}
+                maxLength={80}
+                onChange={(event) => {
+                  setSearchTerm(event.target.value);
+                  setPage(1);
+                }}
+                placeholder="Pesquisar por categoria ou observação..."
+                aria-label="Buscar orçamento por categoria ou observação"
+                className={cn(
+                  "rounded-full pl-10",
+                  searchTerm.length > 0 && "pr-9",
+                )}
+              />
+              {searchTerm.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchTerm("");
+                    setDebouncedSearchTerm("");
                     setPage(1);
                   }}
-                  placeholder="Buscar por categoria ou observação..."
-                  aria-label="Buscar orçamento por categoria ou observação"
-                  className="pl-9"
-                />
-              </div>
-
-              {/* Filtro por status de alerta */}
-              <div
-                role="group"
-                aria-label="Filtrar orçamentos por status"
-                className="grid w-full grid-cols-2 gap-1 rounded-xl border border-border bg-muted/50 p-1 sm:inline-flex sm:items-center sm:justify-between md:order-3 md:col-span-2 xl:order-2 xl:col-span-1 xl:w-auto"
-              >
-                {(
-                  [
-                    { key: "ALL", label: "Todos" },
-                    { key: "ON_TRACK", label: "No limite" },
-                    { key: "WARNING", label: "Atenção" },
-                    { key: "EXCEEDED", label: "Estourados" },
-                  ] as const
-                ).map((option) => {
-                  const active = alertFilter === option.key;
-                  return (
-                    <button
-                      key={option.key}
-                      type="button"
-                      onClick={() => {
-                        setAlertFilter(option.key);
-                        setPage(1);
-                      }}
-                      aria-pressed={active}
-                      className={cn(
-                        "min-h-9 flex-1 cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors sm:min-h-8",
-                        "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                        active
-                          ? "bg-card text-foreground shadow-xs"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Ordenação */}
-              <div className="min-w-0 md:order-2 xl:order-3">
-                <Select
-                  value={sortOption}
-                  items={SORT_OPTIONS}
-                  onValueChange={(value) => {
-                    if (
-                      value === "usagePercentage-desc" ||
-                      value === "limitAmount-desc" ||
-                      value === "spentAmount-desc" ||
-                      value === "categoryName-asc"
-                    ) {
-                      setSortOption(value);
-                      setPage(1);
-                    }
-                  }}
+                  aria-label="Limpar busca"
+                  className="absolute top-1/2 right-2.5 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
-                  <SelectTrigger aria-label="Ordenar orçamentos">
-                    <SelectValue placeholder="Ordenar por" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="usagePercentage-desc">
-                      Maior consumo (%)
-                    </SelectItem>
-                    <SelectItem value="limitAmount-desc">Maior limite</SelectItem>
-                    <SelectItem value="spentAmount-desc">Maior gasto</SelectItem>
-                    <SelectItem value="categoryName-asc">
-                      Categoria (A–Z)
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+                  <X className="size-3.5" aria-hidden="true" />
+                </button>
+              ) : null}
             </div>
 
-            <div className="flex flex-col items-stretch justify-between gap-2.5 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
+            {/* Faixa horizontal de filtros alinhada à barra de pesquisa */}
+            <div
+              role="group"
+              aria-label="Filtros e ordenação de orçamentos"
+              className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center"
+            >
+              {/* Ordenação */}
+              <Select
+                value={sortOption}
+                items={SORT_OPTIONS}
+                onValueChange={(value) => {
+                  if (
+                    value === "usagePercentage-desc" ||
+                    value === "limitAmount-desc" ||
+                    value === "spentAmount-desc" ||
+                    value === "categoryName-asc"
+                  ) {
+                    setSortOption(value);
+                    setPage(1);
+                  }
+                }}
+              >
+                <SelectTrigger
+                  aria-label="Ordenar orçamentos"
+                  className={cn(
+                    FILTER_CHIP_BASE_CLASS,
+                    sortOption !== "usagePercentage-desc"
+                      ? FILTER_CHIP_ACTIVE_CLASS
+                      : FILTER_CHIP_IDLE_CLASS,
+                  )}
+                >
+                  <span className="min-w-0 truncate md:max-w-[140px]">
+                    {SORT_CHIP_LABELS[sortOption]}
+                  </span>
+                </SelectTrigger>
+                <SelectContent className="min-w-48">
+                  <SelectItem value="usagePercentage-desc">
+                    Maior consumo (%)
+                  </SelectItem>
+                  <SelectItem value="limitAmount-desc">Maior limite</SelectItem>
+                  <SelectItem value="spentAmount-desc">Maior gasto</SelectItem>
+                  <SelectItem value="categoryName-asc">
+                    Categoria (A–Z)
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+
+              {/* Status de alerta */}
+              <Select
+                value={alertFilter}
+                items={ALERT_STATUS_ITEMS}
+                onValueChange={(value) => {
+                  if (
+                    value === "ALL" ||
+                    value === "ON_TRACK" ||
+                    value === "WARNING" ||
+                    value === "EXCEEDED"
+                  ) {
+                    setAlertFilter(value);
+                    setPage(1);
+                  }
+                }}
+              >
+                <SelectTrigger
+                  aria-label="Filtrar orçamentos por status"
+                  className={cn(
+                    FILTER_CHIP_BASE_CLASS,
+                    alertFilter !== "ALL"
+                      ? FILTER_CHIP_ACTIVE_CLASS
+                      : FILTER_CHIP_IDLE_CLASS,
+                  )}
+                >
+                  <span className="min-w-0 truncate md:max-w-[130px]">
+                    {ALERT_STATUS_CHIP_LABELS[alertFilter]}
+                  </span>
+                </SelectTrigger>
+                <SelectContent className="min-w-44">
+                  <SelectItem value="ALL">Todos os status</SelectItem>
+                  <SelectItem value="ON_TRACK">No limite</SelectItem>
+                  <SelectItem value="WARNING">Atenção</SelectItem>
+                  <SelectItem value="EXCEEDED">Estourados</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
               <span className="text-xs text-muted-foreground">
                 Exibindo{" "}
                 <strong className="font-semibold text-foreground">
@@ -629,17 +667,18 @@ export default function BudgetsPage() {
                 </strong>
               </span>
 
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={clearFilters}
-                disabled={!hasActiveFilters}
-                className="h-9 w-full gap-1.5 sm:w-auto"
-              >
-                <RotateCcw className="size-3.5" aria-hidden="true" />
-                Limpar filtros
-              </Button>
+              {hasActiveFilters ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  onClick={clearFilters}
+                  className="gap-1.5 text-muted-foreground hover:text-foreground"
+                >
+                  <RotateCcw className="size-3" aria-hidden="true" />
+                  Limpar filtros
+                </Button>
+              ) : null}
             </div>
           </CardContent>
         </Card>

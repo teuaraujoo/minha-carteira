@@ -54,7 +54,7 @@ export function UserSearchBar({
     >
       <div className="relative min-w-0 flex-1">
         <Search
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+          className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
           aria-hidden="true"
         />
         <Input
@@ -62,14 +62,18 @@ export function UserSearchBar({
           onChange={(e) => onQueryChange(e.target.value)}
           placeholder="Buscar usuário por nome ou @username..."
           aria-label="Buscar usuário por nome ou @username"
-          className={query.length > 0 ? "pr-9 pl-9" : "pl-9"}
+          className={
+            query.length > 0
+              ? "rounded-full pr-9 pl-10"
+              : "rounded-full pl-10"
+          }
         />
         {query.length > 0 ? (
           <button
             type="button"
             onClick={onClear}
             aria-label="Limpar busca de usuários"
-            className="absolute top-1/2 right-2 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="absolute top-1/2 right-2.5 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             <X className="size-3.5" aria-hidden="true" />
           </button>
