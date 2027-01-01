@@ -28,7 +28,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { DeadlineAlert } from "@/components/ui/deadline-alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  invalidateAccountsAndDashboard,
+  invalidateAfterGroupMutation,
   useAccountsQuery,
   useFriendsQuery,
 } from "@/hooks/use-app-queries";
@@ -155,7 +155,7 @@ export default function GroupDetailPage() {
       await groupsService.updateGroup(groupId, payload);
       toast.success("Grupo atualizado com sucesso!");
       setEditOpen(false);
-      await reloadData();
+      await Promise.all([reloadData(), invalidateAfterGroupMutation(queryClient)]);
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao atualizar grupo.");
     } finally {
@@ -168,7 +168,7 @@ export default function GroupDetailPage() {
       setInvitingUserId(userId);
       await groupsService.inviteFriend(groupId, userId);
       toast.success("Convite enviado!");
-      await reloadData();
+      await Promise.all([reloadData(), invalidateAfterGroupMutation(queryClient)]);
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao convidar amigo.");
     } finally {
@@ -184,7 +184,7 @@ export default function GroupDetailPage() {
       setContribOpen(false);
       await Promise.all([
         reloadData(),
-        invalidateAccountsAndDashboard(queryClient),
+        invalidateAfterGroupMutation(queryClient, true),
       ]);
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao registrar contribuição.");
@@ -197,6 +197,7 @@ export default function GroupDetailPage() {
     try {
       await groupsService.leaveGroup(groupId);
       toast.success("Você saiu do grupo.");
+      await invalidateAfterGroupMutation(queryClient);
       router.push("/groups");
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao sair do grupo.");
@@ -209,7 +210,7 @@ export default function GroupDetailPage() {
     try {
       await groupsService.removeMember(groupId, memberId);
       toast.success("Integrante removido do grupo.");
-      await reloadData();
+      await Promise.all([reloadData(), invalidateAfterGroupMutation(queryClient)]);
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao remover integrante.");
     } finally {
