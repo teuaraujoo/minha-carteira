@@ -30,7 +30,6 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AdminModeToggle } from "@/components/admin/admin-mode-toggle";
 import { MobileLiquidNavbar } from "@/components/mobile-liquid-navbar";
 import { NotificationsBell } from "@/components/notifications/notifications-bell";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { NimbusFx } from "@/components/ui/liquid-glass-navbar";
@@ -204,6 +203,40 @@ export function AppShell({ children }: { children: ReactNode }) {
     ease: "easeOut" as const,
   };
 
+  const renderProfileAvatarLink = (visibilityClassName: string) => (
+    <Link
+      href="/settings"
+      aria-label="Abrir configurações do perfil"
+      aria-current={pathname === "/settings" ? "page" : undefined}
+      title={
+        currentUser ? `${currentUser.name} — Configurações` : "Configurações"
+      }
+      className={cn(
+        "items-center justify-center overflow-hidden rounded-full bg-secondary text-secondary-foreground",
+        "outline-none transition-colors hover:ring-2 hover:ring-ring",
+        "motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring",
+        pathname === "/settings" && "ring-2 ring-ring",
+        visibilityClassName,
+      )}
+    >
+      {currentUser?.profileImage?.url &&
+      currentUser.profileImage.url !== failedAvatarUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={currentUser.profileImage.url}
+          alt={currentUser.name}
+          referrerPolicy="no-referrer"
+          onError={() =>
+            setFailedAvatarUrl(currentUser.profileImage?.url ?? null)
+          }
+          className="size-full object-cover"
+        />
+      ) : (
+        <UserRound className="size-5" aria-hidden="true" />
+      )}
+    </Link>
+  );
+
   return (
     <TooltipProvider>
       <div className="min-h-dvh bg-background md:flex">
@@ -372,94 +405,63 @@ export function AppShell({ children }: { children: ReactNode }) {
           <header className="pt-safe sticky top-0 z-30 border-b border-border bg-card">
             <div className="flex h-16 items-center justify-between gap-3 px-4 md:px-8">
               <div className="flex min-w-0 items-center gap-2">
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="hidden shrink-0 text-muted-foreground hover:text-foreground md:inline-flex motion-reduce:transition-none"
-                      aria-label={collapsed ? "Expandir menu lateral" : "Recolher menu lateral"}
-                      aria-expanded={!collapsed}
-                      aria-controls="app-navigation"
-                      onClick={() => setSidebarCollapsed(!collapsed)}
-                    >
-                      {collapsed ? (
-                        <PanelLeftOpen className="size-4" aria-hidden="true" />
-                      ) : (
-                        <PanelLeftClose className="size-4" aria-hidden="true" />
-                      )}
-                    </Button>
-                  }
-                />
-                <TooltipContent side="bottom">
-                  {collapsed ? "Expandir menu" : "Recolher menu"}
-                </TooltipContent>
-              </Tooltip>
+                {/* No mobile, o avatar do usuário substitui o título no lado esquerdo */}
+                {renderProfileAvatarLink("flex size-10 shrink-0 md:hidden")}
 
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={isAdminMode ? "admin-title" : "user-title"}
-                  initial={prefersReducedMotion ? false : { opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={prefersReducedMotion ? undefined : { opacity: 0 }}
-                  transition={fadeTransition}
-                  className="flex min-w-0 items-center gap-2"
-                >
-                  <h1 className="truncate text-lg font-semibold tracking-tight md:text-xl">
-                    {pageTitle}
-                  </h1>
-                  {isAdminMode ? (
-                    <Badge
-                      variant="outline"
-                      className="hidden shrink-0 gap-1 border-primary/30 bg-primary/10 text-primary sm:inline-flex"
-                    >
-                      <ShieldCheck className="size-3" aria-hidden="true" />
-                      Modo Admin
-                    </Badge>
-                  ) : null}
-                </motion.div>
-              </AnimatePresence>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1.5">
-              <ThemeToggle />
-
-              <NotificationsBell />
-
-              <Link
-                href="/settings"
-                aria-label="Abrir configurações do perfil"
-                aria-current={pathname === "/settings" ? "page" : undefined}
-                title={
-                  currentUser
-                    ? `${currentUser.name} — Configurações`
-                    : "Configurações"
-                }
-                className={cn(
-                  "flex size-11 items-center justify-center overflow-hidden rounded-full bg-secondary text-secondary-foreground md:size-9",
-                  "outline-none transition-colors hover:ring-2 hover:ring-ring",
-                  "motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring",
-                  pathname === "/settings" && "ring-2 ring-ring",
-                )}
-              >
-                {currentUser?.profileImage?.url &&
-                currentUser.profileImage.url !== failedAvatarUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={currentUser.profileImage.url}
-                    alt={currentUser.name}
-                    referrerPolicy="no-referrer"
-                    onError={() =>
-                      setFailedAvatarUrl(currentUser.profileImage?.url ?? null)
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="hidden shrink-0 text-muted-foreground hover:text-foreground md:inline-flex motion-reduce:transition-none"
+                        aria-label={collapsed ? "Expandir menu lateral" : "Recolher menu lateral"}
+                        aria-expanded={!collapsed}
+                        aria-controls="app-navigation"
+                        onClick={() => setSidebarCollapsed(!collapsed)}
+                      >
+                        {collapsed ? (
+                          <PanelLeftOpen className="size-4" aria-hidden="true" />
+                        ) : (
+                          <PanelLeftClose className="size-4" aria-hidden="true" />
+                        )}
+                      </Button>
                     }
-                    className="size-full object-cover"
                   />
-                ) : (
-                  <UserRound className="size-5" aria-hidden="true" />
-                )}
-              </Link>
-            </div>
+                  <TooltipContent side="bottom">
+                    {collapsed ? "Expandir menu" : "Recolher menu"}
+                  </TooltipContent>
+                </Tooltip>
+
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={isAdminMode ? "admin-title" : "user-title"}
+                    initial={prefersReducedMotion ? false : { opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+                    transition={fadeTransition}
+                    className="sr-only md:not-sr-only md:flex md:min-w-0 md:items-center md:gap-2"
+                  >
+                    <h1 className="truncate text-lg font-semibold tracking-tight md:text-xl">
+                      {pageTitle}
+                    </h1>
+                    {isAdminMode ? (
+                      <Badge
+                        variant="outline"
+                        className="hidden shrink-0 gap-1 border-primary/30 bg-primary/10 text-primary sm:inline-flex"
+                      >
+                        <ShieldCheck className="size-3" aria-hidden="true" />
+                        Modo Admin
+                      </Badge>
+                    ) : null}
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1.5 md:gap-4">
+                <NotificationsBell />
+                {renderProfileAvatarLink("hidden size-9 md:flex")}
+              </div>
             </div>
           </header>
 
