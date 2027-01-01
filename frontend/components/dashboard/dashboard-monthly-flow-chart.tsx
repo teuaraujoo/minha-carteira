@@ -140,8 +140,7 @@ export function DashboardMonthlyFlowChart({
             <h3>Fluxo Mensal</h3>
           </CardTitle>
           <CardDescription>
-            Comparativo de receitas e despesas confirmadas nos últimos{" "}
-            {monthlyFlow.length} meses.
+            Últimos {monthlyFlow.length} meses
           </CardDescription>
         </div>
         <CardAction>

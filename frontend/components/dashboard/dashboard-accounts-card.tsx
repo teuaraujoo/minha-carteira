@@ -12,7 +12,6 @@ import {
   Card,
   CardAction,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -32,14 +31,9 @@ export function DashboardAccountsCard({
   return (
     <Card className="min-w-0">
       <CardHeader>
-        <div className="space-y-1">
-          <CardTitle>
-            <h3>Saldo por Conta</h3>
-          </CardTitle>
-          <CardDescription>
-            Saldos atuais das suas contas financeiras ativas.
-          </CardDescription>
-        </div>
+        <CardTitle>
+          <h3>Saldo por Conta</h3>
+        </CardTitle>
         <CardAction>
           <Link
             href="/accounts"

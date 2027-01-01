@@ -60,7 +60,7 @@ export function UserSearchBar({
         <Input
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
-          placeholder="Buscar usuário por nome ou @username..."
+          placeholder="Buscar por nome ou @usuário"
           aria-label="Buscar usuário por nome ou @username"
           className={
             query.length > 0

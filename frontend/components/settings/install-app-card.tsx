@@ -83,7 +83,7 @@ export function InstallAppCard() {
             ) : null}
           </div>
           <CardDescription>
-            Acesse o Minha Carteira direto da tela inicial ou barra de aplicativos, em janela dedicada.
+            Use o app direto da tela inicial.
           </CardDescription>
         </CardHeader>
 

@@ -86,7 +86,7 @@ export function DashboardView({ initialCompetence }: DashboardViewProps) {
       {/* Cabeçalho compacto com navegador de competência */}
       <Card size="sm">
         <CardContent className="flex flex-col gap-3 @[640px]:flex-row @[640px]:items-center @[640px]:justify-between">
-          <div className="min-w-0 space-y-0.5">
+          <div className="min-w-0">
             <h2 className="text-base font-semibold tracking-tight text-foreground">
               Resumo de{" "}
               {formatFriendlyCompetenceLabel(
@@ -94,9 +94,6 @@ export function DashboardView({ initialCompetence }: DashboardViewProps) {
                 competence.month,
               )}
             </h2>
-            <p className="text-xs text-muted-foreground">
-              Acompanhe saldos, fluxo mensal, orçamentos e compromissos da sua carteira.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

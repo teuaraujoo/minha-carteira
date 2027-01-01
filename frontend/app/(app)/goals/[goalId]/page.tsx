@@ -419,7 +419,7 @@ export default function GoalDetailPage() {
                 <p className="text-sm text-muted-foreground">{goal.description}</p>
               )}
               <p className="text-xs text-muted-foreground">
-                Última atualização: {new Date(goal.updatedAt).toLocaleString("pt-BR")}
+                Atualizado em {new Date(goal.updatedAt).toLocaleDateString("pt-BR")}
                 {goal.targetDate && ` • Prazo: ${formatTargetDateBR(goal.targetDate)}`}
               </p>
             </div>
@@ -556,11 +556,8 @@ export default function GoalDetailPage() {
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {goal.monthlyRequiredAmount === 0
-                        ? "Objetivo atingido — você já acumulou o valor-alvo desta meta."
-                        : goal.remainingAmount !== null &&
-                            goal.monthlyRequiredAmount >= goal.remainingAmount
-                          ? `Valor restante necessário para alcançar a meta até ${formatTargetDateBR(goal.targetDate)}.`
-                          : `Estimativa mensal para completar ${goal.targetAmount !== null ? formatCurrencyBRL(goal.targetAmount) : "a meta"} até ${formatTargetDateBR(goal.targetDate)}.`}
+                        ? "Objetivo atingido."
+                        : `Ritmo até ${formatTargetDateBR(goal.targetDate)}`}
                     </p>
                   </div>
                 </div>
@@ -589,9 +586,29 @@ export default function GoalDetailPage() {
           <GoalContributionsChart series={series} accentColor={accentColor} />
 
           <div className="space-y-3">
-            <h2 className="text-lg font-semibold">
-              Histórico de contribuições ({contributions.length})
-            </h2>
+            <div className="space-y-1">
+              <h2 className="text-lg font-semibold">
+                Histórico de contribuições ({contributions.length})
+              </h2>
+              {contributions.some(
+                (item) =>
+                  item.kind !== "REVERSAL" &&
+                  !item.isReversed &&
+                  item.transactionId !== null,
+              ) ? (
+                <p className="text-xs text-muted-foreground">
+                  Aportes vinculados a contas podem ser estornados excluindo a
+                  movimentação em{" "}
+                  <Link
+                    href="/transactions"
+                    className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
+                  >
+                    Transações
+                  </Link>
+                  .
+                </p>
+              ) : null}
+            </div>
             {contributions.length === 0 ? (
               <Card>
                 <CardContent className="p-6 text-center text-sm text-muted-foreground">
@@ -609,10 +626,6 @@ export default function GoalDetailPage() {
                     item.mode === "RECORD_ONLY" &&
                     item.transactionId === null &&
                     goal.status !== "CONVERTED";
-                  const isLinkedToTransaction =
-                    !isReversal &&
-                    !item.isReversed &&
-                    item.transactionId !== null;
 
                   return (
                     <Card key={item.id}>
@@ -638,18 +651,6 @@ export default function GoalDetailPage() {
                             {formatContributionOriginSummary(item)} •{" "}
                             {new Date(item.contributedAt).toLocaleDateString("pt-BR")}
                           </p>
-                          {isLinkedToTransaction ? (
-                            <p className="text-[11px] text-muted-foreground">
-                              Estorno disponível ao excluir a transação vinculada em{" "}
-                              <Link
-                                href="/transactions"
-                                className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
-                              >
-                                Transações
-                              </Link>
-                              .
-                            </p>
-                          ) : null}
                         </div>
 
                         <div className="flex items-center justify-between gap-3 sm:justify-end">

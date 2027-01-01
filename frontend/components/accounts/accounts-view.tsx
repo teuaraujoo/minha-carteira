@@ -366,7 +366,7 @@ export function AccountsView() {
                 onAddAccount={openCreateDialog}
               />
               <p className="text-xs text-muted-foreground lg:hidden">
-                Toque no cartão em destaque para abrir a página completa da conta.
+                Toque no cartão para abrir detalhes.
               </p>
             </div>
 

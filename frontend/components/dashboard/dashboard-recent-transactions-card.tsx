@@ -17,7 +17,6 @@ import {
   Card,
   CardAction,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -37,14 +36,9 @@ export function DashboardRecentTransactionsCard({
   return (
     <Card className="min-w-0">
       <CardHeader>
-        <div className="space-y-1">
-          <CardTitle>
-            <h3>Últimas Movimentações</h3>
-          </CardTitle>
-          <CardDescription>
-            Lançamentos mais recentes registrados na sua carteira.
-          </CardDescription>
-        </div>
+        <CardTitle>
+          <h3>Últimas Movimentações</h3>
+        </CardTitle>
         <CardAction>
           <Link
             href="/transactions"

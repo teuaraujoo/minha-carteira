@@ -489,7 +489,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
 
           {/* Faixa padronizada de 6 KPIs */}
           <div className="@container">
-            <div className="grid grid-cols-1 gap-3 @[360px]:grid-cols-2 @[640px]:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 @[640px]:grid-cols-3">
               <AccountMetricCard
                 surface="card"
                 label="Saldo atual"
@@ -554,9 +554,6 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
         <Card>
           <CardHeader>
             <CardTitle>Entradas vs Saídas (últimos 6 meses)</CardTitle>
-            <CardDescription>
-              Comparativo mensal entre receitas e despesas confirmadas nesta conta.
-            </CardDescription>
           </CardHeader>
           <CardContent>
             <ChartContainer
@@ -565,7 +562,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
             >
               <BarChart
                 data={monthlyFlowSeries}
-                margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+                margin={{ top: 8, right: 8, left: 4, bottom: 0 }}
               >
                 <CartesianGrid vertical={false} strokeDasharray="3 3" />
                 <XAxis
@@ -577,7 +574,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
                 <YAxis
                   tickLine={false}
                   axisLine={false}
-                  width={44}
+                  width={56}
                   tickFormatter={(value: number) =>
                     hideValues ? "•••" : `R$${Math.round(value / 1000)}k`
                   }
@@ -620,7 +617,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
           <CardHeader>
             <CardTitle>Gastos por categoria</CardTitle>
             <CardDescription>
-              Distribuição das saídas em {monthItemsRecord[selectedMonth] ?? selectedMonth}.
+              {monthItemsRecord[selectedMonth] ?? selectedMonth}
             </CardDescription>
           </CardHeader>
           <CardContent>

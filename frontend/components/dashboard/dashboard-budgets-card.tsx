@@ -44,8 +44,7 @@ export function DashboardBudgetsCard({
             <h3>Orçamentos do Mês</h3>
           </CardTitle>
           <CardDescription>
-            Acompanhamento de limites em{" "}
-            {formatCompetenceLabel(budgets.year, budgets.month)}.
+            {formatCompetenceLabel(budgets.year, budgets.month)}
           </CardDescription>
         </div>
         <CardAction>
@@ -71,8 +70,8 @@ export function DashboardBudgetsCard({
               Nenhum orçamento definido para este mês
             </p>
             <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-              Defina tetos de gastos por categoria para receber alertas ao se
-              aproximar de 80% ou 100% do limite.
+              Defina limites por categoria e receba alertas ao se aproximar de
+              80% ou 100% do limite.
             </p>
             <Link
               href="/budgets"

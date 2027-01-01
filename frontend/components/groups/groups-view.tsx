@@ -136,57 +136,60 @@ export function GroupsView() {
           </div>
           <Button
             onClick={() => setCreateOpen(true)}
-            className="bg-[#015363] text-white hover:bg-[#012048]"
+            className="cursor-pointer"
           >
             <Plus className="mr-1.5 size-4" />
             Novo grupo
           </Button>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
           <Card size="sm" className="min-w-0">
-            <CardContent className="flex flex-col justify-between gap-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-muted-foreground">
+            <CardContent className="flex flex-col justify-between gap-2.5 sm:gap-3">
+              <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+                <span className="truncate text-[11px] font-medium text-muted-foreground sm:text-xs">
                   Grupos ativos
                 </span>
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="size-4" aria-hidden="true" />
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 sm:size-8 dark:text-emerald-400">
+                  <CheckCircle2 className="size-3.5 sm:size-4" aria-hidden="true" />
                 </span>
               </div>
-              <p className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
+              <p className="text-xl font-bold tracking-tight text-foreground tabular-nums sm:text-2xl">
                 {summary.activeCount}
               </p>
             </CardContent>
           </Card>
 
-          <Card size="sm" className="min-w-0">
-            <CardContent className="flex flex-col justify-between gap-3">
+          <Card
+            size="sm"
+            className="order-first col-span-2 min-w-0 sm:order-none sm:col-span-1"
+          >
+            <CardContent className="flex flex-col justify-between gap-2.5 sm:gap-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-muted-foreground">
+                <span className="truncate text-xs font-medium text-muted-foreground">
                   Total acumulado
                 </span>
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <PiggyBank className="size-4" aria-hidden="true" />
                 </span>
               </div>
-              <p className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
+              <p className="text-xl font-bold tracking-tight text-foreground tabular-nums sm:text-2xl">
                 {formatCurrencyBRL(summary.totalSaved)}
               </p>
             </CardContent>
           </Card>
 
           <Card size="sm" className="min-w-0">
-            <CardContent className="flex flex-col justify-between gap-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-muted-foreground">
+            <CardContent className="flex flex-col justify-between gap-2.5 sm:gap-3">
+              <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+                <span className="truncate text-[11px] font-medium text-muted-foreground sm:text-xs">
                   Convites pendentes
                 </span>
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                  <Mail className="size-4" aria-hidden="true" />
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 sm:size-8 dark:text-amber-400">
+                  <Mail className="size-3.5 sm:size-4" aria-hidden="true" />
                 </span>
               </div>
-              <p className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
+              <p className="text-xl font-bold tracking-tight text-foreground tabular-nums sm:text-2xl">
                 {invites.length}
               </p>
             </CardContent>
@@ -290,7 +293,7 @@ export function GroupsView() {
             <EmptyContent>
               <Button
                 onClick={() => setCreateOpen(true)}
-                className="bg-[#015363] text-white hover:bg-[#012048]"
+                className="cursor-pointer"
               >
                 <Plus className="mr-1.5 size-4" />
                 Criar primeiro grupo

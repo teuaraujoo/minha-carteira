@@ -37,7 +37,7 @@ export function DashboardPendingCard({
             <h3>Compromissos Pendentes</h3>
           </CardTitle>
           <CardDescription>
-            Lançamentos previstos em aberto, independentemente do mês selecionado.
+            Em aberto (todos os meses)
           </CardDescription>
         </div>
         <CardAction>

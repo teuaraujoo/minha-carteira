@@ -3,7 +3,7 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { UserCheck } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { ApiClientError } from "@/services/api-client";
 import { usersService, type UserProfileDto } from "@/services/users.service";
@@ -24,12 +24,12 @@ const PREFERENCE_ROWS: ReadonlyArray<{
   {
     key: "allowFriendRequests",
     label: "Solicitações de amizade",
-    description: "Permitir que outros usuários enviem novos pedidos de amizade para você.",
+    description: "Receber pedidos de amizade.",
   },
   {
     key: "allowGroupInvites",
     label: "Convites para grupos",
-    description: "Permitir que seus amigos convidem você para novos grupos de economia.",
+    description: "Receber convites para grupos.",
   },
 ];
 
@@ -81,9 +81,6 @@ export function InvitePreferencesCard({
           <UserCheck className="size-4 text-[#015363] dark:text-[#00C7C4]" aria-hidden="true" />
           Preferências de convites
         </CardTitle>
-        <CardDescription>
-          Controle quem pode enviar novos pedidos de amizade ou convites de grupo para você.
-        </CardDescription>
       </CardHeader>
       <CardContent>
         <div className="divide-y divide-border rounded-lg border">

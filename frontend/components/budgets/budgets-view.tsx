@@ -519,7 +519,7 @@ export function BudgetsView({ initialCompetence }: BudgetsViewProps) {
                 setSearchTerm(event.target.value);
                 setPage(1);
               }}
-              placeholder="Pesquisar por categoria ou observação..."
+              placeholder="Buscar orçamento..."
               aria-label="Buscar orçamento por categoria ou observação"
               className={cn(
                 "rounded-full pl-10",

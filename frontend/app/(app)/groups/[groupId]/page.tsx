@@ -285,7 +285,7 @@ export default function GroupDetailPage() {
               </div>
               {group.description && <p className="text-sm text-muted-foreground">{group.description}</p>}
               <p className="text-xs text-muted-foreground">
-                Última atualização: {new Date(group.updatedAt).toLocaleString("pt-BR")}
+                Atualizado em {new Date(group.updatedAt).toLocaleDateString("pt-BR")}
                 {group.targetDate && ` • Prazo: ${formatTargetDateBR(group.targetDate)}`}
               </p>
             </div>
@@ -293,8 +293,8 @@ export default function GroupDetailPage() {
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               {group.status === "ACTIVE" && (
                 <Button
+                  className="cursor-pointer"
                   onClick={() => setContribOpen(true)}
-                  className="bg-emerald-600 text-white hover:bg-emerald-700"
                 >
                   <PiggyBank className="mr-1.5 size-4" />
                   Contribuir

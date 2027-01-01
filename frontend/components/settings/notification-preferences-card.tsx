@@ -6,7 +6,7 @@ import toast from "react-hot-toast";
 import { Bell, RefreshCw } from "lucide-react";
 import { useNotificationPreferencesQuery } from "@/hooks/use-app-queries";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { queryKeys } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
 import { ApiClientError } from "@/services/api-client";
@@ -26,30 +26,27 @@ const PREFERENCE_ROWS: ReadonlyArray<{
   {
     key: "socialEnabled",
     label: "Social",
-    description:
-      "Convites de amizade, aceites, convites de grupo e novos aportes em grupos compartilhados.",
+    description: "Amizades, convites e aportes em grupos.",
   },
   {
     key: "goalsGroupsEnabled",
     label: "Metas e Grupos",
-    description:
-      "Avisos de prazo próximo (30, 15 e 7 dias), metas concluídas e estornos de contribuição.",
+    description: "Prazos próximos, conclusões e estornos.",
   },
   {
     key: "financeEnabled",
     label: "Financeiro e Orçamentos",
-    description:
-      "Alertas de orçamento em 80% ou 100% e compromissos pendentes vencendo.",
+    description: "Limites em 80%/100% e pendências.",
   },
   {
     key: "securityEnabled",
     label: "Segurança",
-    description: "Avisos quando sua senha for alterada.",
+    description: "Alterações de senha.",
   },
   {
     key: "soundEnabled",
     label: "Efeito sonoro",
-    description: "Reproduzir um aviso sonoro suave quando novas notificações chegarem.",
+    description: "Som suave ao receber avisos.",
   },
 ];
 
@@ -112,9 +109,6 @@ export function NotificationPreferencesCard() {
           <Bell className="size-4 text-[#015363] dark:text-[#00C7C4]" aria-hidden="true" />
           Preferências de notificações
         </CardTitle>
-        <CardDescription>
-          Escolha quais categorias de avisos deseja receber no sino da aplicação.
-        </CardDescription>
       </CardHeader>
       <CardContent>
         {loading ? (
