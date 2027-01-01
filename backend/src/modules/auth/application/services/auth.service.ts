@@ -1,4 +1,5 @@
 import type { JwtProvider, PasswordResetRateLimiter, TokenGenerator, TokenHasher, LogoutSessionInput, RefreshSessionInput, RefreshSessionOutput } from "../contracts/auth.contracts.js";
+import type { GoogleOAuthClient } from "../contracts/google-oauth.contract.js";
 import type { IRefreshTokenRepository } from "../../domain/interfaces/refresh-tokens-repository.interface.js";
 import {
   ACCESS_INVITE_TTL_HOURS,
@@ -14,6 +15,7 @@ import { CHALLENGE_FLOW_POLICIES } from "../../domain/constants/challenge-polici
 import { Challenge } from "../../domain/entities/challenge.entity.js";
 import { RefreshToken } from "../../domain/entities/refresh-token.entity.js";
 import type { IAccessInviteRepository } from "../../domain/interfaces/access-invite-repository.interface.js";
+import type { IOAuthAccountRepository } from "../../domain/interfaces/oauth-account-repository.interface.js";
 import type { ChallengeMetadata, ChallengeTokenPayloadMetadata, RequestMetadata } from "../../domain/interfaces/auth.interfaces.js";
 import type { LoginInput } from "../dto/login.dto.js";
 import type {
@@ -26,7 +28,7 @@ import type {
   ValidateMfaOutput,
 } from "../dto/mfa.dto.js";
 import { AppError, ErrorCode } from "../../../../shared/presentation/http/app-error.js";
-import { AccessInviteStatus, RefreshTokenRevokeReason } from "../../domain/enums/auth.enums.js";
+import { AccessInviteStatus, OAuthProvider, RefreshTokenRevokeReason } from "../../domain/enums/auth.enums.js";
 import type { PasswordHasher } from "../../../../shared/application/security/password-hasher.js";
 import type { AppLogger } from "../../../../shared/application/logging/app-logger.js";
 import type { EmailProvider } from "../../../../shared/application/contracts/email-provider.contract.js";
@@ -34,10 +36,13 @@ import type { IChallengeRepository } from "../../domain/interfaces/challenge-rep
 import { ChallengePurpose, ChallengeStatus, ChallengeSubjectType } from "../../domain/enums/auth.enums.js";
 import type { PrismaClient } from "../../../../../generated/prisma/client.js";
 import { UserStatus as PrismaUserStatus } from "../../../../../generated/prisma/enums.js";
+import { PrismaAccessInviteRepository, type PrismaAccessInviteScope } from "../../infrastructure/repositories/access-invite.repository.js";
+import { PrismaOAuthAccountRepository, type PrismaOAuthAccountClient } from "../../infrastructure/repositories/oauth-account.repository.js";
 import { PrismaRefreshTokenRepository } from "../../infrastructure/repositories/refresh-token.repository.js";
 import { PrismaChallengeRepository } from "../../infrastructure/repositories/challenge.repository.js";
-import { randomInt, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import type { RegisterUserInput, RegisterUserOutput } from "../../../users/index.js";
+import { PrismaUsersRepository, type PrismaUsersClient } from "../../../users/infrastructure/repositories/users.repository.js";
 import type { UserService } from "../../../users/application/services/users.service.js";
 import { UserDeactivationSource, UserRoles, UserStatus } from "../../../users/domain/enums/users.enums.js";
 import type { NotificationsService } from "../../../notifications/application/services/notifications.service.js";
@@ -79,6 +84,59 @@ export interface SendAccessInviteOutput {
   createdAt: string;
 }
 
+export interface RegisterOAuthContext {
+  email: string;
+  provider: OAuthProvider;
+  providerAccountId: string;
+}
+
+export interface StartGoogleOAuthOutput {
+  authorizationUrl: string;
+  stateToken: string;
+}
+
+export interface GoogleOAuthCallbackInput {
+  code?: string | undefined;
+  state?: string | undefined;
+  stateToken?: string | undefined;
+  providerError?: string | undefined;
+  metadata: RequestMetadata;
+}
+
+export type GoogleOAuthErrorCode =
+  | "oauth_unavailable"
+  | "cancelled"
+  | "invalid_state"
+  | "oauth_failed";
+
+export type GoogleOAuthCallbackResult =
+  | {
+      outcome: "authenticated";
+      accessToken: string;
+      refreshToken: string;
+    }
+  | {
+      outcome: "onboarding";
+      onboardingToken: string;
+      email: string;
+    }
+  | {
+      outcome: "inactive";
+      email: string;
+      inactivatedAt: string | null;
+    }
+  | {
+      outcome: "suspended";
+    }
+  | {
+      outcome: "invite_restricted";
+      reason: "INVITE_ONLY" | "INVITE_EXPIRED";
+    }
+  | {
+      outcome: "error";
+      oauthError: GoogleOAuthErrorCode;
+    };
+
 export class AuthService {
   constructor(
     private readonly refreshTokenRepository: IRefreshTokenRepository,
@@ -91,6 +149,8 @@ export class AuthService {
     private readonly emailFlows?: AuthEmailDependencies,
     private readonly notificationsService?: NotificationsService,
     private readonly accessInviteRepository?: IAccessInviteRepository,
+    private readonly oauthAccountRepository?: IOAuthAccountRepository,
+    private readonly googleOAuthClient?: GoogleOAuthClient,
   ) { }
 
   async requestPasswordReset(input: RequestPasswordResetInput): Promise<void> {
@@ -189,7 +249,10 @@ export class AuthService {
       });
       if (!recipient) return null;
 
-      if (await this.passwordHasher.compare(input.password, recipient.passwordHash)) {
+      if (
+        recipient.passwordHash !== null &&
+        await this.passwordHasher.compare(input.password, recipient.passwordHash)
+      ) {
         throw samePasswordAsCurrent();
       }
 
@@ -388,7 +451,7 @@ export class AuthService {
 
     const identifier = input.identifier.trim().toLowerCase();
     const credentials = await this.userService.findCredentialsByIdentifier(identifier);
-    if (!credentials) throw invalidCredentials();
+    if (!credentials || credentials.passwordHash === null) throw invalidCredentials();
 
     const passwordMatches = await this.passwordHasher.compare(
       input.password,
@@ -434,6 +497,14 @@ export class AuthService {
       });
     }
     if (existingUser) {
+      if (typeof this.userService.findAuthProfileInfoById === "function") {
+        const authProfile = await this.userService.findAuthProfileInfoById(existingUser.id);
+        return {
+          isRegistered: true,
+          hasPassword: authProfile.hasPassword,
+          authProviders: authProfile.authProviders,
+        };
+      }
       return { isRegistered: true };
     }
 
@@ -476,11 +547,79 @@ export class AuthService {
   }
 
   /** Cadastra novo usuário validando convite (quando ativo) e consumindo eventual convite pendente. */
-  async registerWithInviteGuard(input: RegisterUserInput): Promise<RegisterUserOutput> {
+  async registerWithInviteGuard(
+    input: RegisterUserInput,
+    oauthContext?: RegisterOAuthContext,
+  ): Promise<RegisterUserOutput> {
     const normalizedEmail = input.email.trim().toLowerCase();
+    if (oauthContext && oauthContext.email.trim().toLowerCase() !== normalizedEmail) {
+      throw new AppError({
+        status: 400,
+        code: ErrorCode.VALIDATION_ERROR,
+        message: "O e-mail do cadastro deve coincidir com a conta Google autenticada.",
+      });
+    }
+
     const existingUser = await this.userService.findAuthStatusByEmail(normalizedEmail);
     if (!existingUser) {
       await this.assertEmailAllowedForRegistration(normalizedEmail);
+    }
+
+    if (oauthContext) {
+      const now = new Date();
+      const canUsePrismaTransaction =
+        typeof this.prisma?.$transaction === "function" &&
+        "user" in this.prisma &&
+        "userOAuthAccount" in this.prisma;
+
+      if (canUsePrismaTransaction) {
+        return this.prisma.$transaction(async (transaction) => {
+          const txUsersRepo = new PrismaUsersRepository(transaction as unknown as PrismaUsersClient);
+          const txOAuthRepo = new PrismaOAuthAccountRepository(
+            transaction as unknown as PrismaOAuthAccountClient,
+          );
+          const created = await this.userService.registerUser(input, {
+            allowWithoutPassword: true,
+            repository: txUsersRepo,
+          });
+          await txOAuthRepo.create({
+            userId: created.id,
+            provider: oauthContext.provider,
+            providerAccountId: oauthContext.providerAccountId,
+            email: created.email,
+            now,
+          });
+          if (this.accessInviteRepository) {
+            if ("accessInvite" in transaction) {
+              await new PrismaAccessInviteRepository(
+                transaction as unknown as {
+                  systemSetting: PrismaClient["systemSetting"];
+                  accessInvite: PrismaAccessInviteScope["accessInvite"];
+                  $transaction: PrismaClient["$transaction"];
+                },
+              ).markUsedByEmail(created.email, created.id, now);
+            } else {
+              await this.accessInviteRepository.markUsedByEmail(created.email, created.id, now);
+            }
+          }
+          return created;
+        });
+      }
+
+      const created = await this.userService.registerUser(input, {
+        allowWithoutPassword: true,
+      });
+      await this.oauthAccountRepository?.create({
+        userId: created.id,
+        provider: oauthContext.provider,
+        providerAccountId: oauthContext.providerAccountId,
+        email: created.email,
+        now,
+      });
+      if (this.accessInviteRepository) {
+        await this.accessInviteRepository.markUsedByEmail(created.email, created.id, now);
+      }
+      return created;
     }
 
     const created = await this.userService.registerUser(input);
@@ -606,6 +745,186 @@ export class AuthService {
     return {
       active: true,
       email: verified.email,
+      ...(verified.oauth
+        ? {
+            oauthProvider: verified.oauth.provider,
+            suggestedName: verified.oauth.suggestedName,
+          }
+        : {}),
+    };
+  }
+
+  /** Inicia o fluxo OAuth 2.0 + PKCE gerando state, nonce e code_verifier assinados em cookie temporário. */
+  async startGoogleOAuth(): Promise<StartGoogleOAuthOutput> {
+    if (!this.googleOAuthClient?.isConfigured() || typeof this.jwtProvider.signOAuthStateToken !== "function") {
+      throw new AppError({
+        status: 503,
+        code: ErrorCode.INTERNAL_ERROR,
+        message: "Login com Google não está configurado neste ambiente.",
+      });
+    }
+
+    const state = randomBytes(32).toString("hex");
+    const nonce = randomBytes(32).toString("hex");
+    const codeVerifier = randomBytes(32).toString("base64url");
+    const codeChallenge = createHash("sha256").update(codeVerifier).digest("base64url");
+    const stateToken = await this.jwtProvider.signOAuthStateToken({
+      state,
+      codeVerifier,
+      nonce,
+    });
+    const authorizationUrl = this.googleOAuthClient.buildAuthorizationUrl({
+      state,
+      nonce,
+      codeChallenge,
+    });
+
+    return { authorizationUrl, stateToken };
+  }
+
+  /** Conclui o callback OAuth 2.0 do Google validando state, id_token, vínculo e políticas de acesso. */
+  async handleGoogleOAuthCallback(
+    input: GoogleOAuthCallbackInput,
+  ): Promise<GoogleOAuthCallbackResult> {
+    if (!this.googleOAuthClient?.isConfigured() || typeof this.jwtProvider.verifyOAuthStateToken !== "function") {
+      return { outcome: "error", oauthError: "oauth_unavailable" };
+    }
+
+    if (typeof input.providerError === "string" && input.providerError.trim()) {
+      return { outcome: "error", oauthError: "cancelled" };
+    }
+
+    if (
+      typeof input.code !== "string" ||
+      !input.code.trim() ||
+      typeof input.state !== "string" ||
+      !input.state.trim() ||
+      typeof input.stateToken !== "string" ||
+      !input.stateToken.trim()
+    ) {
+      return { outcome: "error", oauthError: "invalid_state" };
+    }
+
+    let verifiedState;
+    try {
+      verifiedState = await this.jwtProvider.verifyOAuthStateToken(input.stateToken);
+    } catch {
+      return { outcome: "error", oauthError: "invalid_state" };
+    }
+
+    if (!constantTimeTextEqual(input.state, verifiedState.state)) {
+      return { outcome: "error", oauthError: "invalid_state" };
+    }
+
+    let profile;
+    try {
+      profile = await this.googleOAuthClient.exchangeCodeAndVerifyIdToken({
+        code: input.code.trim(),
+        codeVerifier: verifiedState.codeVerifier,
+        expectedNonce: verifiedState.nonce,
+      });
+    } catch (error) {
+      this.emailFlows?.logger.warn({
+        event: "auth.oauth.failed",
+        module: "auth",
+        message: "Falha ao validar token de identidade do Google OAuth",
+        context: { operation: "handleGoogleOAuthCallback" },
+        error,
+      });
+      return { outcome: "error", oauthError: "oauth_failed" };
+    }
+
+    const existingLink = this.oauthAccountRepository
+      ? await this.oauthAccountRepository.findByProviderAccount(
+          OAuthProvider.GOOGLE,
+          profile.providerAccountId,
+        )
+      : null;
+
+    if (existingLink) {
+      const ownerStatus =
+        typeof this.userService.findAuthStatusById === "function"
+          ? await this.userService.findAuthStatusById(existingLink.userId)
+          : await this.userService.findAuthStatusByEmail(existingLink.email);
+      if (!ownerStatus) {
+        return { outcome: "error", oauthError: "oauth_failed" };
+      }
+
+      const restricted = mapInactiveUserOutcome(ownerStatus);
+      if (restricted) return restricted;
+
+      const session = await this.issueSessionForUser(ownerStatus.id, input.metadata);
+      this.emailFlows?.logger.info({
+        event: "auth.oauth.authenticated",
+        module: "auth",
+        message: "Sessão autenticada iniciada via vínculo Google OAuth",
+        context: { operation: "handleGoogleOAuthCallback", userId: ownerStatus.id },
+      });
+      return { outcome: "authenticated", ...session };
+    }
+
+    const existingUserByEmail = await this.userService.findAuthStatusByEmail(profile.email);
+    if (existingUserByEmail) {
+      const restricted = mapInactiveUserOutcome(existingUserByEmail);
+      if (restricted) return restricted;
+
+      if (this.oauthAccountRepository) {
+        await this.oauthAccountRepository.create({
+          userId: existingUserByEmail.id,
+          provider: OAuthProvider.GOOGLE,
+          providerAccountId: profile.providerAccountId,
+          email: profile.email,
+        });
+      }
+
+      const session = await this.issueSessionForUser(existingUserByEmail.id, input.metadata);
+      this.emailFlows?.logger.info({
+        event: "auth.oauth.authenticated",
+        module: "auth",
+        message: "Conta vinculada por e-mail verificado e autenticada via Google OAuth",
+        context: { operation: "handleGoogleOAuthCallback", userId: existingUserByEmail.id },
+      });
+      return { outcome: "authenticated", ...session };
+    }
+
+    try {
+      await this.assertEmailAllowedForRegistration(profile.email);
+    } catch (error) {
+      if (
+        error instanceof AppError &&
+        error.status === 403 &&
+        error.details &&
+        typeof error.details === "object"
+      ) {
+        const reason = (error.details as { reason?: unknown }).reason;
+        if (reason === "INVITE_ONLY" || reason === "INVITE_EXPIRED") {
+          return { outcome: "invite_restricted", reason };
+        }
+      }
+      throw error;
+    }
+
+    const onboardingToken = await this.jwtProvider.signOnboardingToken({
+      email: profile.email,
+      challengeId: randomUUID(),
+      oauth: {
+        provider: OAuthProvider.GOOGLE,
+        providerAccountId: profile.providerAccountId,
+        suggestedName: profile.name,
+      },
+    });
+
+    this.emailFlows?.logger.info({
+      event: "auth.oauth.onboarding",
+      module: "auth",
+      message: "Onboarding OAuth iniciado para novo usuário",
+      context: { operation: "handleGoogleOAuthCallback" },
+    });
+
+    return {
+      outcome: "onboarding",
+      onboardingToken,
+      email: profile.email,
     };
   }
 
@@ -1103,5 +1422,36 @@ function snapshotMetadata(metadata: RequestMetadata): RequestMetadata {
     userAgent: metadata.userAgent,
     ipAddress: metadata.ipAddress,
     deviceId: metadata.deviceId,
+  };
+}
+
+function constantTimeTextEqual(left: string, right: string): boolean {
+  const leftBuf = Buffer.from(left, "utf8");
+  const rightBuf = Buffer.from(right, "utf8");
+  if (leftBuf.length !== rightBuf.length) {
+    return false;
+  }
+  return timingSafeEqual(leftBuf, rightBuf);
+}
+
+function mapInactiveUserOutcome(user: {
+  status: UserStatus;
+  email: string;
+  inactivatedAt: Date | null;
+  deactivatedByType: UserDeactivationSource | null;
+}):
+  | { outcome: "suspended" }
+  | { outcome: "inactive"; email: string; inactivatedAt: string | null }
+  | null {
+  if (user.status === UserStatus.ACTIVE) {
+    return null;
+  }
+  if (user.deactivatedByType === UserDeactivationSource.ADMIN) {
+    return { outcome: "suspended" };
+  }
+  return {
+    outcome: "inactive",
+    email: user.email,
+    inactivatedAt: user.inactivatedAt ? user.inactivatedAt.toISOString() : null,
   };
 }

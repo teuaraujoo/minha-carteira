@@ -13,7 +13,7 @@ interface UserRecord {
   email: string;
   phone: string;
   role: UserRoles;
-  passwordHash: string;
+  passwordHash: string | null;
   capabilities: UserCapabilities[];
   status: UserStatus;
   allowFriendRequests?: boolean;

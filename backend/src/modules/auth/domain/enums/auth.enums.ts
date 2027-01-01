@@ -31,3 +31,7 @@ export enum AccessInviteStatus {
   USED = "USED",
   REVOKED = "REVOKED",
 }
+
+export enum OAuthProvider {
+  GOOGLE = "GOOGLE",
+}

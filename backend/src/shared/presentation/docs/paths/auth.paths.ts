@@ -9,7 +9,7 @@ import {
   requestPasswordResetSchema,
   validateMfaSchema,
 } from "../../../../modules/auth/presentation/schemas/auth.schemas.js";
-import { createUserSchema } from "../../../../modules/users/presentation/schemas/users.schemas.js";
+import { createOAuthUserSchema } from "../../../../modules/users/presentation/schemas/users.schemas.js";
 import {
   authAndCsrfSecurity,
   authSecurity,
@@ -50,9 +50,10 @@ export const authPaths: Record<string, OpenApiPathItem> = {
       operationId: "registerUser",
       tags: ["Autenticação"],
       summary: "Cadastra um novo usuário",
-      description: "Cria uma conta de usuário e inicia sessão ou fluxo de verificação.",
+      description:
+        "Cria uma conta de usuário e inicia sessão ou fluxo de verificação. A senha é opcional exclusivamente quando houver cookie de onboarding OAuth ativo para o mesmo e-mail.",
       security: csrfSecurity,
-      requestBody: jsonRequestBody(createUserSchema, "Dados de cadastro do usuário."),
+      requestBody: jsonRequestBody(createOAuthUserSchema, "Dados de cadastro do usuário."),
       responses: {
         201: successResponse("Usuário cadastrado com sucesso.", schemaRef("AuthUser")),
         ...standardErrorResponses([400, 403, 409, 429]),
@@ -65,15 +66,22 @@ export const authPaths: Record<string, OpenApiPathItem> = {
       tags: ["Autenticação"],
       summary: "Identifica conta pelo e-mail",
       description:
-        "Verifica se o e-mail possui conta associada e informa o fluxo de autenticação aplicável. Para contas inativas, retorna 403 com details `{ reason: \"ACCOUNT_INACTIVE\", inactivatedAt }`. Quando o modo somente convidados estiver ativo, e-mails sem convite válido retornam 403 com details `{ reason: \"INVITE_ONLY\" | \"INVITE_EXPIRED\" }`.",
+        "Verifica se o e-mail possui conta associada (retornando `hasPassword` e `authProviders` quando cadastrado) e informa o fluxo de autenticação aplicável. Para contas inativas, retorna 403 com details `{ reason: \"ACCOUNT_INACTIVE\", inactivatedAt }`. Quando o modo somente convidados estiver ativo, e-mails sem convite válido retornam 403 com details `{ reason: \"INVITE_ONLY\" | \"INVITE_EXPIRED\" }`.",
       security: csrfSecurity,
       requestBody: jsonRequestBody(identifyEmailSchema, "E-mail para identificação."),
       responses: {
         200: successResponse("Identificação realizada.", {
           type: "object",
           properties: {
-            exists: { type: "boolean" },
-            nextStep: { type: "string" },
+            isRegistered: { type: "boolean" },
+            hasPassword: { type: "boolean" },
+            authProviders: {
+              type: "array",
+              items: { type: "string", enum: ["GOOGLE"] },
+            },
+            sent: { type: "boolean" },
+            challengeId: { type: "string", format: "uuid" },
+            nextAttemptAt: { type: "string", format: "date-time" },
           },
         }),
         ...standardErrorResponses([400, 403, 429]),
@@ -219,18 +227,52 @@ export const authPaths: Record<string, OpenApiPathItem> = {
       operationId: "getAuthOnboardingState",
       tags: ["Autenticação"],
       summary: "Consulta estado do fluxo de onboarding",
-      description: "Retorna metadados da sessão temporária de onboarding quando presente em cookie.",
+      description: "Retorna metadados da sessão temporária de onboarding (MFA ou Google OAuth) quando presente em cookie.",
       security: publicSecurity,
       responses: {
         200: successResponse("Estado de onboarding retornado.", {
           type: "object",
+          required: ["active"],
           properties: {
+            active: { type: "boolean" },
             email: { type: ["string", "null"] },
-            mfaRequired: { type: "boolean" },
-            purpose: { type: ["string", "null"] },
+            oauthProvider: { type: "string", enum: ["GOOGLE"] },
+            suggestedName: { type: ["string", "null"] },
           },
         }),
         ...standardErrorResponses([401, 429]),
+      },
+    },
+  },
+  "/api/v1/auth/oauth/google/start": {
+    get: {
+      operationId: "startGoogleOAuth",
+      tags: ["Autenticação"],
+      summary: "Inicia o fluxo de login social com Google OAuth 2.0 (PKCE)",
+      description:
+        "Gera state, nonce e code_verifier assinados em cookie HttpOnly temporário e redireciona (302) para a tela de consentimento do Google.",
+      security: publicSecurity,
+      responses: {
+        302: {
+          description:
+            "Redirecionamento para accounts.google.com ou para /login?oauthError=oauth_unavailable quando não configurado.",
+        },
+      },
+    },
+  },
+  "/api/v1/auth/oauth/google/callback": {
+    get: {
+      operationId: "handleGoogleOAuthCallback",
+      tags: ["Autenticação"],
+      summary: "Conclui o callback do Google OAuth 2.0",
+      description:
+        "Valida state em tempo constante, troca authorization code por id_token com verificação RS256 via JWKS do Google e redireciona (302) para a aplicação autenticada, onboarding ou motivo de bloqueio.",
+      security: publicSecurity,
+      responses: {
+        302: {
+          description:
+            "Redirecionamento seguro para /, /register, /reactivate-account ou /login com parâmetros de motivo/erro.",
+        },
       },
     },
   },

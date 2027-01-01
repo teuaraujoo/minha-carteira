@@ -7,6 +7,8 @@ import {
   ensureCsrfToken,
 } from "@/services/api-client";
 
+export type OAuthProvider = "GOOGLE";
+
 export interface RequestMfaPayload {
   email: string;
   challengeId?: string;
@@ -19,12 +21,21 @@ export interface RequestMfaResponse {
 }
 
 export type IdentifyEmailResponse =
-  | { isRegistered: true }
+  | {
+      isRegistered: true;
+      hasPassword?: boolean;
+      authProviders?: OAuthProvider[];
+    }
   | ({ isRegistered: false } & RequestMfaResponse);
 
 export type OnboardingStatusResponse =
   | { active: false }
-  | { active: true; email: string };
+  | {
+      active: true;
+      email: string;
+      oauthProvider?: OAuthProvider;
+      suggestedName?: string | null;
+    };
 
 export interface ValidateMfaPayload {
   challengeId: string;
@@ -41,7 +52,7 @@ export interface RegisterPayload {
   username: string;
   email: string;
   phone: string;
-  password: string;
+  password?: string;
 }
 
 export interface LoginPayload {
@@ -85,6 +96,10 @@ export interface AuthenticatedUserSummary {
 }
 
 export const authService = {
+  getGoogleOAuthStartUrl(): string {
+    return "/api/v1/auth/oauth/google/start";
+  },
+
   async initCsrf(): Promise<string> {
     return ensureCsrfToken();
   },
@@ -140,11 +155,18 @@ export const authService = {
   },
 
   async register(payload: RegisterPayload): Promise<AuthenticatedUserSummary> {
+    const body: RegisterPayload = {
+      name: payload.name,
+      username: payload.username,
+      email: payload.email,
+      phone: payload.phone,
+      ...(payload.password !== undefined ? { password: payload.password } : {}),
+    };
     const { data } = await apiRequest<AuthenticatedUserSummary>(
       "/api/v1/auth/register",
       {
         method: "POST",
-        body: payload,
+        body,
         skipAuthRefresh: true,
       },
     );

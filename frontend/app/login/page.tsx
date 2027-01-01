@@ -8,16 +8,30 @@ export const metadata: Metadata = {
 };
 
 type LoginPageProps = {
-  searchParams?: Promise<{ email?: string | string[] }>;
+  searchParams?: Promise<{
+    email?: string | string[];
+    oauthError?: string | string[];
+    reason?: string | string[];
+  }>;
 };
+
+function readSingleParam(value?: string | string[]): string {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return typeof raw === "string" ? raw.trim() : "";
+}
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const resolvedParams = searchParams ? await searchParams : undefined;
-  const rawEmail = Array.isArray(resolvedParams?.email)
-    ? resolvedParams.email[0]
-    : resolvedParams?.email;
-  const initialEmail =
-    typeof rawEmail === "string" ? rawEmail.trim().slice(0, 255) : "";
+  const initialEmail = readSingleParam(resolvedParams?.email).slice(0, 255);
+  const initialOAuthError = readSingleParam(resolvedParams?.oauthError).slice(0, 80);
+  const initialRestrictionReason = readSingleParam(resolvedParams?.reason).slice(0, 80);
 
-  return <SmokeLogin defaultTheme="light" initialEmail={initialEmail} />;
+  return (
+    <SmokeLogin
+      defaultTheme="light"
+      initialEmail={initialEmail}
+      initialOAuthError={initialOAuthError}
+      initialRestrictionReason={initialRestrictionReason}
+    />
+  );
 }

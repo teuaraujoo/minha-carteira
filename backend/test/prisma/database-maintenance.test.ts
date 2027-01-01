@@ -128,3 +128,11 @@ test("manutenção inclui operational_failures e admin_audit_logs antes de users
   assert.ok(failuresIndex < usersIndex, "operational_failures deve ser limpa antes de users");
   assert.ok(auditLogsIndex < usersIndex, "admin_audit_logs deve ser limpa antes de users");
 });
+
+test("manutenção inclui user_oauth_accounts antes de users no reset", () => {
+  assert.equal((REQUIRED_TABLES as readonly string[]).includes("user_oauth_accounts"), true);
+  const oauthAccountsIndex = RESET_TABLES.indexOf("user_oauth_accounts");
+  const usersIndex = RESET_TABLES.indexOf("users");
+  assert.ok(oauthAccountsIndex >= 0, "user_oauth_accounts deve constar em RESET_TABLES");
+  assert.ok(oauthAccountsIndex < usersIndex, "user_oauth_accounts deve ser limpa antes de users");
+});

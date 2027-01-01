@@ -2,6 +2,7 @@
 
 import { clearAppQueryCache } from "@/lib/query-client";
 import { apiRequest } from "@/services/api-client";
+import type { OAuthProvider } from "@/services/auth.service";
 
 export interface UserProfileDto {
   id: string;
@@ -17,6 +18,8 @@ export interface UserProfileDto {
   createdAt: string;
   updatedAt: string;
   inactivatedAt: string | null;
+  hasPassword?: boolean;
+  authProviders?: OAuthProvider[];
   profileImage: {
     url: string;
     expiresAt: string;

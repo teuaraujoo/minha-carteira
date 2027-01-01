@@ -8,7 +8,8 @@ import { mapIdentifyEmailOutput, mapRequestMfaOutput, mapValidateMfaOutput } fro
 import type { AuthService } from "../../application/services/auth.service.js";
 import { createAuthenticationMiddleware } from "../middlewares/authentication.middleware.js";
 import { createCsrfToken, createCsrfValidationMiddleware, createOriginValidationMiddleware } from "../middlewares/csrf.middleware.js";
-import { createUserSchema } from "../../../users/presentation/schemas/users.schemas.js";
+import { createOAuthUserSchema, createUserSchema } from "../../../users/presentation/schemas/users.schemas.js";
+import { OAuthProvider } from "../../domain/enums/auth.enums.js";
 import {
   confirmAccountReactivationSchema,
   confirmPasswordResetSchema,
@@ -24,8 +25,10 @@ import {
   AUTH_COOKIE_NAMES,
   CSRF_COOKIE_OPTIONS,
   clearAuthenticationCookies,
+  clearOAuthStateCookie,
   clearOnboardingCookie,
   setAuthenticationCookies,
+  setOAuthStateCookie,
   setOnboardingCookie,
 } from "../security/auth-cookies.js";
 import type { UserService } from "../../../users/application/services/users.service.js";
@@ -38,9 +41,14 @@ export function createAuthRouter(
   jwtProvider: JwtProvider,
   userService: UserService,
   refreshTokenRepository: IRefreshTokenRepository,
-  allowedOrigins: string[]
+  allowedOrigins: string[],
+  frontendUrl?: string,
 ): Router {
   const router = Router();
+  const resolvedFrontendUrl =
+    frontendUrl?.trim() ||
+    (Array.isArray(allowedOrigins) ? allowedOrigins[0] : undefined) ||
+    "http://localhost:3000";
   const origins = new Set(allowedOrigins);
   const validateOrigin = createOriginValidationMiddleware(origins);
   const validateCsrf = createCsrfValidationMiddleware(origins);
@@ -58,13 +66,51 @@ export function createAuthRouter(
   });
 
   router.post("/register", validateCsrf, async (request, response) => {
-    const parsed = createUserSchema.safeParse(request.body);
+    const onboardingToken = request.cookies?.[AUTH_COOKIE_NAMES.onboarding];
+    let verifiedOnboarding: Awaited<ReturnType<JwtProvider["verifyOnboardingToken"]>> | null = null;
+    if (typeof onboardingToken === "string" && onboardingToken.trim()) {
+      try {
+        const candidate = await jwtProvider.verifyOnboardingToken(onboardingToken);
+        if (candidate.type === "onboarding") {
+          verifiedOnboarding = candidate;
+        }
+      } catch {
+        verifiedOnboarding = null;
+      }
+    }
+
+    const rawEmail =
+      request.body &&
+      typeof request.body === "object" &&
+      "email" in request.body &&
+      typeof request.body.email === "string"
+        ? request.body.email.trim().toLowerCase()
+        : "";
+    const oauthContext =
+      verifiedOnboarding?.oauth &&
+      verifiedOnboarding.oauth.provider === OAuthProvider.GOOGLE &&
+      rawEmail.length > 0 &&
+      verifiedOnboarding.email === rawEmail
+        ? {
+            email: verifiedOnboarding.email,
+            provider: verifiedOnboarding.oauth.provider,
+            providerAccountId: verifiedOnboarding.oauth.providerAccountId,
+          }
+        : undefined;
+
+    const parsed = oauthContext
+      ? createOAuthUserSchema.safeParse(request.body)
+      : createUserSchema.safeParse(request.body);
     if (!parsed.success) throw validationError("Dados de cadastro inválidos.", parsed.error);
+
     let user;
     try {
       user =
         typeof authService.registerWithInviteGuard === "function"
-          ? await authService.registerWithInviteGuard(parsed.data as RegisterUserInput)
+          ? await authService.registerWithInviteGuard(
+              parsed.data as RegisterUserInput,
+              oauthContext,
+            )
           : await userService.registerUser(parsed.data as RegisterUserInput);
     } catch (error) {
       if (isAccountAccessRestrictedAppError(error)) {
@@ -80,19 +126,14 @@ export function createAuthRouter(
     }
 
     // Emite sessão autenticada automaticamente quando o e-mail já foi verificado no onboarding.
-    const onboardingToken = request.cookies?.[AUTH_COOKIE_NAMES.onboarding];
-    if (typeof onboardingToken === "string" && onboardingToken.trim()) {
-      try {
-        const verified = await jwtProvider.verifyOnboardingToken(onboardingToken);
-        if (verified.type === "onboarding" && verified.email === user.email) {
-          const session = await authService.issueSessionForUser(
-            user.id,
-            buildRequestMetadata(undefined, request),
-          );
-          setAuthenticationCookies(response, session.accessToken, session.refreshToken);
-        }
-      } catch {
-        // Token de onboarding inválido ou expirado: usuário segue criado sem sessão automática.
+    if (verifiedOnboarding && verifiedOnboarding.email === user.email) {
+      const session = await authService.issueSessionForUser(
+        user.id,
+        buildRequestMetadata(undefined, request),
+      );
+      setAuthenticationCookies(response, session.accessToken, session.refreshToken);
+      if (oauthContext) {
+        response.cookie(AUTH_COOKIE_NAMES.csrf, createCsrfToken(), CSRF_COOKIE_OPTIONS);
       }
     }
 
@@ -209,7 +250,108 @@ export function createAuthRouter(
       clearOnboardingCookie(response);
     }
     response.setHeader("Cache-Control", "no-store, private");
-    sendSuccess(response, result.active ? { active: true, email: result.email } : { active: false });
+    sendSuccess(
+      response,
+      result.active
+        ? {
+            active: true,
+            email: result.email,
+            ...(result.oauthProvider !== undefined
+              ? {
+                  oauthProvider: result.oauthProvider,
+                  suggestedName: result.suggestedName ?? null,
+                }
+              : {}),
+          }
+        : { active: false },
+    );
+  });
+
+  router.get("/oauth/google/start", async (_request, response) => {
+    try {
+      const { authorizationUrl, stateToken } = await authService.startGoogleOAuth();
+      setOAuthStateCookie(response, stateToken);
+      response.redirect(302, authorizationUrl);
+    } catch {
+      clearOAuthStateCookie(response);
+      response.redirect(
+        302,
+        buildFrontendRedirectUrl(resolvedFrontendUrl, "/login", {
+          oauthError: "oauth_unavailable",
+        }),
+      );
+    }
+  });
+
+  router.get("/oauth/google/callback", async (request, response) => {
+    clearOAuthStateCookie(response);
+    const result = await authService.handleGoogleOAuthCallback({
+      code: typeof request.query.code === "string" ? request.query.code : undefined,
+      state: typeof request.query.state === "string" ? request.query.state : undefined,
+      providerError:
+        typeof request.query.error === "string" ? request.query.error : undefined,
+      stateToken:
+        typeof request.cookies?.[AUTH_COOKIE_NAMES.oauthState] === "string"
+          ? request.cookies[AUTH_COOKIE_NAMES.oauthState]
+          : undefined,
+      metadata: buildRequestMetadata(undefined, request),
+    });
+
+    switch (result.outcome) {
+      case "authenticated": {
+        clearOnboardingCookie(response);
+        setAuthenticationCookies(response, result.accessToken, result.refreshToken);
+        response.cookie(AUTH_COOKIE_NAMES.csrf, createCsrfToken(), CSRF_COOKIE_OPTIONS);
+        response.redirect(302, buildFrontendRedirectUrl(resolvedFrontendUrl, "/"));
+        return;
+      }
+      case "onboarding": {
+        setOnboardingCookie(response, result.onboardingToken);
+        response.redirect(
+          302,
+          buildFrontendRedirectUrl(resolvedFrontendUrl, "/register", {
+            email: result.email,
+          }),
+        );
+        return;
+      }
+      case "inactive": {
+        response.redirect(
+          302,
+          buildFrontendRedirectUrl(resolvedFrontendUrl, "/reactivate-account", {
+            email: result.email,
+            deactivatedAt: result.inactivatedAt,
+          }),
+        );
+        return;
+      }
+      case "suspended": {
+        response.redirect(
+          302,
+          buildFrontendRedirectUrl(resolvedFrontendUrl, "/login", {
+            reason: "ACCOUNT_SUSPENDED_BY_ADMIN",
+          }),
+        );
+        return;
+      }
+      case "invite_restricted": {
+        response.redirect(
+          302,
+          buildFrontendRedirectUrl(resolvedFrontendUrl, "/login", {
+            reason: result.reason,
+          }),
+        );
+        return;
+      }
+      case "error": {
+        response.redirect(
+          302,
+          buildFrontendRedirectUrl(resolvedFrontendUrl, "/login", {
+            oauthError: result.oauthError,
+          }),
+        );
+      }
+    }
   });
 
   router.post("/request-mfa", validateCsrf, async (request, response) => {
@@ -357,4 +499,20 @@ function isAccountAccessRestrictedAppError(error: unknown): error is AppError {
     reason === "INVITE_ONLY" ||
     reason === "INVITE_EXPIRED"
   );
+}
+
+function buildFrontendRedirectUrl(
+  baseFrontendUrl: string,
+  pathname: string,
+  query?: Record<string, string | null | undefined>,
+): string {
+  const url = new URL(pathname, baseFrontendUrl);
+  if (query) {
+    for (const [key, value] of Object.entries(query)) {
+      if (typeof value === "string" && value.length > 0) {
+        url.searchParams.set(key, value);
+      }
+    }
+  }
+  return url.toString();
 }

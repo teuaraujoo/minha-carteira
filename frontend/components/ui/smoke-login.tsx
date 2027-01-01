@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useEffect,
   useId,
   useState,
   type ButtonHTMLAttributes,
@@ -48,6 +49,8 @@ export type SmokeLoginProps = {
   title?: string;
   subtitle?: string;
   initialEmail?: string;
+  initialOAuthError?: string;
+  initialRestrictionReason?: string;
   /** Chamado com o e-mail validado do formulário. */
   onSubmit?: (values: SmokeLoginFormValues) => void | Promise<void>;
   onGoogleSignIn?: () => void | Promise<void>;
@@ -57,8 +60,61 @@ export type SmokeLoginProps = {
   className?: string;
 };
 
-const wait = (ms: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms));
+type AccessRestrictionState = {
+  reason: "INVITE_ONLY" | "INVITE_EXPIRED" | "ACCOUNT_SUSPENDED_BY_ADMIN";
+  title: string;
+  message: string;
+};
+
+function resolveInitialOAuthError(code?: string): string | null {
+  const normalized = code?.trim().toLowerCase();
+  if (!normalized) return null;
+
+  switch (normalized) {
+    case "cancelled":
+      return "Login com Google cancelado. Tente novamente ou entre com seu e-mail.";
+    case "invalid_state":
+      return "Não foi possível validar a solicitação de login com Google. Tente novamente.";
+    case "oauth_unavailable":
+      return "O login com Google não está disponível no momento.";
+    case "email_not_verified":
+      return "Seu e-mail do Google ainda não foi verificado.";
+    case "oauth_failed":
+    case "callback_failed":
+      return "Não foi possível concluir o login com Google. Tente novamente.";
+    default:
+      return "Não foi possível concluir o login com Google. Tente novamente.";
+  }
+}
+
+function resolveInitialRestriction(reason?: string): AccessRestrictionState | null {
+  const normalized = reason?.trim().toUpperCase();
+  if (normalized === "INVITE_ONLY") {
+    return {
+      reason: "INVITE_ONLY",
+      title: "Apenas convidados",
+      message:
+        "No momento, o acesso à plataforma é exclusivo para usuários convidados.",
+    };
+  }
+  if (normalized === "INVITE_EXPIRED") {
+    return {
+      reason: "INVITE_EXPIRED",
+      title: "Convite expirado",
+      message:
+        "Seu convite de acesso expirou. Solicite um novo convite para continuar.",
+    };
+  }
+  if (normalized === "ACCOUNT_SUSPENDED_BY_ADMIN") {
+    return {
+      reason: "ACCOUNT_SUSPENDED_BY_ADMIN",
+      title: "Conta suspensa pela administração",
+      message:
+        "Sua conta foi suspensa pela administração. Entre em contato com o suporte.",
+    };
+  }
+  return null;
+}
 
 function formatRateLimitErrorMessage(error: ApiClientError): string {
   const nextAttemptAt =
@@ -83,8 +139,10 @@ export function SmokeLogin({
   title = "Bem-vindo de volta",
   subtitle = "Acesse sua conta para acompanhar suas finanças.",
   initialEmail = "",
+  initialOAuthError = "",
+  initialRestrictionReason = "",
   onSubmit,
-  onGoogleSignIn = () => wait(800),
+  onGoogleSignIn,
   mfaHref = "/login/mfa",
   termsHref = "#",
   defaultTheme = "light",
@@ -94,13 +152,28 @@ export function SmokeLogin({
   const [step, setStep] = useState<"email" | "password">("email");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState<null | "form" | "google">(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [accessRestriction, setAccessRestriction] = useState<{
-    reason: "INVITE_ONLY" | "INVITE_EXPIRED" | "ACCOUNT_SUSPENDED_BY_ADMIN";
-    title: string;
-    message: string;
-  } | null>(null);
+  const [accessRestriction, setAccessRestriction] =
+    useState<AccessRestrictionState | null>(() =>
+      resolveInitialRestriction(initialRestrictionReason),
+    );
+  const [errorMessage, setErrorMessage] = useState<string | null>(() =>
+    resolveInitialRestriction(initialRestrictionReason)
+      ? null
+      : resolveInitialOAuthError(initialOAuthError),
+  );
   const reduce = useReducedMotion();
+
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setBusy(null);
+      }
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => {
+      window.removeEventListener("pageshow", handlePageShow);
+    };
+  }, []);
 
   const emailId = useId();
   const emailErrorId = useId();
@@ -162,6 +235,13 @@ export function SmokeLogin({
             nextAttemptAt: result.nextAttemptAt,
           });
           router.push(`${mfaHref}?email=${encodeURIComponent(values.email)}`);
+          return;
+        }
+
+        if (result.hasPassword === false) {
+          setErrorMessage(
+            'Esta conta utiliza login com Google. Clique em "Entrar com Google" acima ou defina uma senha em "Esqueceu sua senha?".',
+          );
           return;
         }
 
@@ -248,12 +328,21 @@ export function SmokeLogin({
 
   const handleGoogle = async () => {
     if (busy) return;
+    setErrorMessage(null);
+    setAccessRestriction(null);
     setBusy("google");
-    try {
-      await onGoogleSignIn();
-    } finally {
-      setBusy(null);
+
+    if (onGoogleSignIn) {
+      try {
+        await onGoogleSignIn();
+      } finally {
+        setBusy(null);
+      }
+      return;
     }
+
+    // Mantém busy="google" enquanto o navegador redireciona para o endpoint OAuth.
+    window.location.assign(authService.getGoogleOAuthStartUrl());
   };
 
   return (

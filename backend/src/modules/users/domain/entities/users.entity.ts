@@ -7,7 +7,7 @@ export interface UserProps {
   email: string;
   phone: string;
   role: UserRoles;
-  passwordHash: string;
+  passwordHash: string | null;
   capabilities: UserCapabilities[];
   status: UserStatus;
   allowFriendRequests?: boolean;
@@ -25,7 +25,7 @@ export interface UserCreationProps {
   name: string;
   email: string;
   phone: string;
-  passwordHash: string;
+  passwordHash: string | null;
   createdAt: Date;
 }
 
@@ -38,7 +38,7 @@ export class User {
   private userEmail: string;
   private userPhone: string;
   private readonly userRole: UserRoles;
-  private userPasswordHash: string;
+  private userPasswordHash: string | null;
   private userCapabilities: UserCapabilities[];
   private userStatus: UserStatus;
   private userAllowFriendRequests: boolean;
@@ -63,7 +63,7 @@ export class User {
     }
     this.userPhone = User.normalizeBrazilianMobilePhone(props.phone);
     this.userRole = User.validateRole(props.role);
-    this.userPasswordHash = User.normalizeRequired(props.passwordHash, "Hash da senha");
+    this.userPasswordHash = User.normalizeOptionalPasswordHash(props.passwordHash);
     this.userCapabilities = User.validateCapabilities(props.capabilities);
     this.userStatus = User.validateStatus(props.status);
     this.userAllowFriendRequests = props.allowFriendRequests ?? true;
@@ -103,7 +103,7 @@ export class User {
       name: User.normalizeRequired(props.name, "Nome"),
       email,
       phone: User.normalizeBrazilianMobilePhone(props.phone),
-      passwordHash: User.normalizeRequired(props.passwordHash, "Hash da senha"),
+      passwordHash: User.normalizeOptionalPasswordHash(props.passwordHash),
       role: UserRoles.USER,
       capabilities: [],
       status: UserStatus.ACTIVE,
@@ -139,8 +139,12 @@ export class User {
     return this.userRole;
   }
 
-  get passwordHash(): string {
+  get passwordHash(): string | null {
     return this.userPasswordHash;
+  }
+
+  get hasPassword(): boolean {
+    return this.userPasswordHash !== null;
   }
 
   get capabilities(): UserCapabilities[] {
@@ -324,6 +328,13 @@ export class User {
 
   private touch(at: Date): void {
     this.userUpdatedAt = new Date(at.getTime());
+  }
+
+  private static normalizeOptionalPasswordHash(value: string | null): string | null {
+    if (value === null) {
+      return null;
+    }
+    return User.normalizeRequired(value, "Hash da senha");
   }
 
   private static normalizeRequired(value: string, field: string): string {
