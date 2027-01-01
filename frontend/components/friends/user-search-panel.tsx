@@ -1,19 +1,28 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { Search, UserPlus } from "lucide-react";
+import type { FormEvent } from "react";
+import { Search, UserPlus, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { UserSearchResultDto } from "@/services/friendships.service";
 
-interface UserSearchPanelProps {
+interface UserSearchBarProps {
+  query: string;
+  searching: boolean;
+  onQueryChange: (value: string) => void;
+  onSearch: (query: string) => void;
+  onClear: () => void;
+}
+
+interface UserSearchResultsProps {
+  searchedQuery: string;
   results: UserSearchResultDto[];
   searching: boolean;
   busyUserId: string | null;
-  onSearch: (query: string) => void;
   onSendRequest: (userId: string) => void;
+  onClear: () => void;
 }
 
 function getInitials(name: string): string {
@@ -23,46 +32,99 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-export function UserSearchPanel({
-  results,
+export function UserSearchBar({
+  query,
   searching,
-  busyUserId,
+  onQueryChange,
   onSearch,
-  onSendRequest,
-}: UserSearchPanelProps) {
-  const [query, setQuery] = useState("");
-
+  onClear,
+}: UserSearchBarProps) {
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (query.trim().length >= 2) {
-      onSearch(query.trim());
+    const trimmed = query.trim();
+    if (trimmed.length >= 2) {
+      onSearch(trimmed);
     }
   }
 
   return (
-    <div className="space-y-4">
-      <form onSubmit={handleSubmit} className="flex gap-2">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar por nome ou @username (mín. 2 caracteres)"
-            className="pl-9"
-          />
-        </div>
-        <Button
-          type="submit"
-          loading={searching}
-          loadingText="Buscando..."
-          disabled={query.trim().length < 2}
-          className="bg-[#015363] text-white hover:bg-[#012048]"
-        >
-          Buscar
-        </Button>
-      </form>
+    <form
+      onSubmit={handleSubmit}
+      className="flex w-full min-w-0 items-center gap-2 lg:max-w-md"
+    >
+      <div className="relative min-w-0 flex-1">
+        <Search
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <Input
+          value={query}
+          onChange={(e) => onQueryChange(e.target.value)}
+          placeholder="Buscar usuário por nome ou @username..."
+          aria-label="Buscar usuário por nome ou @username"
+          className={query.length > 0 ? "pr-9 pl-9" : "pl-9"}
+        />
+        {query.length > 0 ? (
+          <button
+            type="button"
+            onClick={onClear}
+            aria-label="Limpar busca de usuários"
+            className="absolute top-1/2 right-2 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <X className="size-3.5" aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
+      <Button
+        type="submit"
+        loading={searching}
+        loadingText="Buscando..."
+        disabled={query.trim().length < 2}
+        className="shrink-0 bg-[#015363] text-white hover:bg-[#012048]"
+      >
+        Buscar
+      </Button>
+    </form>
+  );
+}
 
-      {results.length > 0 && (
+export function UserSearchResults({
+  searchedQuery,
+  results,
+  searching,
+  busyUserId,
+  onSendRequest,
+  onClear,
+}: UserSearchResultsProps) {
+  return (
+    <div className="space-y-3 rounded-2xl border border-border/80 bg-muted/20 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-medium text-foreground">
+          {searching
+            ? `Buscando por "${searchedQuery}"...`
+            : `Resultados para "${searchedQuery}" (${results.length})`}
+        </p>
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          onClick={onClear}
+          className="gap-1 text-muted-foreground hover:text-foreground"
+        >
+          <X className="size-3.5" aria-hidden="true" />
+          Fechar busca
+        </Button>
+      </div>
+
+      {searching ? (
+        <div className="rounded-xl border border-border/60 bg-card p-6 text-center text-sm text-muted-foreground">
+          Pesquisando usuários...
+        </div>
+      ) : results.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-border bg-card/60 p-6 text-center text-sm text-muted-foreground">
+          Nenhum usuário encontrado para esta busca.
+        </div>
+      ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {results.map((user) => {
             const isBusy = busyUserId === user.id;

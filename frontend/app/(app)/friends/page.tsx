@@ -3,13 +3,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { Ban, Inbox, Send, ShieldCheck, Users } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { BlockedUsersList } from "@/components/friends/blocked-users-list";
 import { FriendsList } from "@/components/friends/friends-list";
 import { FriendRequestsList } from "@/components/friends/friend-requests-list";
-import { UserSearchPanel } from "@/components/friends/user-search-panel";
+import {
+  UserSearchBar,
+  UserSearchResults,
+} from "@/components/friends/user-search-panel";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { invalidateOnboarding, useFriendsQuery } from "@/hooks/use-app-queries";
 import { queryKeys } from "@/lib/query-keys";
@@ -28,6 +30,8 @@ export default function FriendsPage() {
   const [received, setReceived] = useState<FriendshipDto[]>([]);
   const [sent, setSent] = useState<FriendshipDto[]>([]);
   const [blocked, setBlocked] = useState<FriendshipDto[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchedQuery, setSearchedQuery] = useState<string | null>(null);
   const [searchResults, setSearchResults] = useState<UserSearchResultDto[]>([]);
   const [loadingBuckets, setLoadingBuckets] = useState(true);
   const [searching, setSearching] = useState(false);
@@ -112,14 +116,28 @@ export default function FriendsPage() {
     };
   }, []);
 
+  function handleSearchQueryChange(value: string) {
+    setSearchQuery(value);
+    if (value.trim().length === 0) {
+      setSearchedQuery(null);
+      setSearchResults([]);
+    }
+  }
+
+  function handleClearSearch() {
+    setSearchQuery("");
+    setSearchedQuery(null);
+    setSearchResults([]);
+  }
+
   async function handleSearch(query: string) {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) return;
     try {
       setSearching(true);
-      const res = await friendshipsService.searchUsers(query, 1, 20);
+      setSearchedQuery(trimmed);
+      const res = await friendshipsService.searchUsers(trimmed, 1, 20);
       setSearchResults(res.items);
-      if (res.items.length === 0) {
-        toast("Nenhum usuário encontrado para esta busca.");
-      }
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Erro ao buscar usuários.");
     } finally {
@@ -243,110 +261,72 @@ export default function FriendsPage() {
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Card className="border-emerald-500/25 bg-emerald-500/[0.04]">
-            <CardContent className="flex items-center justify-between p-4">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">Amigos ativos</p>
-                <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
-                  {friends.length}
-                </p>
-              </div>
-              <div className="flex size-10 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                <Users className="size-5" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-amber-500/25 bg-amber-500/[0.04]">
-            <CardContent className="flex items-center justify-between p-4">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">Convites recebidos</p>
-                <p className="mt-1 text-2xl font-bold tabular-nums text-amber-700 dark:text-amber-400">
-                  {received.length}
-                </p>
-              </div>
-              <div className="flex size-10 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                <Inbox className="size-5" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-sky-500/25 bg-sky-500/[0.04]">
-            <CardContent className="flex items-center justify-between p-4">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">Convites enviados</p>
-                <p className="mt-1 text-2xl font-bold tabular-nums text-sky-700 dark:text-sky-400">
-                  {sent.length}
-                </p>
-              </div>
-              <div className="flex size-10 items-center justify-center rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-400">
-                <Send className="size-5" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-red-500/25 bg-red-500/[0.04]">
-            <CardContent className="flex items-center justify-between p-4">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">Bloqueados</p>
-                <p className="mt-1 text-2xl font-bold tabular-nums text-red-700 dark:text-red-400">
-                  {blocked.length}
-                </p>
-              </div>
-              <div className="flex size-10 items-center justify-center rounded-lg bg-red-500/15 text-red-600 dark:text-red-400">
-                <Ban className="size-5" />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
         <Tabs defaultValue="friends" className="min-w-0 space-y-4">
-          <TabsList className="w-full justify-start sm:w-fit">
-            <TabsTrigger value="friends" className="gap-2">
-              Meus Amigos
-              <Badge
-                variant="outline"
-                className="h-5 border-emerald-500/30 bg-emerald-500/15 px-1.5 text-xs text-emerald-700 dark:text-emerald-400"
-              >
-                {friends.length}
-              </Badge>
-            </TabsTrigger>
-            <TabsTrigger value="received" className="gap-2">
-              Recebidos
-              {received.length > 0 && (
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <TabsList className="w-full justify-start sm:w-fit">
+              <TabsTrigger value="friends" className="gap-2">
+                Meus Amigos
                 <Badge
                   variant="outline"
-                  className="h-5 border-amber-500/30 bg-amber-500/15 px-1.5 text-xs text-amber-700 dark:text-amber-400"
+                  className="h-5 border-emerald-500/30 bg-emerald-500/15 px-1.5 text-xs text-emerald-700 dark:text-emerald-400"
                 >
-                  {received.length}
+                  {friends.length}
                 </Badge>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="sent" className="gap-2">
-              Enviados
-              {sent.length > 0 && (
-                <Badge
-                  variant="outline"
-                  className="h-5 border-sky-500/30 bg-sky-500/15 px-1.5 text-xs text-sky-700 dark:text-sky-400"
-                >
-                  {sent.length}
-                </Badge>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="blocked" className="gap-2">
-              Bloqueados
-              {blocked.length > 0 && (
-                <Badge
-                  variant="outline"
-                  className="h-5 border-red-500/30 bg-red-500/15 px-1.5 text-xs text-red-700 dark:text-red-400"
-                >
-                  {blocked.length}
-                </Badge>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="search">Buscar Usuários</TabsTrigger>
-          </TabsList>
+              </TabsTrigger>
+              <TabsTrigger value="received" className="gap-2">
+                Recebidos
+                {received.length > 0 && (
+                  <Badge
+                    variant="outline"
+                    className="h-5 border-amber-500/30 bg-amber-500/15 px-1.5 text-xs text-amber-700 dark:text-amber-400"
+                  >
+                    {received.length}
+                  </Badge>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="sent" className="gap-2">
+                Enviados
+                {sent.length > 0 && (
+                  <Badge
+                    variant="outline"
+                    className="h-5 border-sky-500/30 bg-sky-500/15 px-1.5 text-xs text-sky-700 dark:text-sky-400"
+                  >
+                    {sent.length}
+                  </Badge>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="blocked" className="gap-2">
+                Bloqueados
+                {blocked.length > 0 && (
+                  <Badge
+                    variant="outline"
+                    className="h-5 border-red-500/30 bg-red-500/15 px-1.5 text-xs text-red-700 dark:text-red-400"
+                  >
+                    {blocked.length}
+                  </Badge>
+                )}
+              </TabsTrigger>
+            </TabsList>
+
+            <UserSearchBar
+              query={searchQuery}
+              searching={searching}
+              onQueryChange={handleSearchQueryChange}
+              onSearch={handleSearch}
+              onClear={handleClearSearch}
+            />
+          </div>
+
+          {searchedQuery !== null ? (
+            <UserSearchResults
+              searchedQuery={searchedQuery}
+              results={searchResults}
+              searching={searching}
+              busyUserId={busyId}
+              onSendRequest={handleSendRequest}
+              onClear={handleClearSearch}
+            />
+          ) : null}
 
           {loading ? (
             <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">
@@ -387,16 +367,6 @@ export default function FriendsPage() {
                   blocked={blocked}
                   busyId={busyId}
                   onUnblock={handleUnblock}
-                />
-              </TabsContent>
-
-              <TabsContent value="search">
-                <UserSearchPanel
-                  results={searchResults}
-                  searching={searching}
-                  busyUserId={busyId}
-                  onSearch={handleSearch}
-                  onSendRequest={handleSendRequest}
                 />
               </TabsContent>
             </>
