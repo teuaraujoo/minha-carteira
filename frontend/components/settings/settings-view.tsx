@@ -429,8 +429,17 @@ export function SettingsView() {
 
           {/* 3. Segurança e Acesso */}
           <Card size="sm">
-            <CardHeader>
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
               <CardTitle>Segurança e Acesso</CardTitle>
+              {profile.authProviders?.includes("GOOGLE") && (
+                <Badge variant="secondary" className="gap-1.5 font-medium">
+                  <Check
+                    className="size-3.5 text-emerald-600 dark:text-emerald-400"
+                    aria-hidden="true"
+                  />
+                  Conectado com Google
+                </Badge>
+              )}
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
@@ -449,7 +458,9 @@ export function SettingsView() {
                   ) : (
                     <>
                       <KeyRound className="size-4" aria-hidden="true" />
-                      Enviar link para redefinir senha
+                      {profile.hasPassword === false
+                        ? "Enviar link para definir senha"
+                        : "Enviar link para redefinir senha"}
                     </>
                   )}
                 </Button>

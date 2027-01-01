@@ -41,33 +41,42 @@ import {
   savePendingAuthEmail,
   usePendingAuthEmail,
 } from "@/lib/auth-onboarding-storage";
+import { clearAppQueryCache } from "@/lib/query-client";
 import { ApiClientError } from "@/services/api-client";
-import { authService } from "@/services/auth.service";
+import { authService, type OAuthProvider } from "@/services/auth.service";
 import { cn } from "@/lib/utils";
 
 const STEP_COUNT = 2;
 
-const registerFormSchema = z
-  .object({
-    name: z
-      .string()
-      .trim()
-      .min(5, "Informe seu nome completo (mínimo de 5 caracteres)."),
-    username: z
-      .string()
-      .trim()
-      .min(5, "Nome de usuário deve ter pelo menos 5 caracteres.")
-      .refine(
-        (value) => !value.includes("@"),
-        "Nome de usuário não pode conter @.",
-      ),
-    phone: z
-      .string()
-      .trim()
-      .refine(
-        (value) => /^\d{2}9\d{8}$/.test(value.replace(/\D/g, "")),
-        "Informe um celular brasileiro válido com DDD e 9 dígitos.",
-      ),
+const baseRegisterFieldsSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(5, "Informe seu nome completo (mínimo de 5 caracteres)."),
+  username: z
+    .string()
+    .trim()
+    .min(5, "Nome de usuário deve ter pelo menos 5 caracteres.")
+    .refine(
+      (value) => !value.includes("@"),
+      "Nome de usuário não pode conter @.",
+    ),
+  phone: z
+    .string()
+    .trim()
+    .refine(
+      (value) => /^\d{2}9\d{8}$/.test(value.replace(/\D/g, "")),
+      "Informe um celular brasileiro válido com DDD e 9 dígitos.",
+    ),
+});
+
+const oauthRegisterFormSchema = baseRegisterFieldsSchema.extend({
+  password: z.string(),
+  passwordConfirmation: z.string(),
+});
+
+const registerFormSchema = baseRegisterFieldsSchema
+  .extend({
     password: z
       .string()
       .min(8, "A senha deve possuir pelo menos 8 caracteres."),
@@ -86,7 +95,7 @@ export type SmokeRegisterPayload = {
   username: string;
   phone: string;
   email?: string;
-  password: string;
+  password?: string;
   name: string;
 };
 
@@ -126,37 +135,12 @@ export function SmokeRegister({
     useState(false);
   const [busy, setBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [oauthProvider, setOauthProvider] = useState<OAuthProvider | null>(null);
+  const [verifiedOnboardingEmail, setVerifiedOnboardingEmail] = useState<string | null>(null);
   const reduce = useReducedMotion();
   const dark = theme === "dark";
   const persistedEmail = usePendingAuthEmail();
-
-  useEffect(() => {
-    const trimmed = initialEmail.trim();
-    if (trimmed) {
-      savePendingAuthEmail(trimmed);
-      return;
-    }
-    if (persistedEmail) return;
-
-    let active = true;
-    authService
-      .getOnboardingStatus()
-      .then((status) => {
-        if (!active) return;
-        if (status.active) {
-          savePendingAuthEmail(status.email);
-        }
-      })
-      .catch(() => {
-        // Ignora falha ao consultar onboarding como fallback.
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [initialEmail, persistedEmail]);
-
-  const resolvedEmail = initialEmail.trim().toLowerCase() || persistedEmail;
+  const isOAuthOnboarding = oauthProvider === "GOOGLE";
 
   const nameId = useId();
   const nameErrorId = useId();
@@ -174,10 +158,15 @@ export function SmokeRegister({
     register,
     trigger,
     clearErrors,
+    getValues,
+    setValue,
     handleSubmit,
     formState: { errors },
   } = useForm<RegisterFormFields>({
-    resolver: zodResolver(registerFormSchema),
+    resolver: (values, context, options) =>
+      zodResolver(
+        isOAuthOnboarding ? oauthRegisterFormSchema : registerFormSchema,
+      )(values, context, options),
     mode: "onSubmit",
     reValidateMode: "onSubmit",
     defaultValues: {
@@ -188,6 +177,44 @@ export function SmokeRegister({
       passwordConfirmation: "",
     },
   });
+
+  useEffect(() => {
+    const trimmed = initialEmail.trim();
+    if (trimmed) {
+      savePendingAuthEmail(trimmed);
+    }
+
+    // Consulta o onboarding mesmo quando initialEmail vier na URL para identificar OAuth Google.
+    let active = true;
+    authService
+      .getOnboardingStatus()
+      .then((status) => {
+        if (!active || !status.active) return;
+
+        savePendingAuthEmail(status.email);
+        setVerifiedOnboardingEmail(status.email);
+
+        if (status.oauthProvider === "GOOGLE") {
+          setOauthProvider("GOOGLE");
+          clearErrors(["password", "passwordConfirmation"]);
+
+          const suggested = status.suggestedName?.trim();
+          if (suggested && !getValues("name").trim()) {
+            setValue("name", suggested, { shouldDirty: false });
+          }
+        }
+      })
+      .catch(() => {
+        // Ignora falha ao consultar onboarding como fallback.
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [initialEmail, clearErrors, getValues, setValue]);
+
+  const resolvedEmail =
+    verifiedOnboardingEmail || initialEmail.trim().toLowerCase() || persistedEmail;
 
   const handleNextStep = async () => {
     setStatusMessage(null);
@@ -209,7 +236,7 @@ export function SmokeRegister({
         username: values.username.trim().toLowerCase(),
         phone: `+55${values.phone.replace(/\D/g, "")}`,
         email: resolvedEmail || undefined,
-        password: values.password,
+        ...(isOAuthOnboarding ? {} : { password: values.password }),
       };
 
       if (onSubmit) {
@@ -229,10 +256,11 @@ export function SmokeRegister({
         username: payload.username,
         email: payload.email,
         phone: payload.phone,
-        password: payload.password,
+        ...(isOAuthOnboarding ? {} : { password: payload.password }),
       });
 
       clearPendingAuthSession();
+      clearAppQueryCache();
       router.replace("/");
     } catch (error) {
       setStatusMessage(
@@ -280,29 +308,31 @@ export function SmokeRegister({
           <span className="hidden sm:inline">{brand}</span>
         </Link>
 
-        <div
-          role="progressbar"
-          aria-label="Progresso do cadastro"
-          aria-valuemin={1}
-          aria-valuemax={STEP_COUNT}
-          aria-valuenow={step}
-          className="flex items-center gap-2"
-        >
-          {[1, 2].map((index) => {
-            const active = index === step;
-            return (
-              <span
-                key={index}
-                className={cn(
-                  "h-1.5 rounded-full transition-all duration-300",
-                  active
-                    ? "w-7 bg-[var(--accent)]"
-                    : "w-1.5 bg-[var(--muted)]/35",
-                )}
-              />
-            );
-          })}
-        </div>
+        {!isOAuthOnboarding && (
+          <div
+            role="progressbar"
+            aria-label="Progresso do cadastro"
+            aria-valuemin={1}
+            aria-valuemax={STEP_COUNT}
+            aria-valuenow={step}
+            className="flex items-center gap-2"
+          >
+            {[1, 2].map((index) => {
+              const active = index === step;
+              return (
+                <span
+                  key={index}
+                  className={cn(
+                    "h-1.5 rounded-full transition-all duration-300",
+                    active
+                      ? "w-7 bg-[var(--accent)]"
+                      : "w-1.5 bg-[var(--muted)]/35",
+                  )}
+                />
+              );
+            })}
+          </div>
+        )}
 
         <ThemeSwitch
           theme={theme}
@@ -333,20 +363,31 @@ export function SmokeRegister({
 
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
-              key={`heading-${step}`}
+              key={`heading-${step}-${isOAuthOnboarding ? "oauth" : "default"}`}
               initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
               transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
               className="text-center"
             >
+              {isOAuthOnboarding && (
+                <span className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--field)] px-3 py-1 text-[12px] font-medium text-[var(--ink)]">
+                  <span
+                    className="size-2 rounded-full bg-emerald-500"
+                    aria-hidden="true"
+                  />
+                  Continuando com Google
+                </span>
+              )}
               <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.035em] sm:text-[30px]">
-                {step === 1 ? "Dados pessoais" : "Dados de acesso"}
+                {step === 1 || isOAuthOnboarding ? "Dados pessoais" : "Dados de acesso"}
               </h1>
               <p className="mt-2 text-[14px] text-[var(--muted)]">
-                {step === 1
-                  ? "Para iniciar, precisamos de alguns dados do proprietário da conta."
-                  : "Crie uma senha segura para concluir o cadastro da sua conta."}
+                {isOAuthOnboarding
+                  ? "Confirme seus dados básicos para concluir seu cadastro com o Google."
+                  : step === 1
+                    ? "Para iniciar, precisamos de alguns dados do proprietário da conta."
+                    : "Crie uma senha segura para concluir o cadastro da sua conta."}
               </p>
             </motion.div>
           </AnimatePresence>
@@ -354,12 +395,14 @@ export function SmokeRegister({
           <form
             id="smoke-register-form"
             onSubmit={(event) => {
-              if (step === 1) {
+              if (step === 1 && !isOAuthOnboarding) {
                 event.preventDefault();
                 void handleNextStep();
                 return;
               }
-              setStep2Submitted(true);
+              if (!isOAuthOnboarding) {
+                setStep2Submitted(true);
+              }
               void submitForm(event);
             }}
             noValidate
@@ -490,6 +533,19 @@ export function SmokeRegister({
                       conta para futuras integrações como o Telegram.
                     </p>
                   </div>
+
+                  {isOAuthOnboarding && statusMessage && (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2 rounded-[14px] border border-[var(--error)]/40 bg-[color-mix(in_oklab,var(--error)_10%,transparent)] px-3.5 py-2.5 text-[13px] leading-snug text-[var(--error)]"
+                    >
+                      <AlertCircle
+                        className="mt-0.5 size-4 shrink-0 text-[var(--error)]"
+                        aria-hidden="true"
+                      />
+                      <span>{statusMessage}</span>
+                    </div>
+                  )}
                 </motion.div>
               ) : (
                 <motion.div
@@ -558,7 +614,24 @@ export function SmokeRegister({
         }}
       >
         <div className="mx-auto flex w-full max-w-[360px] flex-col items-center gap-3">
-          {step === 1 ? (
+          {isOAuthOnboarding ? (
+            <button
+              key="oauth-submit"
+              type="submit"
+              form="smoke-register-form"
+              disabled={busy}
+              className={AUTH_PRIMARY_BUTTON_CLASS}
+            >
+              {busy ? (
+                <LoaderCircle className="size-[18px] animate-spin" />
+              ) : (
+                <>
+                  <span>Concluir cadastro</span>
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </>
+              )}
+            </button>
+          ) : step === 1 ? (
             <button
               key="step-1-continue"
               type="button"
@@ -587,7 +660,7 @@ export function SmokeRegister({
             </button>
           )}
 
-          {step === 2 ? (
+          {step === 2 && !isOAuthOnboarding ? (
             <button
               type="button"
               disabled={busy}
