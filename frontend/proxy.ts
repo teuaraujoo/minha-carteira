@@ -11,6 +11,7 @@ export const PUBLIC_ROUTES: readonly string[] = [
   "/privacy",
   "/offline",
   "/pwa-loading.html",
+  "/google064e67978abdb7fd.html",
 ];
 
 const AUTH_ENTRY_ROUTES = new Set(["/login", "/login/mfa", "/register"]);
@@ -450,6 +451,6 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     "/api/v1/:path*",
-    "/((?!api/|_next/static|_next/image|favicon.ico|icon.png|logo.png|logo-white.png|manifest\\.webmanifest|sw\\.js|pwa-loading\\.html|apple-icon\\.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|webmanifest)$).*)",
+    "/((?!api/|_next/static|_next/image|favicon.ico|icon.png|logo.png|logo-white.png|manifest\\.webmanifest|sw\\.js|pwa-loading\\.html|google064e67978abdb7fd\\.html|apple-icon\\.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|webmanifest)$).*)",
   ],
 };
