@@ -245,30 +245,16 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
         </span>
 
-        {currentUser ? (
-          <span className="flex min-w-0 flex-col text-left">
-            <span
-              className={cn(
-                "truncate text-sm leading-tight font-semibold text-foreground",
-                isMobile
-                  ? "max-w-[180px] sm:max-w-[240px]"
-                  : "max-w-[150px] lg:max-w-[200px]",
-              )}
-            >
-              {currentUser.name}
-            </span>
-            {currentUser.username ? (
-              <span
-                className={cn(
-                  "truncate text-[11px] leading-tight text-muted-foreground",
-                  isMobile
-                    ? "max-w-[180px] sm:max-w-[240px]"
-                    : "max-w-[150px] lg:max-w-[200px]",
-                )}
-              >
-                @{currentUser.username}
-              </span>
-            ) : null}
+        {currentUser?.username ? (
+          <span
+            className={cn(
+              "truncate text-sm leading-none font-medium text-foreground",
+              isMobile
+                ? "max-w-[180px] sm:max-w-[240px]"
+                : "max-w-[150px] lg:max-w-[200px]",
+            )}
+          >
+            @{currentUser.username}
           </span>
         ) : null}
       </Link>
