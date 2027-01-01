@@ -1195,3 +1195,23 @@ test("Google OAuth respeita política invite_only_enabled (INVITE_ONLY, INVITE_E
     assert.ok(consumedInvite?.usedByUserId);
   });
 });
+
+test("GET /api/v1/auth/access-policy reflete dinamicamente o estado de invite_only_enabled sem cache", async () => {
+  const harnessOff = createOAuthTestHarness({ inviteOnlyEnabled: false });
+  await withHarnessServer(harnessOff, async (baseUrl) => {
+    const offRes = await fetch(`${baseUrl}/api/v1/auth/access-policy`);
+    assert.equal(offRes.status, 200);
+    assert.equal(offRes.headers.get("cache-control"), "no-store, private");
+    const offBody = (await offRes.json()) as { data: { inviteOnlyEnabled: boolean } };
+    assert.deepEqual(offBody.data, { inviteOnlyEnabled: false });
+  });
+
+  const harnessOn = createOAuthTestHarness({ inviteOnlyEnabled: true });
+  await withHarnessServer(harnessOn, async (baseUrl) => {
+    const onRes = await fetch(`${baseUrl}/api/v1/auth/access-policy`);
+    assert.equal(onRes.status, 200);
+    assert.equal(onRes.headers.get("cache-control"), "no-store, private");
+    const onBody = (await onRes.json()) as { data: { inviteOnlyEnabled: boolean } };
+    assert.deepEqual(onBody.data, { inviteOnlyEnabled: true });
+  });
+});
