@@ -32,70 +32,71 @@ export function DashboardSkeleton() {
         ))}
       </div>
 
-      {/* Linha analítica: Fluxo Mensal (8 cols) + Saldo por Conta (4 cols) */}
-      <div className="grid grid-cols-1 gap-6 @[960px]:grid-cols-12">
-        <Card className="@[960px]:col-span-8">
-          <CardHeader className="space-y-2">
-            <SkeletonBar className="h-5 w-36" />
-            <SkeletonBar className="h-4 w-64" />
-          </CardHeader>
-          <CardContent>
-            <SkeletonBar className="h-[240px] w-full rounded-xl sm:h-[270px]" />
-          </CardContent>
-        </Card>
-
-        <Card className="@[960px]:col-span-4">
-          <CardHeader className="space-y-2">
-            <SkeletonBar className="h-5 w-36" />
-            <SkeletonBar className="h-4 w-44" />
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {[0, 1, 2, 3].map((row) => (
-              <div key={row} className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <SkeletonBar className="h-8 w-1.5 rounded-full" />
-                  <div className="space-y-1.5">
-                    <SkeletonBar className="h-4 w-28" />
-                    <SkeletonBar className="h-3 w-20" />
-                  </div>
-                </div>
-                <SkeletonBar className="h-4 w-20" />
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Linha operacional: Orçamentos (6 cols) + Compromissos Pendentes (6 cols) */}
-      <div className="grid grid-cols-1 gap-6 @[960px]:grid-cols-12">
-        {[0, 1].map((col) => (
-          <Card key={col} className="@[960px]:col-span-6">
+      {/* Grade principal em duas colunas independentes (estilo Bento) */}
+      <div className="grid grid-cols-1 items-start gap-6 @[960px]:grid-cols-12">
+        {/* Coluna esquerda (8 cols): Fluxo Mensal + Últimas Movimentações */}
+        <div className="min-w-0 space-y-6 @[960px]:col-span-8">
+          <Card>
             <CardHeader className="space-y-2">
-              <SkeletonBar className="h-5 w-44" />
-              <SkeletonBar className="h-4 w-56" />
+              <SkeletonBar className="h-5 w-36" />
+              <SkeletonBar className="h-4 w-64" />
+            </CardHeader>
+            <CardContent>
+              <SkeletonBar className="h-[240px] w-full rounded-xl sm:h-[270px]" />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="space-y-2">
+              <SkeletonBar className="h-5 w-48" />
+              <SkeletonBar className="h-4 w-64" />
             </CardHeader>
             <CardContent className="space-y-3">
-              <SkeletonBar className="h-12 w-full rounded-xl" />
-              {[0, 1, 2].map((row) => (
-                <SkeletonBar key={row} className="h-10 w-full rounded-lg" />
+              {[0, 1, 2, 3].map((row) => (
+                <SkeletonBar key={row} className="h-11 w-full rounded-lg" />
               ))}
             </CardContent>
           </Card>
-        ))}
-      </div>
+        </div>
 
-      {/* Últimas Movimentações */}
-      <Card>
-        <CardHeader className="space-y-2">
-          <SkeletonBar className="h-5 w-48" />
-          <SkeletonBar className="h-4 w-64" />
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {[0, 1, 2, 3].map((row) => (
-            <SkeletonBar key={row} className="h-11 w-full rounded-lg" />
+        {/* Coluna direita (4 cols): Saldo por Conta + Orçamentos + Compromissos Pendentes */}
+        <div className="min-w-0 space-y-6 @[960px]:col-span-4">
+          <Card>
+            <CardHeader className="space-y-2">
+              <SkeletonBar className="h-5 w-36" />
+              <SkeletonBar className="h-4 w-44" />
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {[0, 1, 2, 3].map((row) => (
+                <div key={row} className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <SkeletonBar className="h-8 w-1.5 rounded-full" />
+                    <div className="space-y-1.5">
+                      <SkeletonBar className="h-4 w-28" />
+                      <SkeletonBar className="h-3 w-20" />
+                    </div>
+                  </div>
+                  <SkeletonBar className="h-4 w-20" />
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          {[0, 1].map((cardIndex) => (
+            <Card key={cardIndex}>
+              <CardHeader className="space-y-2">
+                <SkeletonBar className="h-5 w-40" />
+                <SkeletonBar className="h-4 w-48" />
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {[0, 1, 2].map((row) => (
+                  <SkeletonBar key={row} className="h-9 w-full rounded-lg" />
+                ))}
+              </CardContent>
+            </Card>
           ))}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }

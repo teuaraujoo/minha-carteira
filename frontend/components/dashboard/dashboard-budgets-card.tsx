@@ -56,14 +56,14 @@ export function DashboardBudgetsCard({
               "gap-1 text-primary",
             )}
           >
-            Gerenciar orçamentos
+            Gerenciar
             <ArrowRight className="size-3.5" aria-hidden="true" />
           </Link>
         </CardAction>
       </CardHeader>
       <CardContent className="space-y-4">
         {summary.totalBudgets === 0 ? (
-          <div className="flex min-h-[200px] flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/25 p-6 text-center">
+          <div className="flex min-h-[150px] flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/25 p-5 text-center">
             <span className="mb-2 flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
               <ChartPie className="size-5" aria-hidden="true" />
             </span>

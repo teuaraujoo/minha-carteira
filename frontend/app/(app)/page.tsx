@@ -5,8 +5,6 @@ import {
   AlertCircle,
   ChevronLeft,
   ChevronRight,
-  Eye,
-  EyeOff,
   RotateCcw,
 } from "lucide-react";
 
@@ -27,10 +25,7 @@ import { OnboardingChecklistCard } from "@/components/onboarding/onboarding-chec
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useDashboardQuery } from "@/hooks/use-app-queries";
-import {
-  toggleHideValuesPreference,
-  useHideValuesPreference,
-} from "@/lib/formatters";
+import { useHideValuesPreference } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { ApiClientError } from "@/services/api-client";
 
@@ -144,25 +139,6 @@ export default function Home() {
                   Mês atual
                 </Button>
               ) : null}
-
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                aria-label={
-                  hideValues
-                    ? "Exibir valores financeiros"
-                    : "Ocultar valores financeiros"
-                }
-                aria-pressed={hideValues}
-                onClick={toggleHideValuesPreference}
-              >
-                {hideValues ? (
-                  <EyeOff className="size-4" aria-hidden="true" />
-                ) : (
-                  <Eye className="size-4" aria-hidden="true" />
-                )}
-              </Button>
             </div>
           </CardContent>
         </Card>
@@ -208,44 +184,37 @@ export default function Home() {
               hideValues={hideValues}
             />
 
-            {/* 2. Linha Analítica: Fluxo Mensal (8 cols) + Saldo por Conta (4 cols) */}
-            <div className="grid grid-cols-1 gap-6 @[960px]:grid-cols-12">
-              <div className="min-w-0 @[960px]:col-span-8">
+            {/* 2. Grade principal em duas colunas independentes no desktop (estilo Bento) */}
+            <div className="grid grid-cols-1 items-start gap-6 @[960px]:grid-cols-12">
+              {/* Coluna esquerda (8 cols): Fluxo Mensal + Últimas Movimentações */}
+              <div className="min-w-0 space-y-6 @[960px]:col-span-8">
                 <DashboardMonthlyFlowChart
                   monthlyFlow={dashboard.monthlyFlow}
                   monthlyResult={dashboard.summary.monthlyResult}
                   hideValues={hideValues}
                 />
+                <DashboardRecentTransactionsCard
+                  transactions={dashboard.recentTransactions}
+                  hideValues={hideValues}
+                />
               </div>
-              <div className="min-w-0 @[960px]:col-span-4">
+
+              {/* Coluna direita (4 cols): Saldo por Conta + Orçamentos do Mês + Compromissos Pendentes */}
+              <div className="min-w-0 space-y-6 @[960px]:col-span-4">
                 <DashboardAccountsCard
                   accounts={dashboard.accounts}
                   hideValues={hideValues}
                 />
-              </div>
-            </div>
-
-            {/* 3. Linha Operacional: Orçamentos do Mês (6 cols) + Compromissos Pendentes (6 cols) */}
-            <div className="grid grid-cols-1 gap-6 @[960px]:grid-cols-12">
-              <div className="min-w-0 @[960px]:col-span-6">
                 <DashboardBudgetsCard
                   budgets={dashboard.budgets}
                   hideValues={hideValues}
                 />
-              </div>
-              <div className="min-w-0 @[960px]:col-span-6">
                 <DashboardPendingCard
                   pending={dashboard.pendingTransactions}
                   hideValues={hideValues}
                 />
               </div>
             </div>
-
-            {/* 4. Últimas Movimentações */}
-            <DashboardRecentTransactionsCard
-              transactions={dashboard.recentTransactions}
-              hideValues={hideValues}
-            />
           </div>
         ) : null}
     </section>
