@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { User } from "../../src/modules/users/domain/entities/users.entity.js";
+import { User, type NewUserProps } from "../../src/modules/users/domain/entities/users.entity.js";
 import { AppError, ErrorCode } from "../../src/shared/presentation/http/app-error.js";
 import type { RegisterUserInput } from "../../src/modules/users/application/dto/register-user.dto.js";
 import { UserService } from "../../src/modules/users/application/services/users.service.js";
@@ -9,10 +9,27 @@ import { createUsersRepositoryDouble } from "./users-repository.double.js";
 import type { PrismaClient } from "../../generated/prisma/client.js";
 
 const createdAt = new Date("2026-05-10T12:00:00.000Z");
-const storage = { upload: async () => undefined, delete: async () => undefined, getPresignedUrl: async () => "", getActiveFileUrl: async () => null, replaceFileContent: async () => ({ file: {} as never, url: "", expiresAt: createdAt }) } satisfies StorageOperations;
-function service(repository: ReturnType<typeof createUsersRepositoryDouble>, passwordHasher: { hash(password: string): Promise<string>; compare(password: string, hash: string): Promise<boolean> }, id = "generated-user-id") {
-  return new UserService(repository, storage, { debug() { }, info() { }, warn() { }, error() { }, fatal() { }, async close() { } }, passwordHasher, { generate: () => id }, { now: () => new Date(createdAt.getTime()) }, {} as PrismaClient);
+const storage = {
+  upload: async () => undefined,
+  delete: async () => undefined,
+  getPresignedUrl: async () => "",
+  getActiveFileUrl: async () => null,
+  replaceFileContent: async () => ({ file: {} as never, url: "", expiresAt: createdAt }),
+} satisfies StorageOperations;
+
+function service(
+  repository: ReturnType<typeof createUsersRepositoryDouble>,
+  passwordHasher: { hash(password: string): Promise<string>; compare(password: string, hash: string): Promise<boolean> },
+) {
+  return new UserService(
+    repository,
+    storage,
+    { debug() { }, info() { }, warn() { }, error() { }, fatal() { }, async close() { } },
+    passwordHasher,
+    {} as PrismaClient,
+  );
 }
+
 const validInput: RegisterUserInput = {
   username: " NewUser ",
   name: " New User ",
@@ -26,20 +43,22 @@ function existingUser(overrides: Partial<{
   email: string;
   phone: string;
 }> = {}): User {
-  return User.create({
+  return new User({
     id: "existing-user",
-    username: overrides.username ?? "existing-user",
-    name: "Existing User",
-    email: overrides.email ?? "existing@example.com",
-    phone: overrides.phone ?? "+5585999999999",
-    passwordHash: "existing-hash",
-    createdAt,
+    ...User.prepareCreation({
+      username: overrides.username ?? "existing-user",
+      name: "Existing User",
+      email: overrides.email ?? "existing@example.com",
+      phone: overrides.phone ?? "+5585999999999",
+      passwordHash: "existing-hash",
+      createdAt,
+    }),
   });
 }
 
 test("registers a normalized active USER and returns no password hash", async () => {
   let hashedPassword: string | undefined;
-  let savedUser: User | undefined;
+  let createdProps: NewUserProps | undefined;
   const userService = service(
     createUsersRepositoryDouble({
       async findByEmail(email) {
@@ -50,8 +69,13 @@ test("registers a normalized active USER and returns no password hash", async ()
         assert.equal(username, "newuser");
         return null;
       },
-      async save(user) {
-        savedUser = user;
+      async findByPhone(phone) {
+        assert.equal(phone, "+5585999999999");
+        return null;
+      },
+      async create(data) {
+        createdProps = data;
+        return new User({ id: "generated-user-id", ...data });
       },
     }),
     {
@@ -61,30 +85,28 @@ test("registers a normalized active USER and returns no password hash", async ()
       },
       async compare() { return false; },
     },
-    "generated-user-id",
   );
 
   const result = await userService.registerUser(validInput);
 
   assert.equal(hashedPassword, validInput.password);
-  assert.equal(savedUser?.id, "generated-user-id");
-  assert.equal(savedUser?.username, "newuser");
-  assert.equal(savedUser?.name, "New User");
-  assert.equal(savedUser?.email, "new@example.com");
-  assert.equal(savedUser?.passwordHash, "bcrypt-hash");
-  assert.equal(savedUser?.role, "USER");
-  assert.equal(savedUser?.status, "ACTIVE");
-  assert.equal(savedUser?.inactivatedAt, null);
-  assert.equal(savedUser?.createdAt.getTime(), createdAt.getTime());
+  assert.equal(createdProps?.username, "newuser");
+  assert.equal(createdProps?.name, "New User");
+  assert.equal(createdProps?.email, "new@example.com");
+  assert.equal(createdProps?.passwordHash, "bcrypt-hash");
+  assert.equal(createdProps?.role, "USER");
+  assert.equal(createdProps?.status, "ACTIVE");
+  assert.equal(createdProps?.inactivatedAt, null);
+  assert.ok(createdProps?.createdAt instanceof Date);
   assert.equal(result.id, "generated-user-id");
   assert.equal("passwordHash" in result, false);
   assert.equal("password" in result, false);
 });
 
-test("rejects normalized duplicate email or username before hashing", async () => {
-  for (const duplicate of ["email", "username"] as const) {
+test("rejects normalized duplicate email, username, or phone before hashing", async () => {
+  for (const duplicate of ["email", "username", "phone"] as const) {
     let hashCalls = 0;
-    let saveCalls = 0;
+    let createCalls = 0;
     const userService = service(
       createUsersRepositoryDouble({
         findByEmail: async (email) => duplicate === "email" && email === "new@example.com"
@@ -93,63 +115,53 @@ test("rejects normalized duplicate email or username before hashing", async () =
         findByUsername: async (username) => duplicate === "username" && username === "newuser"
           ? existingUser({ username: "newuser" })
           : null,
-        save: async () => { saveCalls++; },
+        findByPhone: async (phone) => duplicate === "phone" && phone === "+5585999999999"
+          ? existingUser({ phone: "+5585999999999" })
+          : null,
+        create: async (data) => {
+          createCalls++;
+          return new User({ id: "unused-id", ...data });
+        },
       }),
       {
         async hash() { hashCalls++; return "unused-hash"; },
         async compare() { return false; },
       },
-      "unused-id",
     );
 
-    await assert.rejects(userService.registerUser(validInput), (error: unknown) => error instanceof AppError && error.status === 409 && error.code === ErrorCode.CONFLICT);
+    await assert.rejects(
+      userService.registerUser(validInput),
+      (error: unknown) => error instanceof AppError && error.status === 409 && error.code === ErrorCode.CONFLICT,
+    );
     assert.equal(hashCalls, 0);
-    assert.equal(saveCalls, 0);
+    assert.equal(createCalls, 0);
   }
 });
 
 test("surfaces a persistence identity conflict to protect against registration races", async () => {
   const conflict = new AppError({ status: 409, code: ErrorCode.CONFLICT, message: "Conflito persistido." });
-  const userService = service(createUsersRepositoryDouble({ save: async () => { throw conflict; } }),
-    { async hash() { return "bcrypt-hash"; }, async compare() { return false; } },
-    "generated-user-id",
-  );
-
-  await assert.rejects(userService.registerUser(validInput), error => error === conflict);
-});
-
-test("allows distinct users to share the same phone number", async () => {
-  let saveCalls = 0;
   const userService = service(
-    createUsersRepositoryDouble({
-      findByEmail: async () => null,
-      findByUsername: async () => null,
-      save: async () => { saveCalls++; },
-    }),
+    createUsersRepositoryDouble({ create: async () => { throw conflict; } }),
     { async hash() { return "bcrypt-hash"; }, async compare() { return false; } },
-    "another-user-id",
   );
 
-  const result = await userService.registerUser({
-    ...validInput,
-    username: "another-user",
-    email: "another@example.com",
-  });
-
-  assert.equal(result.phone, validInput.phone);
-  assert.equal(saveCalls, 1);
+  await assert.rejects(userService.registerUser(validInput), (error) => error === conflict);
 });
 
 test("does not persist when the password hasher returns an empty hash", async () => {
-  let saveCalls = 0;
+  let createCalls = 0;
   const userService = service(
-    createUsersRepositoryDouble({ save: async () => { saveCalls++; } }),
+    createUsersRepositoryDouble({
+      create: async (data) => {
+        createCalls++;
+        return new User({ id: "generated-user-id", ...data });
+      },
+    }),
     { async hash() { return ""; }, async compare() { return false; } },
-    "generated-user-id",
   );
 
   await assert.rejects(userService.registerUser(validInput), {
     message: "O hash da senha é obrigatório.",
   });
-  assert.equal(saveCalls, 0);
+  assert.equal(createCalls, 0);
 });

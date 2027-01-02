@@ -30,14 +30,16 @@ function repository(profile: User | null) {
 }
 
 function createProfile(): User {
-  return User.create({
+  return new User({
     id: userId,
-    username: "profile-user",
-    name: "Profile User",
-    email: "profile@example.com",
-    phone: "+5585999999999",
-    passwordHash: "hash",
-    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    ...User.prepareCreation({
+      username: "profile-user",
+      name: "Profile User",
+      email: "profile@example.com",
+      phone: "+5585999999999",
+      passwordHash: "hash",
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    }),
   });
 }
 

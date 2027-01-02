@@ -1,25 +1,57 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Router } from "express";
-import { noopLogger } from "../../src/shared/application/logging/app-logger.js";
 import type { AddressInfo } from "node:net";
-import type { AuthUser, RegisterUserInput, UsersAuthGateway, UsersRegistrationGateway } from "../../src/modules/users/index.js";
+import { noopLogger } from "../../src/shared/application/logging/app-logger.js";
+import type { AuthUser, RegisterUserInput } from "../../src/modules/users/index.js";
+import type { UserService } from "../../src/modules/users/application/services/users.service.js";
 import { UserStatus, UserRoles } from "../../src/modules/users/domain/enums/users.enums.js";
-import type { JwtProvider, TokenHasher, VerifiedToken } from "../../src/modules/auth/application/contracts/auth.contracts.js";
+import type {
+  JwtProvider,
+  TokenHasher,
+  VerifiedOnboardingToken,
+  VerifiedToken,
+} from "../../src/modules/auth/application/contracts/auth.contracts.js";
+import type { AuthService } from "../../src/modules/auth/application/services/auth.service.js";
 import type { IRefreshTokenRepository } from "../../src/modules/auth/domain/interfaces/refresh-tokens-repository.interface.js";
 import { RefreshToken } from "../../src/modules/auth/domain/entities/refresh-token.entity.js";
 import { ACCESS_TOKEN_TTL_MS, REFRESH_TOKEN_TTL_MS } from "../../src/modules/auth/domain/constants/auth.constants.js";
-import { createAuthRouter, type AuthRoutesDependencies } from "../../src/modules/auth/presentation/routes/auth.routes.js";
+import { createAuthRouter } from "../../src/modules/auth/presentation/routes/auth.routes.js";
 import { AUTH_COOKIE_NAMES, AUTH_COOKIE_PATHS } from "../../src/modules/auth/presentation/security/auth-cookies.js";
 import { createApp } from "../../src/app/app.js";
 
 const origin = "https://carteira.example";
 const now = new Date("2026-10-17T12:00:00.000Z");
 
-async function withServer(run: (baseUrl: string) => Promise<void>, overrides: Partial<AuthRoutesDependencies> = {}): Promise<void> {
-  const dependencies = createDependencies(overrides);
-  const app = createApp({ authRouter: createAuthRouter(dependencies), usersRouter: Router(), logger: noopLogger, allowedOrigins: [origin] });
-  const server = app.listen(0);
+interface TestAuthRouterDeps {
+  authService: Partial<AuthService>;
+  tokenHasher: TokenHasher;
+  jwtProvider: JwtProvider;
+  userService: Partial<UserService>;
+  refreshTokenRepository: IRefreshTokenRepository;
+  allowedOrigins: string[];
+}
+
+async function withServer(
+  run: (baseUrl: string) => Promise<void>,
+  overrides: Partial<TestAuthRouterDeps> = {},
+): Promise<void> {
+  const deps = createDependencies(overrides);
+  const authRouter = createAuthRouter(
+    deps.authService as AuthService,
+    deps.tokenHasher,
+    deps.jwtProvider,
+    deps.userService as UserService,
+    deps.refreshTokenRepository,
+    deps.allowedOrigins,
+  );
+  const app = createApp({
+    authRouter,
+    usersRouter: Router(),
+    logger: noopLogger,
+    allowedOrigins: deps.allowedOrigins,
+  });
+  const server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address() as AddressInfo;
   try {
@@ -29,7 +61,31 @@ async function withServer(run: (baseUrl: string) => Promise<void>, overrides: Pa
   }
 }
 
-function createDependencies(overrides: Partial<AuthRoutesDependencies> = {}): AuthRoutesDependencies {
+function verified(type: VerifiedToken["type"]): VerifiedToken {
+  return {
+    userId: "user-1",
+    sessionId: "session-1",
+    tokenId: "token-1",
+    type,
+    issuer: "minha-carteira-api",
+    issuedAt: now,
+    expiresAt: new Date(now.getTime() + ACCESS_TOKEN_TTL_MS),
+  };
+}
+
+function verifiedOnboarding(email = "teco@example.com"): VerifiedOnboardingToken {
+  return {
+    email,
+    challengeId: "challenge-onb-1",
+    tokenId: "token-onb-1",
+    type: "onboarding",
+    issuer: "minha-carteira-api",
+    issuedAt: now,
+    expiresAt: new Date(now.getTime() + ACCESS_TOKEN_TTL_MS),
+  };
+}
+
+function createDependencies(overrides: Partial<TestAuthRouterDeps> = {}): TestAuthRouterDeps {
   const user: AuthUser = {
     id: "user-1",
     role: UserRoles.USER,
@@ -53,8 +109,10 @@ function createDependencies(overrides: Partial<AuthRoutesDependencies> = {}): Au
   const jwtProvider: JwtProvider = {
     signAccessToken: async () => "access-next",
     signRefreshToken: async () => "refresh-new",
+    signOnboardingToken: async () => "onboarding-token",
     verifyAccessToken: async () => verified("access"),
     verifyRefreshToken: async () => verified("refresh"),
+    verifyOnboardingToken: async () => verifiedOnboarding(),
   };
   const refreshTokenRepository: IRefreshTokenRepository = {
     save: async () => undefined,
@@ -63,16 +121,14 @@ function createDependencies(overrides: Partial<AuthRoutesDependencies> = {}): Au
     revoke: async () => undefined,
     revokeAllFromUser: async () => undefined,
   };
-  const usersAuthGateway: UsersAuthGateway = {
-    findCredentialsByIdentifier: async () => ({ id: user.id, passwordHash: "password-hash", status: UserStatus.ACTIVE }),
+  const userService: Partial<UserService> = {
+    findCredentialsByIdentifier: async () => ({
+      id: user.id,
+      email: "teco@example.com",
+      passwordHash: "password-hash",
+      status: UserStatus.ACTIVE,
+    }),
     findActiveUserById: async () => user,
-    findActivePasswordResetRecipient: async () => null,
-    findActivePasswordResetRecipientById: async () => null,
-    findInactiveAccountReactivationRecipient: async () => null,
-    reactivateUserById: async () => false,
-    changePasswordHash: async () => undefined,
-  };
-  const usersRegistrationGateway: UsersRegistrationGateway = {
     registerUser: async (input: RegisterUserInput) => ({
       id: "new-user",
       username: input.username,
@@ -91,35 +147,44 @@ function createDependencies(overrides: Partial<AuthRoutesDependencies> = {}): Au
     hash: async () => "hash",
     matches: async (token, hash) => token === "refresh-token" && hash === "hash",
   };
+  const authService: Partial<AuthService> = {
+    login: async () => ({
+      sent: true,
+      challengeId: "challenge-login-1",
+      nextAttemptAt: new Date(now.getTime() + 45_000),
+    }),
+    refresh: async () => ({ accessToken: "access-refreshed" }),
+    logout: async () => undefined,
+    requestPasswordReset: async () => undefined,
+    confirmPasswordReset: async () => undefined,
+    requestAccountReactivation: async () => undefined,
+    confirmAccountReactivation: async () => undefined,
+    registerWithInviteGuard: async (input) => ({
+      id: "new-user",
+      username: input.username,
+      name: input.name,
+      email: input.email,
+      phone: input.phone,
+      role: UserRoles.USER,
+      capabilities: [],
+      status: UserStatus.ACTIVE,
+      createdAt: now,
+      updatedAt: now,
+      inactivatedAt: null,
+    }),
+    issueSessionForUser: async () => ({
+      accessToken: "registered-access-token",
+      refreshToken: "registered-refresh-token",
+    }),
+  };
   return {
-    authService: {
-      login: async () => ({ user, accessToken: "access-token", refreshToken: "refresh-token" }),
-      refresh: async () => ({ accessToken: "access-refreshed" }),
-      logout: async () => undefined,
-      requestPasswordReset: async () => undefined,
-      confirmPasswordReset: async () => undefined,
-      requestAccountReactivation: async () => undefined,
-      confirmAccountReactivation: async () => undefined,
-    },
-    usersRegistrationGateway,
-    jwtProvider,
-    refreshTokenRepository,
-    usersAuthGateway,
+    authService,
     tokenHasher,
-    clock: { now: () => now },
+    jwtProvider,
+    userService,
+    refreshTokenRepository,
     allowedOrigins: [origin],
     ...overrides,
-  };
-}
-
-function verified(type: VerifiedToken["type"]): VerifiedToken {
-  return {
-    userId: "user-1",
-    sessionId: "session-1",
-    tokenId: "token-1",
-    type,
-    issuedAt: now,
-    expiresAt: new Date(now.getTime() + ACCESS_TOKEN_TTL_MS),
   };
 }
 
@@ -147,17 +212,34 @@ test("GET /csrf define cookie seguro e retorna token para header", async () => {
 
 test("solicitação de reset exige CSRF e responde 202 com mensagem neutra", async () => {
   const defaults = createDependencies();
-  let received: { email: string; metadata: { location: { latitude: number; longitude: number } | null; userAgent: string | null; ipAddress: string | null; deviceId: string | null } } | undefined;
-  const authService = {
+  let received: {
+    email: string;
+    metadata: {
+      location: { latitude: number; longitude: number } | null;
+      userAgent: string | null;
+      ipAddress: string | null;
+      deviceId: string | null;
+    };
+  } | undefined;
+  const authService: Partial<AuthService> = {
     ...defaults.authService,
-    requestPasswordReset: async (input: typeof received extends infer T ? Exclude<T, undefined> : never) => { received = input; },
+    requestPasswordReset: async (input) => { received = input; },
   };
   await withServer(async (baseUrl) => {
     const csrf = await issueCsrf(baseUrl);
     const response = await fetch(`${baseUrl}/password-reset`, {
       method: "POST",
-      headers: { Origin: origin, "Content-Type": "application/json", Cookie: csrf.cookie, "X-CSRF-Token": csrf.token, "User-Agent": "Teste HTTP" },
-      body: JSON.stringify({ email: "TECO@example.com", metadata: { location: { latitude: -3.7, longitude: -38.5 }, deviceId: "navegador-1" } }),
+      headers: {
+        Origin: origin,
+        "Content-Type": "application/json",
+        Cookie: csrf.cookie,
+        "X-CSRF-Token": csrf.token,
+        "User-Agent": "Teste HTTP",
+      },
+      body: JSON.stringify({
+        email: "TECO@example.com",
+        metadata: { location: { latitude: -3.7, longitude: -38.5 }, deviceId: "navegador-1" },
+      }),
     });
     assert.equal(response.status, 202);
     assert.match(JSON.stringify(await response.json()), /Se o e-mail estiver cadastrado/);
@@ -172,18 +254,25 @@ test("solicitação de reset exige CSRF e responde 202 com mensagem neutra", asy
 test("confirmação de reset valida os dados, responde 204 e não inicia sessão", async () => {
   const defaults = createDependencies();
   let receivedToken: string | undefined;
-  const authService = {
+  const authService: Partial<AuthService> = {
     ...defaults.authService,
-    confirmPasswordReset: async (input: { token: string }) => { receivedToken = input.token; },
-    requestAccountReactivation: async () => undefined,
-    confirmAccountReactivation: async () => undefined,
+    confirmPasswordReset: async (input) => { receivedToken = input.token; },
   };
   await withServer(async (baseUrl) => {
     const csrf = await issueCsrf(baseUrl);
     const response = await fetch(`${baseUrl}/password-reset/confirm`, {
       method: "POST",
-      headers: { Origin: origin, "Content-Type": "application/json", Cookie: csrf.cookie, "X-CSRF-Token": csrf.token },
-      body: JSON.stringify({ token: "challenge.secret", password: "senha-nova-segura", passwordConfirmation: "senha-nova-segura" }),
+      headers: {
+        Origin: origin,
+        "Content-Type": "application/json",
+        Cookie: csrf.cookie,
+        "X-CSRF-Token": csrf.token,
+      },
+      body: JSON.stringify({
+        token: "challenge.secret",
+        password: "senha-nova-segura",
+        passwordConfirmation: "senha-nova-segura",
+      }),
     });
     assert.equal(response.status, 204);
     assert.equal(receivedToken, "challenge.secret");
@@ -191,7 +280,7 @@ test("confirmação de reset valida os dados, responde 204 e não inicia sessão
   }, { authService });
 });
 
-test("login valida CSRF, define cookies de autenticação e não expõe tokens no JSON", async () => {
+test("login valida CSRF, retorna desafio MFA e não emite cookies de sessão antes do código", async () => {
   await withServer(async (baseUrl) => {
     const csrf = await issueCsrf(baseUrl);
     const response = await fetch(`${baseUrl}/login`, {
@@ -205,18 +294,10 @@ test("login valida CSRF, define cookies de autenticação e não expõe tokens n
       body: JSON.stringify({ identifier: "teco", password: " senha " }),
     });
     assert.equal(response.status, 200);
-    const body = await response.json() as { data: { user: AuthUser } };
-    assert.equal(body.data.user.id, "user-1");
-    assert.equal(JSON.stringify(body).includes("access-token"), false);
-    assert.equal(JSON.stringify(body).includes("refresh-token"), false);
-    const cookies = response.headers.get("set-cookie") ?? "";
-    assert.ok(cookies.includes(`${AUTH_COOKIE_NAMES.access}=access-token`));
-    assert.ok(cookies.includes(`${AUTH_COOKIE_NAMES.refresh}=refresh-token`));
-    assert.ok(cookies.includes("HttpOnly"));
-    assert.ok(cookies.includes("Secure"));
-    assert.ok(cookies.includes("SameSite=None"));
-    assert.ok(cookies.includes(`Path=${AUTH_COOKIE_PATHS.access}`));
-    assert.ok(cookies.includes(`Path=${AUTH_COOKIE_PATHS.refresh}`));
+    const body = await response.json() as { data: { sent: boolean; challengeId: string; nextAttemptAt: string } };
+    assert.equal(body.data.sent, true);
+    assert.equal(body.data.challengeId, "challenge-login-1");
+    assert.equal(response.headers.get("set-cookie"), null);
   });
 });
 
@@ -274,7 +355,11 @@ test("/me retorna apenas contexto autenticado e logout limpa cookies", async () 
   await withServer(async (baseUrl) => {
     const me = await fetch(`${baseUrl}/me`, { headers: { Cookie: `${AUTH_COOKIE_NAMES.access}=access-token` } });
     assert.equal(me.status, 200);
-    assert.deepEqual((await me.json() as { data: unknown }).data, { userId: "user-1", sessionId: "session-1" });
+    assert.deepEqual((await me.json() as { data: unknown }).data, {
+      userId: "user-1",
+      sessionId: "session-1",
+      role: UserRoles.USER,
+    });
 
     const csrf = await issueCsrf(baseUrl);
     const response = await fetch(`${baseUrl}/logout`, {
@@ -297,8 +382,12 @@ test("/me retorna apenas contexto autenticado e logout limpa cookies", async () 
 });
 
 test("logout inválido ainda limpa cookies sem revogar uma sessão desconhecida", async () => {
+  const defaults = createDependencies();
   let revokedSessionId: string | null | undefined;
-  const authService = { login: async () => { throw new Error("Não esperado."); }, refresh: async () => ({ accessToken: "unused" }), logout: async (input: { sessionId: string | null }) => { revokedSessionId = input.sessionId; }, requestPasswordReset: async () => undefined, confirmPasswordReset: async () => undefined, requestAccountReactivation: async () => undefined, confirmAccountReactivation: async () => undefined };
+  const authService: Partial<AuthService> = {
+    ...defaults.authService,
+    logout: async (input) => { revokedSessionId = input.sessionId; },
+  };
   await withServer(async (baseUrl) => {
     const csrf = await issueCsrf(baseUrl);
     const response = await fetch(`${baseUrl}/logout`, {
@@ -318,14 +407,17 @@ test("logout inválido ainda limpa cookies sem revogar uma sessão desconhecida"
 });
 
 test("logout usa refresh válido quando o access token expirou", async () => {
+  const defaults = createDependencies();
   let revokedSessionId: string | null | undefined;
   const jwtProvider: JwtProvider = {
-    signAccessToken: async () => "access-next",
-    signRefreshToken: async () => "refresh-new",
+    ...defaults.jwtProvider,
     verifyAccessToken: async () => { throw new Error("Token expirado."); },
     verifyRefreshToken: async () => verified("refresh"),
   };
-  const authService = { login: async () => { throw new Error("Não esperado."); }, refresh: async () => ({ accessToken: "unused" }), logout: async (input: { sessionId: string | null }) => { revokedSessionId = input.sessionId; }, requestPasswordReset: async () => undefined, confirmPasswordReset: async () => undefined, requestAccountReactivation: async () => undefined, confirmAccountReactivation: async () => undefined };
+  const authService: Partial<AuthService> = {
+    ...defaults.authService,
+    logout: async (input) => { revokedSessionId = input.sessionId; },
+  };
   await withServer(async (baseUrl) => {
     const csrf = await issueCsrf(baseUrl);
     const response = await fetch(`${baseUrl}/logout`, {
@@ -342,6 +434,7 @@ test("logout usa refresh válido quando o access token expirou", async () => {
 });
 
 test("refresh e logout também bloqueiam operações sem CSRF", async () => {
+  const defaults = createDependencies();
   let refreshCalls = 0;
   let logoutCalls = 0;
   await withServer(async (baseUrl) => {
@@ -359,21 +452,19 @@ test("refresh e logout também bloqueiam operações sem CSRF", async () => {
     assert.equal(logoutCalls, 0);
   }, {
     authService: {
-      login: async () => { throw new Error("Não esperado."); },
+      ...defaults.authService,
       refresh: async () => { refreshCalls += 1; return { accessToken: "access" }; },
       logout: async () => { logoutCalls += 1; },
-      requestPasswordReset: async () => undefined,
-      confirmPasswordReset: async () => undefined,
-      requestAccountReactivation: async () => undefined,
-      confirmAccountReactivation: async () => undefined,
     },
   });
 });
 
-test("cadastro delega para users e não cria sessão", async () => {
+test("cadastro com onboarding válido delega registro, inicia sessão e limpa cookie de onboarding", async () => {
+  const defaults = createDependencies();
   let received: RegisterUserInput | undefined;
-  const usersRegistrationGateway: UsersRegistrationGateway = {
-    registerUser: async (input) => {
+  const authService: Partial<AuthService> = {
+    ...defaults.authService,
+    registerWithInviteGuard: async (input) => {
       received = input;
       return {
         id: "new-user",
@@ -394,11 +485,25 @@ test("cadastro delega para users e não cria sessão", async () => {
     const csrf = await issueCsrf(baseUrl);
     const response = await fetch(`${baseUrl}/register`, {
       method: "POST",
-      headers: { Origin: origin, "Content-Type": "application/json", Cookie: csrf.cookie, "X-CSRF-Token": csrf.token },
-      body: JSON.stringify({ username: "teco_user", name: "Teco Usuario", email: "teco@example.com", phone: "85999999999", password: "senha segura" }),
+      headers: {
+        Origin: origin,
+        "Content-Type": "application/json",
+        Cookie: `${csrf.cookie}; ${AUTH_COOKIE_NAMES.onboarding}=onboarding-token`,
+        "X-CSRF-Token": csrf.token,
+      },
+      body: JSON.stringify({
+        username: "teco_user",
+        name: "Teco Usuario",
+        email: "teco@example.com",
+        phone: "+5585999999999",
+        password: "senha segura",
+      }),
     });
     assert.equal(response.status, 201);
     assert.equal(received?.username, "teco_user");
-    assert.equal(response.headers.get("set-cookie"), null);
-  }, { usersRegistrationGateway });
+    const cookies = response.headers.get("set-cookie") ?? "";
+    assert.ok(cookies.includes(`${AUTH_COOKIE_NAMES.access}=registered-access-token`));
+    assert.ok(cookies.includes(`${AUTH_COOKIE_NAMES.refresh}=registered-refresh-token`));
+    assert.ok(cookies.includes(`${AUTH_COOKIE_NAMES.onboarding}=`));
+  }, { authService });
 });

@@ -10,14 +10,16 @@ import type {
 import type { IRefreshTokenRepository } from "../../src/modules/auth/domain/interfaces/refresh-tokens-repository.interface.js";
 import { RefreshToken } from "../../src/modules/auth/domain/entities/refresh-token.entity.js";
 import type { RefreshTokenProps } from "../../src/modules/auth/domain/interfaces/auth.interfaces.js";
-import type { UsersAuthGateway } from "../../src/modules/users/index.js";
+import type { UserService } from "../../src/modules/users/application/services/users.service.js";
 import { UserRoles, UserStatus } from "../../src/modules/users/domain/enums/users.enums.js";
-import type { ClockProvider } from "../../src/shared/application/clock-provider.js";
 import { AppError, ErrorCode } from "../../src/shared/presentation/http/app-error.js";
 
-const now = new Date("2026-01-02T00:00:00.000Z");
 const verifiedAccess: VerifiedToken = {
-  userId: "user-1", sessionId: "session-1", tokenId: "access-1", type: "access",
+  userId: "user-1",
+  sessionId: "session-1",
+  tokenId: "access-1",
+  type: "access",
+  issuer: "minha-carteira-api",
   issuedAt: new Date("2026-01-02T00:00:00.000Z"),
   expiresAt: new Date("2026-01-02T00:15:00.000Z"),
 };
@@ -25,10 +27,19 @@ const verifiedAccess: VerifiedToken = {
 function session(overrides: Partial<RefreshTokenProps> = {}): RefreshToken {
   const issuedAt = new Date("2026-01-01T00:00:00.000Z");
   return new RefreshToken({
-    id: "session-1", userId: "user-1", tokenHash: "hash", issuedAt,
-    expiresAt: new Date("2026-01-06T00:00:00.000Z"), lastUsedAt: null,
-    revokedAt: null, userAgent: null, ipAddress: null, revokeReason: null,
-    createdAt: issuedAt, updatedAt: issuedAt, ...overrides,
+    id: "session-1",
+    userId: "user-1",
+    tokenHash: "hash",
+    issuedAt,
+    expiresAt: new Date("2026-01-06T00:00:00.000Z"),
+    lastUsedAt: null,
+    revokedAt: null,
+    userAgent: null,
+    ipAddress: null,
+    revokeReason: null,
+    createdAt: issuedAt,
+    updatedAt: issuedAt,
+    ...overrides,
   });
 }
 
@@ -44,6 +55,7 @@ function setup(options: {
   const jwtProvider: JwtProvider = {
     async signAccessToken() { throw new Error("Não esperado."); },
     async signRefreshToken() { throw new Error("Não esperado."); },
+    async signOnboardingToken() { throw new Error("Não esperado."); },
     async verifyAccessToken(token) {
       calls.push("verifyAccessToken");
       assert.equal(token, options.token ?? "valid-access-token");
@@ -51,22 +63,22 @@ function setup(options: {
       return options.verified ?? verifiedAccess;
     },
     async verifyRefreshToken() { throw new Error("Não esperado."); },
+    async verifyOnboardingToken() { throw new Error("Não esperado."); },
   };
   const refreshTokenRepository: IRefreshTokenRepository = {
     async save() { throw new Error("Não esperado."); },
     async findActiveById(id, at) {
       calls.push("findActiveById");
       assert.equal(id, "session-1");
-      assert.equal(at.getTime(), now.getTime());
+      assert.ok(at instanceof Date);
       return options.currentSession === undefined ? session() : options.currentSession;
     },
     async registerUse() { throw new Error("Não esperado."); },
     async revoke() { throw new Error("Não esperado."); },
     async revokeAllFromUser() { throw new Error("Não esperado."); },
   };
-  const usersAuthGateway: UsersAuthGateway = {
-    async findCredentialsByIdentifier() { throw new Error("Não esperado."); },
-    async findActiveUserById(id) {
+  const userService = {
+    async findActiveUserById(id: string) {
       calls.push("findActiveUserById");
       assert.equal(id, "user-1");
       if (options.activeUser === null) return null;
@@ -77,19 +89,15 @@ function setup(options: {
         status: options.activeUser === "INACTIVE" ? UserStatus.INACTIVE : UserStatus.ACTIVE,
       };
     },
-    async findActivePasswordResetRecipient() { return null; },
-    async findActivePasswordResetRecipientById() { return null; },
-    async findInactiveAccountReactivationRecipient() { return null; },
-    async reactivateUserById() { return false; },
-    async changePasswordHash() { throw new Error("Não esperado."); },
-  };
-  const clock: ClockProvider = { now: () => now };
-  const middleware = createAuthenticationMiddleware({ jwtProvider, refreshTokenRepository, usersAuthGateway, clock },
-    options.resolveAccessToken ?? (request => (request as Request & { suppliedAccessToken?: string }).suppliedAccessToken));
+  } as unknown as UserService;
+  const middleware = createAuthenticationMiddleware(
+    { jwtProvider, refreshTokenRepository, userService },
+    options.resolveAccessToken ?? ((request) => (request as Request & { suppliedAccessToken?: string }).suppliedAccessToken),
+  );
   const request = { suppliedAccessToken: options.token ?? "valid-access-token" } as Request & { suppliedAccessToken?: string };
   let receivedError: unknown;
   let nextCalls = 0;
-  const next: NextFunction = error => {
+  const next: NextFunction = (error) => {
     nextCalls += 1;
     receivedError = error;
   };
@@ -115,7 +123,7 @@ test("instala contexto autenticado após validar access, sessão e usuário", as
   const fixture = setup();
   await fixture.middleware(fixture.request, fixture.response, fixture.next);
 
-  assert.deepEqual(fixture.request.auth, { userId: "user-1", sessionId: "session-1" });
+  assert.deepEqual(fixture.request.auth, { userId: "user-1", sessionId: "session-1", role: UserRoles.USER });
   assert.equal(fixture.receivedError, undefined);
   assert.equal(fixture.nextCalls, 1);
   assert.deepEqual(fixture.calls, ["verifyAccessToken", "findActiveById", "findActiveUserById"]);
@@ -165,7 +173,7 @@ test("rejeita usuário inativo ou removido", async () => {
 
 test("libera uma rota Express protegida de teste com o contexto autenticado", async () => {
   const fixture = setup({
-    resolveAccessToken: request => request.get("authorization")?.replace(/^Bearer\s+/i, ""),
+    resolveAccessToken: (request) => request.get("authorization")?.replace(/^Bearer\s+/i, ""),
   });
   const app = express();
   app.get("/protected-test", fixture.middleware, (request, response) => {
@@ -173,7 +181,7 @@ test("libera uma rota Express protegida de teste com o contexto autenticado", as
   });
   type TestRouteLayer = { route?: { path: string; stack: Array<{ handle: (request: Request, response: Response, next: NextFunction) => unknown }> } };
   const layers = (app as unknown as { router: { stack: TestRouteLayer[] } }).router.stack;
-  const route = layers.find(layer => layer.route?.path === "/protected-test")?.route;
+  const route = layers.find((layer) => layer.route?.path === "/protected-test")?.route;
   assert.ok(route);
   assert.equal(route.stack.length, 2);
 
@@ -187,10 +195,10 @@ test("libera uma rota Express protegida de teste com o contexto autenticado", as
     json(body: unknown) { responseBody = body; return this; },
   } as unknown as Response;
   let nextError: unknown;
-  await route.stack[0]!.handle(request, response, error => { nextError = error; });
+  await route.stack[0]!.handle(request, response, (error) => { nextError = error; });
   assert.equal(nextError, undefined);
   await route.stack[1]!.handle(request, response, () => undefined);
 
   assert.equal(statusCode, 200);
-  assert.deepEqual(responseBody, { userId: "user-1", sessionId: "session-1" });
+  assert.deepEqual(responseBody, { userId: "user-1", sessionId: "session-1", role: UserRoles.USER });
 });

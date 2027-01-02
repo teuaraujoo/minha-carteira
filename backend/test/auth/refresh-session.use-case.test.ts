@@ -6,30 +6,41 @@ import type {
   TokenHasher,
   VerifiedToken,
 } from "../../src/modules/auth/application/contracts/auth.contracts.js";
+import type { IChallengeRepository } from "../../src/modules/auth/domain/interfaces/challenge-repository.interface.js";
 import type { IRefreshTokenRepository } from "../../src/modules/auth/domain/interfaces/refresh-tokens-repository.interface.js";
 import { RefreshToken } from "../../src/modules/auth/domain/entities/refresh-token.entity.js";
 import type { RefreshTokenProps } from "../../src/modules/auth/domain/interfaces/auth.interfaces.js";
-import type { UsersAuthGateway } from "../../src/modules/users/index.js";
+import type { UserService } from "../../src/modules/users/application/services/users.service.js";
 import { UserRoles, UserStatus } from "../../src/modules/users/domain/enums/users.enums.js";
-import type { ClockProvider } from "../../src/shared/application/clock-provider.js";
 import { AppError, ErrorCode } from "../../src/shared/presentation/http/app-error.js";
 import { Sha256TokenHasher } from "../../src/modules/auth/infrastructure/security/sha256-token.hasher.js";
 import type { PrismaClient } from "../../generated/prisma/client.js";
 
-const now = new Date("2026-01-02T00:00:00.000Z");
 const rawRefreshToken = "signed-refresh-token";
 const verifiedRefresh: VerifiedToken = {
-  userId: "user-1", sessionId: "session-1", tokenId: "token-1", type: "refresh",
+  userId: "user-1",
+  sessionId: "session-1",
+  tokenId: "token-1",
+  type: "refresh",
+  issuer: "minha-carteira-api",
   issuedAt: new Date("2026-01-01T00:00:00.000Z"),
   expiresAt: new Date("2026-01-06T00:00:00.000Z"),
 };
 
 function session(overrides: Partial<RefreshTokenProps> = {}): RefreshToken {
   return new RefreshToken({
-    id: "session-1", userId: "user-1", tokenHash: "stored-hash",
-    issuedAt: verifiedRefresh.issuedAt, expiresAt: verifiedRefresh.expiresAt,
-    lastUsedAt: null, revokedAt: null, userAgent: null, ipAddress: null,
-    revokeReason: null, createdAt: verifiedRefresh.issuedAt, updatedAt: verifiedRefresh.issuedAt,
+    id: "session-1",
+    userId: "user-1",
+    tokenHash: "stored-hash",
+    issuedAt: verifiedRefresh.issuedAt,
+    expiresAt: verifiedRefresh.expiresAt,
+    lastUsedAt: null,
+    revokedAt: null,
+    userAgent: null,
+    ipAddress: null,
+    revokeReason: null,
+    createdAt: verifiedRefresh.issuedAt,
+    updatedAt: verifiedRefresh.issuedAt,
     ...overrides,
   });
 }
@@ -50,6 +61,7 @@ function setup(options: {
       return "new-access-token";
     },
     async signRefreshToken() { throw new Error("O refresh token não deve ser rotacionado."); },
+    async signOnboardingToken() { throw new Error("Não esperado."); },
     async verifyAccessToken() { throw new Error("Não esperado."); },
     async verifyRefreshToken(token) {
       calls.push("verifyRefreshToken");
@@ -57,13 +69,14 @@ function setup(options: {
       if (options.verifyError) throw options.verifyError;
       return options.verified ?? verifiedRefresh;
     },
+    async verifyOnboardingToken() { throw new Error("Não esperado."); },
   };
   const refreshTokenRepository: IRefreshTokenRepository = {
     async save() { throw new Error("Não esperado."); },
     async findActiveById(id, at) {
       calls.push("findActiveById");
       assert.equal(id, "session-1");
-      assert.equal(at.getTime(), now.getTime());
+      assert.ok(at instanceof Date);
       return options.currentSession === undefined ? session() : options.currentSession;
     },
     async registerUse(id, at) {
@@ -73,9 +86,8 @@ function setup(options: {
     async revoke() { throw new Error("Não esperado."); },
     async revokeAllFromUser() { throw new Error("Não esperado."); },
   };
-  const usersAuthGateway: UsersAuthGateway = {
-    async findCredentialsByIdentifier() { throw new Error("Não esperado."); },
-    async findActiveUserById(id) {
+  const userService = {
+    async findActiveUserById(id: string) {
       calls.push("findActiveUserById");
       assert.equal(id, "user-1");
       return options.activeUser === undefined
@@ -87,12 +99,7 @@ function setup(options: {
           status: options.activeUser.status === "ACTIVE" ? UserStatus.ACTIVE : UserStatus.INACTIVE,
         };
     },
-    async findActivePasswordResetRecipient() { return null; },
-    async findActivePasswordResetRecipientById() { return null; },
-    async findInactiveAccountReactivationRecipient() { return null; },
-    async reactivateUserById() { return false; },
-    async changePasswordHash() { throw new Error("Não esperado."); },
-  };
+  } as unknown as UserService;
   const tokenHasher: TokenHasher = {
     async hash() { return "stored-hash"; },
     async matches(token, expectedHash) {
@@ -102,9 +109,16 @@ function setup(options: {
       return options.hashMatches ?? true;
     },
   };
-  const clock: ClockProvider = { now: () => now };
   return {
-    service: new AuthService(refreshTokenRepository, clock, tokenHasher, { hash: async () => "", compare: async () => false }, usersAuthGateway, jwtProvider, { generate: () => "session-1" }, {} as PrismaClient),
+    service: new AuthService(
+      refreshTokenRepository,
+      tokenHasher,
+      { hash: async () => "", compare: async () => false },
+      userService,
+      jwtProvider,
+      {} as PrismaClient,
+      {} as IChallengeRepository,
+    ),
     calls,
     get registeredUse() { return registeredUse; },
   };
@@ -121,7 +135,8 @@ test("emite access token, registra uso e mantém refresh sem rotação", async (
 
   assert.deepEqual(result, { accessToken: "new-access-token" });
   assert.deepEqual(fixture.calls, ["verifyRefreshToken", "findActiveById", "matches", "findActiveUserById", "signAccessToken", "registerUse"]);
-  assert.deepEqual(fixture.registeredUse, { id: "session-1", at: now });
+  assert.equal(fixture.registeredUse?.id, "session-1");
+  assert.ok(fixture.registeredUse?.at instanceof Date);
   assert.equal("refreshToken" in result, false);
 });
 
@@ -142,15 +157,16 @@ test("traduz token expirado ou inválido para erro genérico de autenticação",
   await assert.rejects(setup({
     verifyError: new AppError({
       status: 401, code: ErrorCode.UNAUTHORIZED, message: "Token inválido ou expirado.",
-    })
+    }),
   }).service.refresh({ refreshToken: rawRefreshToken }), isUnauthorized);
 });
 
 test("hasheia tokens e compara hashes com formato validado", async () => {
   const hasher = new Sha256TokenHasher();
   const hash = await hasher.hash(rawRefreshToken);
-  assert.equal(hash.length, 64);
+
+  assert.match(hash, /^[a-f0-9]{64}$/);
   assert.equal(await hasher.matches(rawRefreshToken, hash), true);
   assert.equal(await hasher.matches("outro-token", hash), false);
-  assert.equal(await hasher.matches(rawRefreshToken, "hash-inválido"), false);
+  assert.equal(await hasher.matches(rawRefreshToken, "hash-invalido"), false);
 });

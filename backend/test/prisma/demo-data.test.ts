@@ -33,6 +33,7 @@ test("usuários de demonstração possuem hashes bcrypt, permissões e nenhuma s
     assert.equal(user.role, definition.role);
     assert.equal(user.status, definition.status);
     assert.deepEqual(user.capabilities, definition.capabilities);
+    assert.ok(typeof user.passwordHash === "string" && user.passwordHash.length > 0);
     assert.equal(await bcrypt.compare(user.role === "ADMIN" ? passwords.admin : passwords.user, user.passwordHash), true);
     assert.equal(bcrypt.getRounds(user.passwordHash), 4);
     assert.equal(await bcrypt.compare("senha incorreta", user.passwordHash), false);

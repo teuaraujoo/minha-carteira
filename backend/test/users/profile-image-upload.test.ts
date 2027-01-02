@@ -16,14 +16,16 @@ const profileId = "123e4567-e89b-42d3-a456-426614174000";
 const boundary = "profile-image-test-boundary";
 
 function createProfile(): User {
-  return User.create({
+  return new User({
     id: profileId,
-    username: "profile-user",
-    name: "Profile User",
-    email: "profile@example.com",
-    phone: "+5585999999999",
-    passwordHash: "hash",
-    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    ...User.prepareCreation({
+      username: "profile-user",
+      name: "Profile User",
+      email: "profile@example.com",
+      phone: "+5585999999999",
+      passwordHash: "hash",
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    }),
   });
 }
 

@@ -1,12 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { AuthService } from "../../src/modules/auth/application/services/auth.service.js";
+import type { IChallengeRepository } from "../../src/modules/auth/domain/interfaces/challenge-repository.interface.js";
 import type { IRefreshTokenRepository } from "../../src/modules/auth/domain/interfaces/refresh-tokens-repository.interface.js";
 import { RefreshTokenRevokeReason } from "../../src/modules/auth/domain/enums/auth.enums.js";
-import type { ClockProvider } from "../../src/shared/application/clock-provider.js";
+import type { UserService } from "../../src/modules/users/application/services/users.service.js";
 import type { PrismaClient } from "../../generated/prisma/client.js";
 
-const revokedAt = new Date("2026-01-02T12:00:00.000Z");
+const noopJwtProvider = {
+  signAccessToken: async () => "",
+  signRefreshToken: async () => "",
+  signOnboardingToken: async () => "",
+  verifyAccessToken: async () => { throw new Error("Não esperado."); },
+  verifyRefreshToken: async () => { throw new Error("Não esperado."); },
+  verifyOnboardingToken: async () => { throw new Error("Não esperado."); },
+};
+
+const noopChallengeRepository = {} as IChallengeRepository;
+const noopUserService = {} as UserService;
 
 function setup() {
   const calls: Array<{ id: string; at: Date; reason: RefreshTokenRevokeReason }> = [];
@@ -24,22 +35,30 @@ function setup() {
     },
     async revokeAllFromUser() { throw new Error("Não esperado."); },
   } as IRefreshTokenRepository;
-  const clock: ClockProvider = { now: () => revokedAt };
   return {
-    service: new AuthService(repository, clock, { hash: async () => "", matches: async () => false }, { hash: async () => "", compare: async () => false }, { findCredentialsByIdentifier: async () => null, findActiveUserById: async () => null, findActivePasswordResetRecipient: async () => null, findActivePasswordResetRecipientById: async () => null, findInactiveAccountReactivationRecipient: async () => null, reactivateUserById: async () => false, changePasswordHash: async () => undefined }, { signAccessToken: async () => "", signRefreshToken: async () => "", verifyAccessToken: async () => { throw new Error("Não esperado."); }, verifyRefreshToken: async () => { throw new Error("Não esperado."); } }, { generate: () => "" }, {} as PrismaClient),
+    service: new AuthService(
+      repository,
+      { hash: async () => "", matches: async () => false },
+      { hash: async () => "", compare: async () => false },
+      noopUserService,
+      noopJwtProvider,
+      {} as PrismaClient,
+      noopChallengeRepository,
+    ),
     calls,
     alreadyRevoked,
     get effectiveRevocations() { return effectiveRevocations; },
   };
 }
 
-test("revoga a sessão atual com motivo LOGOUT e data do clock", async () => {
+test("revoga a sessão atual com motivo LOGOUT e timestamp válido", async () => {
   const fixture = setup();
   await fixture.service.logout({ sessionId: "session-1" });
 
-  assert.deepEqual(fixture.calls, [{
-    id: "session-1", at: revokedAt, reason: RefreshTokenRevokeReason.LOGOUT,
-  }]);
+  assert.equal(fixture.calls.length, 1);
+  assert.equal(fixture.calls[0]?.id, "session-1");
+  assert.equal(fixture.calls[0]?.reason, RefreshTokenRevokeReason.LOGOUT);
+  assert.ok(fixture.calls[0]?.at instanceof Date);
   assert.equal(fixture.alreadyRevoked.has("session-1"), true);
   assert.equal(fixture.effectiveRevocations, 1);
 });
@@ -60,7 +79,15 @@ test("propaga falhas de persistência para que a camada HTTP não confirme falso
   const repository = {
     async revoke() { throw expectedError; },
   } as Pick<IRefreshTokenRepository, "revoke"> as IRefreshTokenRepository;
-  const service = new AuthService(repository, { now: () => revokedAt }, { hash: async () => "", matches: async () => false }, { hash: async () => "", compare: async () => false }, { findCredentialsByIdentifier: async () => null, findActiveUserById: async () => null, findActivePasswordResetRecipient: async () => null, findActivePasswordResetRecipientById: async () => null, findInactiveAccountReactivationRecipient: async () => null, reactivateUserById: async () => false, changePasswordHash: async () => undefined }, { signAccessToken: async () => "", signRefreshToken: async () => "", verifyAccessToken: async () => { throw new Error("Não esperado."); }, verifyRefreshToken: async () => { throw new Error("Não esperado."); } }, { generate: () => "" }, {} as PrismaClient);
+  const service = new AuthService(
+    repository,
+    { hash: async () => "", matches: async () => false },
+    { hash: async () => "", compare: async () => false },
+    noopUserService,
+    noopJwtProvider,
+    {} as PrismaClient,
+    noopChallengeRepository,
+  );
 
-  await assert.rejects(service.logout({ sessionId: "session-1" }), error => error === expectedError);
+  await assert.rejects(service.logout({ sessionId: "session-1" }), (error) => error === expectedError);
 });

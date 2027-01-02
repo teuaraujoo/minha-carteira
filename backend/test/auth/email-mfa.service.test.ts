@@ -245,6 +245,8 @@ function createMfaFixture(options: {
           sentEmails.push(input);
         },
         sendFriendRequest: async () => undefined,
+        sendAccountDeleted: async () => undefined,
+        sendAccessInvite: async () => undefined,
       },
       tokenGenerator: { generate: () => "unused" },
       rateLimiter: new InMemoryPasswordResetRateLimiter(),
@@ -328,7 +330,7 @@ test("novo login imediato após desafio COMPLETED não fica bloqueado pelo coold
   const start = new Date("2026-11-15T12:00:00.000Z");
   t.mock.timers.enable({ apis: ["Date"], now: start });
   const fixture = createMfaFixture({
-    existingUser: { id: "user-relogin-1", email: "relogin@example.com", status: UserStatus.ACTIVE, inactivatedAt: null },
+    existingUser: { id: "user-relogin-1", email: "relogin@example.com", status: UserStatus.ACTIVE, inactivatedAt: null, deactivatedByType: null },
   });
 
   const first = await fixture.service.login({
@@ -398,7 +400,7 @@ test("validateMfa inicia sessão com RefreshToken para usuário ACTIVE após log
   const start = new Date("2026-11-15T12:00:00.000Z");
   t.mock.timers.enable({ apis: ["Date"], now: start });
   const fixture = createMfaFixture({
-    existingUser: { id: "user-active-1", email: "ativo@example.com", status: UserStatus.ACTIVE, inactivatedAt: null },
+    existingUser: { id: "user-active-1", email: "ativo@example.com", status: UserStatus.ACTIVE, inactivatedAt: null, deactivatedByType: null },
   });
 
   await assert.rejects(
@@ -444,7 +446,7 @@ test("identifyEmail e requestMfa bloqueiam conta INACTIVE com 403 e validateMfa 
 
   const inactivatedAt = new Date("2026-12-24T21:00:00.000Z");
   const inactiveFixture = createMfaFixture({
-    existingUser: { id: "user-inactive-1", email: "inativo@example.com", status: UserStatus.INACTIVE, inactivatedAt },
+    existingUser: { id: "user-inactive-1", email: "inativo@example.com", status: UserStatus.INACTIVE, inactivatedAt, deactivatedByType: null },
   });
   await assert.rejects(
     inactiveFixture.service.identifyEmail({ email: "inativo@example.com", metadata: requestMetadata }),
@@ -535,7 +537,7 @@ test("getOnboardingStatus retorna active=true enquanto token é válido e active
   });
 
   const regFixture = createMfaFixture({
-    existingUser: { id: "user-1", email: "novo@example.com", status: UserStatus.ACTIVE, inactivatedAt: null },
+    existingUser: { id: "user-1", email: "novo@example.com", status: UserStatus.ACTIVE, inactivatedAt: null, deactivatedByType: null },
   });
   assert.deepEqual(await regFixture.service.getOnboardingStatus(token), {
     active: false,

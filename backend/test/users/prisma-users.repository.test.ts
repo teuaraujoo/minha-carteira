@@ -29,7 +29,8 @@ interface FakePrismaClient {
     findFirst(args: { where: Record<string, unknown> }): Promise<FakeUserRecord | null>;
     findMany(args: { where: Record<string, unknown>; skip?: number; take?: number }): Promise<FakeUserRecord[]>;
     count(args: { where: Record<string, unknown> }): Promise<number>;
-    upsert(args: { where: { id: string }; create: FakeUserRecord; update: Partial<FakeUserRecord> }): Promise<FakeUserRecord>;
+    create(args: { data: Omit<FakeUserRecord, "id"> & { id?: string } }): Promise<FakeUserRecord>;
+    update(args: { where: { id: string }; data: Partial<FakeUserRecord> }): Promise<FakeUserRecord>;
     delete(args: { where: { id: string } }): Promise<void>;
   };
 }
@@ -85,12 +86,20 @@ function createPrismaFake(initial: ReturnType<typeof record>[] = []) {
         calls.push({ method: "count", args });
         return rows.filter(row => match(row, args.where)).length;
       },
-      async upsert(args) {
-        calls.push({ method: "upsert", args });
+      async create(args) {
+        calls.push({ method: "create", args });
+        const saved: FakeUserRecord = {
+          id: args.data.id ?? `user-${rows.length + 1}`,
+          ...args.data,
+        };
+        rows.push(saved);
+        return saved;
+      },
+      async update(args) {
+        calls.push({ method: "update", args });
         const existingIndex = rows.findIndex(row => row.id === args.where.id);
-        const saved: FakeUserRecord = existingIndex < 0
-          ? args.create
-          : { ...rows[existingIndex]!, ...args.update };
+        const base = existingIndex >= 0 ? rows[existingIndex]! : record({ id: args.where.id });
+        const saved: FakeUserRecord = { ...base, ...args.data };
         if (existingIndex < 0) rows.push(saved);
         else rows[existingIndex] = saved;
         return saved;
@@ -128,14 +137,16 @@ test("repository reidrata os campos e consulta usuários ativos e por identidade
 test("repository persiste estado completo e traduz conflito único de identidade", async () => {
   const fake = createPrismaFake();
   const repository = new PrismaUsersRepository(fake.prisma);
-  const user = User.create({
+  const user = new User({
     id: "user-2",
-    username: " Ana ",
-    name: " Ana Silva ",
-    email: " ANA@EXAMPLE.COM ",
-    phone: "+5511999999999",
-    passwordHash: "hash",
-    createdAt,
+    ...User.prepareCreation({
+      username: " Ana ",
+      name: " Ana Silva ",
+      email: " ANA@EXAMPLE.COM ",
+      phone: "+5511999999999",
+      passwordHash: "hash",
+      createdAt,
+    }),
   });
 
   await repository.save(user);
@@ -146,7 +157,7 @@ test("repository persiste estado completo e traduz conflito único de identidade
   assert.deepEqual(fake.rows[0]?.capabilities, []);
 
   const conflictFake = createPrismaFake();
-  conflictFake.rawPrisma.user.upsert = async () => {
+  conflictFake.rawPrisma.user.update = async () => {
     throw { code: "P2002", meta: { target: ["email"] } };
   };
   await assert.rejects(

@@ -13,14 +13,16 @@ const userId = "123e4567-e89b-42d3-a456-426614174000";
 const now = new Date("2026-10-18T12:00:00.000Z");
 
 function activeUser(): User {
-  return User.create({
+  return new User({
     id: userId,
-    username: "teco-user",
-    name: "Teco User",
-    email: "teco@example.com",
-    phone: "+5585999999999",
-    passwordHash: "hash-secreto",
-    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    ...User.prepareCreation({
+      username: "teco-user",
+      name: "Teco User",
+      email: "teco@example.com",
+      phone: "+5585999999999",
+      passwordHash: "hash-secreto",
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    }),
   });
 }
 
@@ -83,7 +85,7 @@ test("atualiza somente nome e telefone e salva a entidade", async () => {
   const saved: User[] = [];
   const repository = createUsersRepositoryDouble({
     findActiveById: async () => user,
-    save: async (profile) => { saved.push(profile); },
+    save: async (profile) => { saved.push(profile); return profile; },
   });
   const service = createUserService(repository, storage(), noopLogger);
 
@@ -92,7 +94,7 @@ test("atualiza somente nome e telefone e salva a entidade", async () => {
   assert.equal(profile.name, "Nome Novo");
   assert.equal(profile.phone, "+5585998888888");
   assert.equal(saved.length, 1);
-  assert.equal(saved[0]?.updatedAt.toISOString(), "2026-01-01T00:00:00.000Z");
+  assert.ok(saved[0]?.updatedAt instanceof Date);
 });
 
 test("não retorna perfil de usuário ausente ou inativo", async () => {

@@ -1,59 +1,56 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { AuthService } from "../../src/modules/auth/application/services/auth.service.js";
-import { mapLoginOutput } from "../../src/modules/auth/application/dto/login.dto.js";
 import { AppError } from "../../src/shared/presentation/http/app-error.js";
 import type {
   JwtProvider,
   TokenHasher,
-  TokenSubject,
 } from "../../src/modules/auth/application/contracts/auth.contracts.js";
+import type { Challenge } from "../../src/modules/auth/domain/entities/challenge.entity.js";
+import type { IChallengeRepository } from "../../src/modules/auth/domain/interfaces/challenge-repository.interface.js";
 import type { IRefreshTokenRepository } from "../../src/modules/auth/domain/interfaces/refresh-tokens-repository.interface.js";
-import { REFRESH_TOKEN_TTL_MS } from "../../src/modules/auth/domain/constants/auth.constants.js";
-import { RefreshToken } from "../../src/modules/auth/domain/entities/refresh-token.entity.js";
-import type { AuthUser, AuthUserCredentials, UsersAuthGateway } from "../../src/modules/users/index.js";
+import { InMemoryPasswordResetRateLimiter } from "../../src/modules/auth/infrastructure/security/in-memory-password-reset-rate-limiter.js";
+import type { AuthUser, AuthUserCredentials } from "../../src/modules/users/index.js";
+import type { UserService } from "../../src/modules/users/application/services/users.service.js";
 import { UserRoles, UserStatus } from "../../src/modules/users/domain/enums/users.enums.js";
-import type { ClockProvider } from "../../src/shared/application/clock-provider.js";
-import type { IdGenerator } from "../../src/shared/application/id-generator.js";
+import { noopLogger } from "../../src/shared/application/logging/app-logger.js";
 import type { PasswordHasher } from "../../src/shared/application/security/password-hasher.js";
 import type { Prisma, PrismaClient } from "../../generated/prisma/client.js";
 
-const now = new Date("2026-01-02T03:04:05.000Z");
 const rawPassword = "  senha com espaços  ";
-const accessToken = "signed-access-token";
-const refreshToken = "signed-refresh-token";
-const tokenHash = "sha256-refresh-token-hash";
 const activeUser: AuthUser = {
-  id: "user-1", role: UserRoles.USER, capabilities: [], status: UserStatus.ACTIVE,
+  id: "user-1",
+  role: UserRoles.USER,
+  capabilities: [],
+  status: UserStatus.ACTIVE,
 };
 const activeCredentials: AuthUserCredentials = {
-  id: "user-1", passwordHash: "bcrypt-password-hash", status: UserStatus.ACTIVE,
+  id: "user-1",
+  email: "ana@example.com",
+  passwordHash: "bcrypt-password-hash",
+  status: UserStatus.ACTIVE,
 };
 
 function setup(options: {
   credentials?: AuthUserCredentials | null;
   passwordMatches?: boolean;
   user?: AuthUser | null;
-  sessionAllowed?: boolean;
 } = {}) {
   const calls: Array<{ method: string; input?: unknown }> = [];
-  const savedSessions: RefreshToken[] = [];
-  let generatedIds = 0;
-  const usersAuthGateway: UsersAuthGateway = {
-    async findCredentialsByIdentifier(identifier) {
+  const savedChallenges: Challenge[] = [];
+  const sentEmails: Array<{ email: string; code: string; expiresInMinutes: number }> = [];
+
+  const userService = {
+    async findCredentialsByIdentifier(identifier: string) {
       calls.push({ method: "findCredentialsByIdentifier", input: identifier });
       return options.credentials === undefined ? activeCredentials : options.credentials;
     },
-    async findActiveUserById(userId) {
+    async findActiveUserById(userId: string) {
       calls.push({ method: "findActiveUserById", input: userId });
       return options.user === undefined ? activeUser : options.user;
     },
-    async findActivePasswordResetRecipient() { return null; },
-    async findActivePasswordResetRecipientById() { return null; },
-    async findInactiveAccountReactivationRecipient() { return null; },
-    async reactivateUserById() { return false; },
-    async changePasswordHash() { throw new Error("Não esperado."); },
-  };
+  } as unknown as UserService;
+
   const passwordHasher: PasswordHasher = {
     async hash() { throw new Error("Não esperado."); },
     async compare(password, passwordHash) {
@@ -63,60 +60,90 @@ function setup(options: {
       return options.passwordMatches ?? true;
     },
   };
-  const idGenerator: IdGenerator = {
-    generate() {
-      generatedIds += 1;
-      return "session-1";
-    },
-  };
+
   const jwtProvider: JwtProvider = {
-    async signAccessToken(subject: TokenSubject) {
-      calls.push({ method: "signAccessToken", input: subject });
-      return accessToken;
-    },
-    async signRefreshToken(subject: TokenSubject) {
-      calls.push({ method: "signRefreshToken", input: subject });
-      return refreshToken;
-    },
+    async signAccessToken() { throw new Error("Não esperado."); },
+    async signRefreshToken() { throw new Error("Não esperado."); },
+    async signOnboardingToken() { throw new Error("Não esperado."); },
     async verifyAccessToken() { throw new Error("Não esperado."); },
     async verifyRefreshToken() { throw new Error("Não esperado."); },
+    async verifyOnboardingToken() { throw new Error("Não esperado."); },
   };
+
   const tokenHasher: TokenHasher = {
     async hash(token) {
       calls.push({ method: "hash", input: token });
-      assert.equal(token, refreshToken);
-      return tokenHash;
+      return `sha256:${token}`;
     },
     async matches() { throw new Error("Não esperado."); },
   };
+
   const refreshTokenRepository: IRefreshTokenRepository = {
-    async save(session) { savedSessions.push(session); },
+    async save() { throw new Error("Não esperado."); },
     async findActiveById() { throw new Error("Não esperado."); },
     async registerUse() { throw new Error("Não esperado."); },
     async revoke() { throw new Error("Não esperado."); },
     async revokeAllFromUser() { throw new Error("Não esperado."); },
   };
-  const clock: ClockProvider = { now: () => now };
-  const transaction = {
-    $queryRaw: async () => {
-      calls.push({ method: "lock-account" });
-      return options.sessionAllowed === false ? [] : [{ status: "ACTIVE" }];
-    },
-    refreshToken: {
-      create: async ({ data }: { data: ConstructorParameters<typeof RefreshToken>[0] }) => {
-        calls.push({ method: "save" });
-        savedSessions.push(new RefreshToken(data));
+
+  const challengeRepository: IChallengeRepository = {
+    async save(challenge) { savedChallenges.push(challenge); },
+    async findById() { return null; },
+    async findLatestByPurposeAndEmail() { return null; },
+    async countByPurposeAndEmailSince() { return 0; },
+    async invalidateOpenByPurposeAndEmail() { return 0; },
+    async registerInvalidAttempt() { return false; },
+    async completeIfUsable() { return false; },
+    async registerInvalidAttemptForPurpose() { return false; },
+    async completeIfUsableForPurpose() { return false; },
+    async markFailed() { return undefined; },
+  };
+
+  const prismaTransaction = {
+    $executeRaw: async () => 1,
+    challenge: {
+      findFirst: async () => null,
+      count: async () => 0,
+      updateMany: async () => ({ count: 0 }),
+      create: async ({ data }: { data: unknown }) => {
+        savedChallenges.push(data as Challenge);
+        return data;
       },
     },
   } as unknown as Prisma.TransactionClient;
+
   const prisma = {
-    $transaction: async <T>(operation: (client: Prisma.TransactionClient) => Promise<T>) => operation(transaction),
+    $transaction: async <T>(operation: (client: Prisma.TransactionClient) => Promise<T>) => operation(prismaTransaction),
   } as unknown as PrismaClient;
+
   return {
-    service: new AuthService(refreshTokenRepository, clock, tokenHasher, passwordHasher, usersAuthGateway, jwtProvider, idGenerator, prisma),
+    service: new AuthService(
+      refreshTokenRepository,
+      tokenHasher,
+      passwordHasher,
+      userService,
+      jwtProvider,
+      prisma,
+      challengeRepository,
+      {
+        emailProvider: {
+          sendPasswordReset: async () => undefined,
+          sendPasswordChanged: async () => undefined,
+          sendAccountReactivation: async () => undefined,
+          sendMfaCode: async (input) => { sentEmails.push(input); },
+          sendFriendRequest: async () => undefined,
+          sendAccountDeleted: async () => undefined,
+          sendAccessInvite: async () => undefined,
+        },
+        tokenGenerator: { generate: () => "unused" },
+        rateLimiter: new InMemoryPasswordResetRateLimiter(),
+        frontendUrl: "https://carteira.example",
+        logger: noopLogger,
+      },
+    ),
     calls,
-    savedSessions,
-    get generatedIds() { return generatedIds; },
+    savedChallenges,
+    sentEmails,
   };
 }
 
@@ -130,10 +157,9 @@ async function unauthorizedSnapshot(promise: Promise<unknown>): Promise<{ name: 
   assert.fail("Era esperado que o login fosse rejeitado.");
 }
 
-test("autentica por e-mail normalizado e preserva a senha sem trim", async () => {
+test("autentica por e-mail normalizado, preserva a senha sem trim e emite desafio MFA", async () => {
   const fixture = setup();
   const result = await fixture.service.login({ identifier: "  ANA@EXAMPLE.COM  ", password: rawPassword });
-  const session = fixture.savedSessions[0];
 
   assert.equal(fixture.calls[0]?.method, "findCredentialsByIdentifier");
   assert.equal(fixture.calls[0]?.input, "ana@example.com");
@@ -141,20 +167,12 @@ test("autentica por e-mail normalizado e preserva a senha sem trim", async () =>
     method: "compare",
     input: { password: rawPassword, passwordHash: activeCredentials.passwordHash },
   });
-  assert.deepEqual(result, { user: activeUser, accessToken, refreshToken });
-  assert.ok(session);
-  assert.equal(session.id, "session-1");
-  assert.equal(session.userId, "user-1");
-  assert.equal(session.tokenHash, tokenHash);
-  assert.equal(session.expiresAt.getTime() - now.getTime(), REFRESH_TOKEN_TTL_MS);
-  assert.equal("token" in session, false);
-  assert.equal(fixture.generatedIds, 1);
-
-  const publicOutput = mapLoginOutput(result.user);
-  assert.deepEqual(publicOutput, { user: activeUser });
-  assert.equal(JSON.stringify(publicOutput).includes(accessToken), false);
-  assert.equal(JSON.stringify(publicOutput).includes(refreshToken), false);
-  assert.equal(JSON.stringify(publicOutput).includes(tokenHash), false);
+  assert.equal(result.sent, true);
+  assert.ok(result.challengeId.length > 0);
+  assert.ok(result.nextAttemptAt instanceof Date);
+  assert.equal(fixture.savedChallenges.length, 1);
+  assert.equal(fixture.sentEmails.length, 1);
+  assert.equal(fixture.sentEmails[0]?.email, "ana@example.com");
 });
 
 test("autentica por username normalizado sem interpretar @", async () => {
@@ -163,14 +181,16 @@ test("autentica por username normalizado sem interpretar @", async () => {
   assert.equal(fixture.calls[0]?.input, "minhaconta");
 });
 
-test("usuário ausente, senha incorreta e usuário inativo têm o mesmo erro público", async () => {
+test("usuário ausente, conta sem senha, senha incorreta e usuário inativo têm o mesmo erro público", async () => {
   const missingUser = setup({ credentials: null });
+  const passwordlessUser = setup({ credentials: { ...activeCredentials, passwordHash: null } });
   const wrongPassword = setup({ passwordMatches: false });
   const inactiveUser = setup({ credentials: { ...activeCredentials, status: UserStatus.INACTIVE } });
   const deactivatedDuringLogin = setup({ user: null });
 
   const errors = await Promise.all([
     unauthorizedSnapshot(missingUser.service.login({ identifier: "unknown", password: rawPassword })),
+    unauthorizedSnapshot(passwordlessUser.service.login({ identifier: "ana@example.com", password: rawPassword })),
     unauthorizedSnapshot(wrongPassword.service.login({ identifier: "ana@example.com", password: rawPassword })),
     unauthorizedSnapshot(inactiveUser.service.login({ identifier: "ana@example.com", password: rawPassword })),
     unauthorizedSnapshot(deactivatedDuringLogin.service.login({ identifier: "ana@example.com", password: rawPassword })),
@@ -180,21 +200,12 @@ test("usuário ausente, senha incorreta e usuário inativo têm o mesmo erro pú
     name: "AppError",
     message: "E-mail, nome de usuário ou senha inválidos.",
   })));
-  assert.equal(missingUser.savedSessions.length, 0);
-  assert.equal(wrongPassword.savedSessions.length, 0);
-  assert.equal(inactiveUser.savedSessions.length, 0);
-  assert.equal(deactivatedDuringLogin.savedSessions.length, 0);
-  assert.equal(inactiveUser.calls.some(call => call.method === "compare"), true);
-});
-
-test("recusa criar sessão se a conta deixar de estar ativa ao persistir o login", async () => {
-  const fixture = setup({ sessionAllowed: false });
-  const error = await unauthorizedSnapshot(fixture.service.login({ identifier: "ana@example.com", password: rawPassword }));
-
-  assert.equal(error.message, "E-mail, nome de usuário ou senha inválidos.");
-  assert.equal(fixture.savedSessions.length, 0);
-  assert.equal(fixture.calls.some((call) => call.method === "lock-account"), true);
-  assert.equal(fixture.calls.some((call) => call.method === "save"), false);
+  assert.equal(missingUser.savedChallenges.length, 0);
+  assert.equal(passwordlessUser.savedChallenges.length, 0);
+  assert.equal(wrongPassword.savedChallenges.length, 0);
+  assert.equal(inactiveUser.savedChallenges.length, 0);
+  assert.equal(deactivatedDuringLogin.savedChallenges.length, 0);
+  assert.equal(inactiveUser.calls.some((call) => call.method === "compare"), true);
 });
 
 test("rejeita identificador vazio com a mesma resposta genérica", async () => {

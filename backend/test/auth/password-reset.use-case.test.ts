@@ -182,6 +182,8 @@ function setup(options: {
         sendAccountReactivation: async (input) => { emails.push(input.email); sentResetUrls.push(input.reactivationUrl); },
         sendMfaCode: async () => undefined,
         sendFriendRequest: async () => undefined,
+        sendAccountDeleted: async () => undefined,
+        sendAccessInvite: async () => undefined,
       },
       tokenGenerator: { generate: () => "secret-token" },
       rateLimiter: new InMemoryPasswordResetRateLimiter(),

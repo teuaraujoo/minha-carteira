@@ -230,6 +230,7 @@ test("PrismaRecurringProcessingRepository.processSingleRule gera pendentes, trat
             createdTransactions.push(args.data);
             return args.data;
           }) as never,
+          update: (async () => ({})) as never,
         },
         account: {
           update: (async () => ({})) as never,

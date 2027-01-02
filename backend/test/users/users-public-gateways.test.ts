@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { StorageOperations } from "../../src/modules/storage/domain/interfaces/storage.interfaces.js";
-import type { UsersAuthGateway, UsersRegistrationGateway } from "../../src/modules/users/index.js";
 import { UserStatus } from "../../src/modules/users/domain/enums/users.enums.js";
 import { createUsersRepositoryDouble } from "./users-repository.double.js";
 import { createUserService } from "./user-service.test-support.js";
@@ -10,14 +9,12 @@ const storage = { upload: async () => undefined, delete: async () => undefined, 
 
 test("UserService implementa os gateways públicos de auth e cadastro", () => {
   const service = createUserService(createUsersRepositoryDouble(), storage);
-  const authGateway: UsersAuthGateway = service;
-  const registrationGateway: UsersRegistrationGateway = service;
-  assert.equal(typeof authGateway.findCredentialsByIdentifier, "function");
-  assert.equal(typeof authGateway.findActiveUserById, "function");
-  assert.equal(typeof authGateway.changePasswordHash, "function");
-  assert.equal(typeof authGateway.findInactiveAccountReactivationRecipient, "function");
-  assert.equal(typeof authGateway.reactivateUserById, "function");
-  assert.equal(typeof registrationGateway.registerUser, "function");
+  assert.equal(typeof service.findCredentialsByIdentifier, "function");
+  assert.equal(typeof service.findActiveUserById, "function");
+  assert.equal(typeof service.changePasswordHash, "function");
+  assert.equal(typeof service.findInactiveAccountReactivationRecipient, "function");
+  assert.equal(typeof service.reactivateUserById, "function");
+  assert.equal(typeof service.registerUser, "function");
 });
 
 test("gateways de autenticação retornam somente os dados necessários", async () => {
@@ -36,7 +33,7 @@ test("gateways de autenticação retornam somente os dados necessários", async 
   const active = await service.findActiveUserById("user-1");
   const recipient = await service.findActivePasswordResetRecipient("ana@example.com");
   const recipientById = await service.findActivePasswordResetRecipientById("user-1");
-  assert.deepEqual(credentials, { id: "user-1", passwordHash: "hash-interno", status: UserStatus.ACTIVE });
+  assert.deepEqual(credentials, { id: "user-1", email: "ana@example.com", passwordHash: "hash-interno", status: UserStatus.ACTIVE });
   assert.deepEqual(active, { id: "user-1", role: "USER", capabilities: [], status: UserStatus.ACTIVE });
   assert.equal(active && "passwordHash" in active, false);
   assert.deepEqual(recipient, { id: "user-1", email: "ana@example.com" });

@@ -460,8 +460,12 @@ export function createDemoTransactions(
       notes: spec.notes ?? null,
       now: createdAt,
     });
+    const json = entity.toJSON();
     return {
-      ...entity.toJSON(),
+      ...json,
+      destinationAccountId: json.destinationAccountId ?? null,
+      recurringTransactionId: json.recurringTransactionId ?? null,
+      recurrenceOccurrenceDate: json.recurrenceOccurrenceDate ?? null,
       amount: entity.amount.toFixed(2),
       transactionDate: new Date(`${entity.transactionDate}T00:00:00.000Z`),
     };

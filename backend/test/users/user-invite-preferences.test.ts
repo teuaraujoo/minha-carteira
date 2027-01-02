@@ -45,7 +45,7 @@ test("retorna e atualiza preferências de convites de amizade e grupos no perfil
   const saved: User[] = [];
   const repository = createUsersRepositoryDouble({
     findActiveById: async () => user,
-    save: async (profile) => { saved.push(profile); },
+    save: async (profile) => { saved.push(profile); return profile; },
   });
   const service = createUserService(repository, storage(), noopLogger);
 

@@ -52,14 +52,16 @@ test("rehydrates a normalized user with defensive values and typed fields", () =
 });
 
 test("creates a public user with USER role, active status, and no capabilities", () => {
-  const user = User.create({
+  const user = new User({
     id: "user-2",
-    username: " NewUser ",
-    name: " New User ",
-    email: " NEW@EXAMPLE.COM ",
-    phone: "+5585999999999",
-    passwordHash: "hash",
-    createdAt,
+    ...User.prepareCreation({
+      username: " NewUser ",
+      name: " New User ",
+      email: " NEW@EXAMPLE.COM ",
+      phone: "+5585999999999",
+      passwordHash: "hash",
+      createdAt,
+    }),
   });
 
   assert.equal(user.role, UserRoles.USER);
