@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      deploy_backend:
+        description: "Disparar deploy do backend no Render após a validação"
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -20,6 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
+      backend_deploy: ${{ steps.filter.outputs.backend_deploy }}
       frontend: ${{ steps.filter.outputs.frontend }}
 
     steps:
@@ -34,8 +40,9 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "backend=true" >> "$GITHUB_OUTPUT"
+            echo "backend_deploy=${{ inputs.deploy_backend }}" >> "$GITHUB_OUTPUT"
             echo "frontend=true" >> "$GITHUB_OUTPUT"
-            echo "Disparo manual: backend=true frontend=true"
+            echo "Disparo manual: backend=true backend_deploy=${{ inputs.deploy_backend }} frontend=true"
             exit 0
           fi
 
@@ -45,14 +52,16 @@ jobs:
             BEFORE="${{ github.event.before }}"
             if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
               echo "backend=true" >> "$GITHUB_OUTPUT"
+              echo "backend_deploy=true" >> "$GITHUB_OUTPUT"
               echo "frontend=true" >> "$GITHUB_OUTPUT"
-              echo "Push inicial: backend=true frontend=true"
+              echo "Push inicial: backend=true backend_deploy=true frontend=true"
               exit 0
             fi
             CHANGED_FILES=$(git diff --name-only "$BEFORE" "${{ github.sha }}")
           fi
 
           BACKEND=false
+          BACKEND_DEPLOY=false
           FRONTEND=false
 
           if echo "$CHANGED_FILES" | grep -qE '^\.github/workflows/ci\.yml$'; then
@@ -62,6 +71,7 @@ jobs:
 
           if echo "$CHANGED_FILES" | grep -qE '^backend/'; then
             BACKEND=true
+            BACKEND_DEPLOY=true
           fi
 
           if echo "$CHANGED_FILES" | grep -qE '^frontend/'; then
@@ -69,8 +79,9 @@ jobs:
           fi
 
           echo "backend=$BACKEND" >> "$GITHUB_OUTPUT"
+          echo "backend_deploy=$BACKEND_DEPLOY" >> "$GITHUB_OUTPUT"
           echo "frontend=$FRONTEND" >> "$GITHUB_OUTPUT"
-          echo "Áreas detectadas: backend=$BACKEND frontend=$FRONTEND"
+          echo "Áreas detectadas: backend=$BACKEND backend_deploy=$BACKEND_DEPLOY frontend=$FRONTEND"
 
   backend:
     name: Backend (SQL, Typecheck e Testes)
@@ -215,9 +226,33 @@ jobs:
         with:
           fail-on-severity: high
 
+  deploy-backend:
+    name: Deploy Backend (Render)
+    needs: [changes, backend, security-audit]
+    if: >-
+      (
+        (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+        github.event_name == 'workflow_dispatch'
+      ) &&
+      needs.changes.outputs.backend_deploy == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Acionar Deploy Hook do Render
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        shell: bash
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "Secret RENDER_DEPLOY_HOOK não configurado no repositório."
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 30 -X POST "$RENDER_DEPLOY_HOOK" > /dev/null
+          echo "Deploy do backend acionado com sucesso no Render."
+
   ci-gate:
     name: CI Gate
-    needs: [changes, backend, frontend, security-audit, dependency-review]
+    needs: [changes, backend, frontend, security-audit, dependency-review, deploy-backend]
     if: always()
     runs-on: ubuntu-latest
 
@@ -230,10 +265,11 @@ jobs:
             "${{ needs.backend.result }}" \
             "${{ needs.frontend.result }}" \
             "${{ needs.security-audit.result }}" \
-            "${{ needs.dependency-review.result }}"; do
+            "${{ needs.dependency-review.result }}" \
+            "${{ needs.deploy-backend.result }}"; do
             if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
               echo "Um ou mais jobs obrigatórios falharam ou foram cancelados."
               exit 1
             fi
           done
-          echo "CI Gate aprovado (backend=${{ needs.backend.result }}, frontend=${{ needs.frontend.result }}, security=${{ needs.security-audit.result }})."
+          echo "CI Gate aprovado (backend=${{ needs.backend.result }}, frontend=${{ needs.frontend.result }}, security=${{ needs.security-audit.result }}, deploy=${{ needs.deploy-backend.result }})."
