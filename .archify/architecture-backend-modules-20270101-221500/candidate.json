@@ -1,0 +1,449 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Arquitetura de Módulos do Backend — Minha Carteira",
+    "locale": "pt-BR",
+    "output": ".archify/architecture-backend-modules-20270101-221500/backend-modules.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/teuaraujoo/minha-carteira.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "5dcfbd0a27494b9ab5741d73528b8ae92db70902"
+    }
+  },
+  "layout": {
+    "mode": "grid"
+  },
+  "components": [
+    {
+      "id": "gateway",
+      "type": "security",
+      "icon": "gateway",
+      "label": "Express & Middlewares",
+      "sublabel": "Helmet, CORS, CSRF, JWT e logs",
+      "tag": "HTTP /api/v1",
+      "row": 0,
+      "col": 0,
+      "detail": "Ponto de entrada HTTP que aplica requestId, JSON limit, cookieParser, Helmet, CORS restrito a origens permitidas, Swagger fora de produção e tratamento global de erros.",
+      "sources": [
+        { "path": "backend/src/app/app.ts", "line": 41, "end_line": 114, "label": "createApp" },
+        { "path": "backend/src/modules/auth/presentation/middlewares/authentication.middleware.ts", "line": 15, "end_line": 41, "label": "authenticate" }
+      ]
+    },
+    {
+      "id": "auth",
+      "type": "security",
+      "icon": "lock",
+      "label": "Módulo Auth",
+      "sublabel": "MFA, OAuth Google, JWT e convites",
+      "tag": "Identidade",
+      "row": 1,
+      "col": 0,
+      "detail": "Orquestra login com senha + MFA por e-mail, login social Google OAuth 2.0 (OIDC + PKCE), sessões refresh token SHA-256, bloqueio invite-only, reset de senha e reativação.",
+      "sources": [
+        { "path": "backend/src/app/compositon-root.ts", "line": 144, "end_line": 174, "label": "AuthService wiring" }
+      ]
+    },
+    {
+      "id": "google_oauth",
+      "type": "external",
+      "icon": "globe",
+      "label": "Google OAuth / OIDC",
+      "sublabel": "PKCE S256 e validação JWKS RS256",
+      "tag": "Externo",
+      "row": 2,
+      "col": 0,
+      "detail": "Provedor opcional de autenticação social consumido via fetch nativo com code_challenge S256, nonce e verificação RS256 contra o JWKS oficial do Google.",
+      "sources": [
+        { "path": "backend/src/modules/auth/infrastructure/oauth/google-oauth.client.ts", "line": 69, "end_line": 105, "label": "HttpGoogleOAuthClient" }
+      ]
+    },
+    {
+      "id": "accounts_categories",
+      "type": "backend",
+      "icon": "briefcase",
+      "label": "Accounts & Categories",
+      "sublabel": "Contas, saldos e categorias",
+      "tag": "Domínio Base",
+      "row": 0,
+      "col": 1,
+      "detail": "Gerencia contas financeiras (saldos inicial, atual e projetado) e categorias padrão/customizadas compartilhadas por transações, recorrências, orçamentos e metas.",
+      "sources": [
+        { "path": "backend/src/app/compositon-root.ts", "line": 186, "end_line": 205, "label": "Accounts & Categories" }
+      ]
+    },
+    {
+      "id": "budgets_goals",
+      "type": "backend",
+      "icon": "flag",
+      "label": "Budgets & Goals",
+      "sublabel": "Orçamentos mensais e metas híbridas",
+      "tag": "Planejamento",
+      "row": 1,
+      "col": 1,
+      "detail": "Controla limites mensais por categoria com renovação automática e metas financeiras com aportes híbridos (vinculados a contas ou manuais).",
+      "sources": [
+        { "path": "backend/src/app/compositon-root.ts", "line": 221, "end_line": 251, "label": "Goals & Budgets" }
+      ]
+    },
+    {
+      "id": "social_notifications",
+      "type": "backend",
+      "icon": "bell",
+      "label": "Friendships, Groups & Alerts",
+      "sublabel": "Amizades, grupos e notificações",
+      "tag": "Colaboração",
+      "row": 2,
+      "col": 1,
+      "detail": "Orquestra solicitações de amizade, bloqueios, grupos de economia compartilhados com privacidade isolada e central de notificações in-app com preferências por categoria.",
+      "sources": [
+        { "path": "backend/src/app/compositon-root.ts", "line": 262, "end_line": 295, "label": "Friendships & Groups" },
+        { "path": "backend/src/app/compositon-root.ts", "line": 135, "end_line": 143, "label": "NotificationsService" }
+      ]
+    },
+    {
+      "id": "admin",
+      "type": "security",
+      "icon": "security",
+      "label": "Módulo Admin",
+      "sublabel": "Role ADMIN, convites, auditoria e jobs",
+      "tag": "Governança",
+      "row": 3,
+      "col": 1,
+      "detail": "Protegido por authenticate e requireAdmin; gerencia invite-only, convites, suspensão de usuários, categorias padrão, falhas operacionais e execução manual de jobs.",
+      "sources": [
+        { "path": "backend/src/app/compositon-root.ts", "line": 346, "end_line": 367, "label": "AdminService" },
+        { "path": "backend/src/modules/admin/presentation/routes/admin.routes.ts", "line": 20, "end_line": 50, "label": "createAdminRouter" }
+      ]
+    },
+    {
+      "id": "transactions",
+      "type": "backend",
+      "icon": "sync",
+      "label": "Transactions & Recurring",
+      "sublabel": "Lançamentos, transferências e regras",
+      "tag": "Movimentação",
+      "row": 0,
+      "col": 2,
+      "detail": "Executa receitas, despesas, transferências internas entre contas, estornos e regras recorrentes com deduplicação por competência e processamento manual ou agendado.",
+      "sources": [
+        { "path": "backend/src/app/compositon-root.ts", "line": 206, "end_line": 220, "label": "TransactionsService" },
+        { "path": "backend/src/app/compositon-root.ts", "line": 296, "end_line": 310, "label": "RecurringTransactions" }
+      ]
+    },
+    {
+      "id": "dashboard",
+      "type": "backend",
+      "icon": "chart",
+      "label": "Dashboard (BFF)",
+      "sublabel": "Resumo mensal, gráficos e pendências",
+      "tag": "Leitura BFF",
+      "row": 1,
+      "col": 2,
+      "detail": "Consolida visão geral mensal, saldos consolidados vs investimentos, pendências em aberto e progresso de orçamentos em uma resposta otimizada para a Home.",
+      "sources": [
+        { "path": "backend/src/app/compositon-root.ts", "line": 252, "end_line": 261, "label": "DashboardService" }
+      ]
+    },
+    {
+      "id": "users_storage",
+      "type": "backend",
+      "icon": "person",
+      "label": "Users & Storage",
+      "sublabel": "Perfil, onboarding, avatar e expurgo",
+      "tag": "Conta",
+      "row": 2,
+      "col": 2,
+      "detail": "Mantém cadastro, perfil, preferências, checklist/tour de onboarding, desativação reversível, expurgo após 30 dias e validação binária de fotos de perfil.",
+      "sources": [
+        { "path": "backend/src/app/compositon-root.ts", "line": 122, "end_line": 135, "label": "Storage & UserService" },
+        { "path": "backend/src/app/compositon-root.ts", "line": 175, "end_line": 185, "label": "UserOnboarding" }
+      ]
+    },
+    {
+      "id": "schedulers",
+      "type": "backend",
+      "tone": "orange",
+      "icon": "clock",
+      "label": "Schedulers & Job Locks",
+      "sublabel": "Orçamentos 00h, Recorr. 03h, Expurgo",
+      "tag": "Rotinas",
+      "row": 3,
+      "col": 2,
+      "detail": "Agendadores in-process iniciados no boot do servidor com JobExecutionLock compartilhado para impedir execução concorrente com disparos manuais do Admin.",
+      "sources": [
+        { "path": "backend/src/app/compositon-root.ts", "line": 311, "end_line": 345, "label": "Schedulers & Locks" },
+        { "path": "backend/src/server.ts", "line": 14, "end_line": 48, "label": "Server lifecycle" }
+      ]
+    },
+    {
+      "id": "postgres",
+      "type": "database",
+      "icon": "database",
+      "label": "PostgreSQL (Neon / Prisma)",
+      "sublabel": "14 módulos, sessões e auditoria",
+      "tag": "Prisma 7",
+      "row": 0,
+      "col": 3,
+      "detail": "Banco relacional único acessado via PrismaClient com adaptador PrismaPg, armazenando entidades financeiras, desafios MFA, vínculos OAuth, notificações e auditoria.",
+      "sources": [
+        { "path": "backend/src/shared/infrastructure/database/prisma-client.ts", "line": 1, "end_line": 15, "label": "prisma-client.ts" }
+      ]
+    },
+    {
+      "id": "observability",
+      "type": "backend",
+      "tone": "violet",
+      "icon": "doc",
+      "label": "Shared: Logs & Failures",
+      "sublabel": "Pino sanitizado e falhas operacionais",
+      "tag": "Shared",
+      "row": 1,
+      "col": 3,
+      "detail": "Camada transversal com Pino redigindo segredos/tokens e PrismaOperationalFailureRecorder gravando falhas de Resend, notificações, recorrências e expurgo.",
+      "sources": [
+        { "path": "backend/src/shared/infrastructure/observability/prisma-operational-failure.recorder.ts", "line": 35, "end_line": 55, "label": "FailureRecorder" }
+      ]
+    },
+    {
+      "id": "r2",
+      "type": "cloud",
+      "icon": "bucket",
+      "label": "Cloudflare R2 (S3)",
+      "sublabel": "Fotos de perfil e URLs assinadas",
+      "tag": "Object Store",
+      "row": 2,
+      "col": 3,
+      "detail": "Armazenamento compatível com S3 acessado exclusivamente pelo módulo storage para upload, substituição, URLs pré-assinadas e remoção no expurgo de contas.",
+      "sources": [
+        { "path": "backend/src/modules/storage/infrastructure/providers/cloudflare-r2/r2-client.ts", "line": 1, "end_line": 19, "label": "createR2Client" }
+      ]
+    },
+    {
+      "id": "resend",
+      "type": "external",
+      "icon": "mail",
+      "label": "Resend (E-mail)",
+      "sublabel": "MFA, reset, convites e expurgo",
+      "tag": "Externo",
+      "row": 3,
+      "col": 3,
+      "detail": "Envio transacional de códigos MFA, links de redefinição/reativação, convites de acesso/amizade e aviso de exclusão definitiva, instrumentado com failureRecorder.",
+      "sources": [
+        { "path": "backend/src/shared/infrastructure/providers/email/resend-email.provider.ts", "line": 23, "end_line": 49, "label": "ResendEmailProvider" }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "id": "entry_security",
+      "kind": "security-group",
+      "label": "Entrada HTTP & Autenticação",
+      "wraps": ["gateway", "auth"]
+    },
+    {
+      "id": "domain_core",
+      "kind": "region",
+      "label": "Monólito Modular (14 Módulos & Schedulers)",
+      "wraps": [
+        "accounts_categories",
+        "budgets_goals",
+        "social_notifications",
+        "admin",
+        "transactions",
+        "dashboard",
+        "users_storage",
+        "schedulers"
+      ]
+    },
+    {
+      "id": "persistence_obs",
+      "kind": "region",
+      "label": "Dados, Storage & Observabilidade",
+      "wraps": ["postgres", "observability", "r2"]
+    }
+  ],
+  "connections": [
+    {
+      "from": "gateway",
+      "to": "auth",
+      "label": "JWT/CSRF → 401/403",
+      "variant": "security",
+      "detail": "Valida cookie HttpOnly de acesso, sessão ativa e double-submit CSRF com Origin antes de liberar rotas protegidas.",
+      "citations": [
+        { "path": "backend/src/modules/auth/presentation/middlewares/authentication.middleware.ts", "line": 15, "end_line": 41 }
+      ]
+    },
+    {
+      "from": "gateway",
+      "to": "accounts_categories",
+      "label": "Rotas /api/v1/*",
+      "variant": "emphasis",
+      "detail": "Encaminha requisições autenticadas para os routers de domínio registrados em createApp.",
+      "citations": [
+        { "path": "backend/src/app/app.ts", "line": 56, "end_line": 85 }
+      ]
+    },
+    {
+      "from": "auth",
+      "to": "google_oauth",
+      "label": "OAuth 2.0 + PKCE",
+      "variant": "security",
+      "detail": "Troca code por id_token validado via JWKS RS256 e email_verified no callback OAuth.",
+      "citations": [
+        { "path": "backend/src/modules/auth/infrastructure/oauth/google-oauth.client.ts", "line": 69, "end_line": 94 }
+      ]
+    },
+    {
+      "from": "transactions",
+      "to": "accounts_categories",
+      "label": "Valida conta/cat",
+      "variant": "emphasis",
+      "detail": "Verifica propriedade da conta e categoria antes de efetivar lançamentos e recorrências.",
+      "citations": [
+        { "path": "backend/src/app/compositon-root.ts", "line": 207, "end_line": 213 },
+        { "path": "backend/src/app/compositon-root.ts", "line": 298, "end_line": 305 }
+      ]
+    },
+    {
+      "from": "budgets_goals",
+      "to": "accounts_categories",
+      "label": "Valida categorias",
+      "citations": [
+        { "path": "backend/src/app/compositon-root.ts", "line": 223, "end_line": 244 }
+      ]
+    },
+    {
+      "from": "dashboard",
+      "to": "budgets_goals",
+      "label": "Orçamentos",
+      "citations": [
+        { "path": "backend/src/app/compositon-root.ts", "line": 252, "end_line": 255 }
+      ]
+    },
+    {
+      "from": "budgets_goals",
+      "to": "social_notifications",
+      "label": "Alertas de metas",
+      "variant": "dashed",
+      "citations": [
+        { "path": "backend/src/app/compositon-root.ts", "line": 223, "end_line": 228 }
+      ]
+    },
+    {
+      "from": "transactions",
+      "to": "postgres",
+      "label": "Grava via Prisma",
+      "variant": "emphasis",
+      "detail": "Persiste transações, recorrências e atualiza saldos atomicamente no PostgreSQL.",
+      "citations": [
+        { "path": "backend/src/app/compositon-root.ts", "line": 206, "end_line": 213 }
+      ]
+    },
+    {
+      "from": "dashboard",
+      "to": "transactions",
+      "label": "Lê movimentações",
+      "detail": "Agrega saldos, competências e pendências para o resumo da Home.",
+      "citations": [
+        { "path": "backend/src/app/compositon-root.ts", "line": 252, "end_line": 255 }
+      ]
+    },
+    {
+      "from": "users_storage",
+      "to": "r2",
+      "label": "Avatar S3",
+      "variant": "security",
+      "detail": "Valida assinatura binária e envia/remove fotos de perfil no Cloudflare R2.",
+      "citations": [
+        { "path": "backend/src/app/compositon-root.ts", "line": 115, "end_line": 122 }
+      ]
+    },
+    {
+      "from": "observability",
+      "to": "postgres",
+      "label": "Salva falhas",
+      "detail": "Grava registros sanitizados na tabela operational_failures sem propagar exceções.",
+      "citations": [
+        { "path": "backend/src/shared/infrastructure/observability/prisma-operational-failure.recorder.ts", "line": 40, "end_line": 55 }
+      ]
+    },
+    {
+      "from": "admin",
+      "to": "schedulers",
+      "label": "Manual / 409",
+      "variant": "security",
+      "detail": "Disparo manual via /admin/jobs compartilhando recurringJobLock e purgeJobLock; retorna 409 Conflict se já houver execução ativa.",
+      "citations": [
+        { "path": "backend/src/app/compositon-root.ts", "line": 348, "end_line": 359 }
+      ]
+    },
+    {
+      "from": "schedulers",
+      "to": "users_storage",
+      "label": "Expurgo 30d",
+      "variant": "dashed",
+      "detail": "PurgeInactiveAccountsService exclui contas inativas voluntárias após 30 dias e remove foto no R2.",
+      "citations": [
+        { "path": "backend/src/app/compositon-root.ts", "line": 337, "end_line": 345 }
+      ]
+    },
+    {
+      "from": "schedulers",
+      "to": "resend",
+      "label": "Aviso expurgo",
+      "variant": "dashed",
+      "detail": "Envia e-mail transacional via Resend após exclusão definitiva da conta inativa.",
+      "citations": [
+        { "path": "backend/src/app/compositon-root.ts", "line": 332, "end_line": 340 }
+      ]
+    },
+    {
+      "from": "users_storage",
+      "to": "social_notifications",
+      "label": "Perfil & alertas",
+      "detail": "Integra dados de usuário e preferências com amizades, grupos e notificações in-app.",
+      "citations": [
+        { "path": "backend/src/app/compositon-root.ts", "line": 135, "end_line": 143 }
+      ]
+    },
+    {
+      "from": "dashboard",
+      "to": "observability",
+      "label": "Logs Pino",
+      "variant": "dashed",
+      "detail": "Serviços e produtores registram logs estruturados e falhas operacionais na camada shared.",
+      "citations": [
+        { "path": "backend/src/app/compositon-root.ts", "line": 100, "end_line": 103 }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Padrão interno (4 camadas)",
+      "items": [
+        "Cada um dos 14 módulos segue domain, application, infrastructure e presentation.",
+        "Toda a injeção de dependências é composta manualmente em compositon-root.ts sem framework de DI."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Fronteiras de privacidade",
+      "items": [
+        "Mutações exigem JWT HttpOnly, CSRF double-submit e validação estrita de Origin.",
+        "Admin nunca lê saldos nem extratos privados; Groups exibe apenas aportes do próprio grupo."
+      ]
+    },
+    {
+      "dot": "orange",
+      "title": "Jobs e resiliência",
+      "items": [
+        "JobExecutionLock impede concorrência entre crons (00h/03h/30d) e /admin/jobs (409 Conflict).",
+        "Falhas em Resend, notificações, recorrências e expurgo são gravadas em operational_failures."
+      ]
+    }
+  ]
+}

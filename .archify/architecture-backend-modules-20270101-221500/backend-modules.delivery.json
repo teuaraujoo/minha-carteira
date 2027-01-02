@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "0e830919-3b0d-4203-9f04-26c7e9e1a442",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "C:\\Users\\teco0\\Documents\\GitHub\\minha-carteira\\.archify\\architecture-backend-modules-20270101-221500\\candidate.json",
+  "output": "C:\\Users\\teco0\\Documents\\GitHub\\minha-carteira\\.archify\\architecture-backend-modules-20270101-221500\\backend-modules.html",
+  "specification": {
+    "sha256": "3bca347614c99d5f17220d544e58b6fe3432b3eab245ea40101bc6048d8dc846",
+    "bytes": 17148
+  },
+  "artifact": {
+    "sha256": "6010f22a2cf3fbb055a78dea0aa4f0482b0f772e4af66f8d69ba421db185d3ed",
+    "bytes": 943874
+  }
+}

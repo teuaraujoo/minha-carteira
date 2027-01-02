@@ -1,0 +1,496 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Dependências e Comunicação entre Módulos do Backend (A → B = A importa B)",
+    "locale": "pt-BR",
+    "output": ".archify/architecture-backend-dependencies-20270101-223200/backend-dependencies.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/teuaraujoo/minha-carteira.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "5dcfbd0a27494b9ab5741d73528b8ae92db70902"
+    },
+    "legend": {
+      "entries": {
+        "database": { "label": "Base independente (só consumido)" },
+        "security": { "label": "Identidade & Governança" },
+        "backend": { "label": "Domínio Financeiro" },
+        "cloud": { "label": "Domínio Social" },
+        "messagebus": { "label": "Folha (0 dependentes)" }
+      }
+    }
+  },
+  "layout": {
+    "mode": "grid"
+  },
+  "components": [
+    {
+      "id": "storage",
+      "type": "database",
+      "icon": "bucket",
+      "label": "storage",
+      "sublabel": "100% independente · sem rotas HTTP",
+      "tag": "0 deps · 2 usos",
+      "row": 0,
+      "col": 0,
+      "detail": "Módulo totalmente independente (0 imports de outros módulos em domínio ou apresentação). Fornece StorageOperations e Cloudflare R2 para users e admin.",
+      "sources": [
+        { "path": "backend/src/modules/storage/index.ts", "line": 1, "end_line": 6, "label": "storage/index.ts" }
+      ]
+    },
+    {
+      "id": "notifications",
+      "type": "database",
+      "icon": "bell",
+      "label": "notifications",
+      "sublabel": "Independente no domínio · mais usado",
+      "tag": "0 deps · 6 usos",
+      "row": 0,
+      "col": 1,
+      "detail": "Núcleo transversal de alertas in-app sem dependências de domínio de outros módulos. Consumido por auth, friendships, goals, groups, transactions e recurring-transactions.",
+      "sources": [
+        { "path": "backend/src/modules/notifications/index.ts", "line": 1, "end_line": 8, "label": "notifications/index.ts" }
+      ]
+    },
+    {
+      "id": "categories",
+      "type": "database",
+      "icon": "filter",
+      "label": "categories",
+      "sublabel": "Independente no domínio · base fiscal",
+      "tag": "0 deps · 5 usos",
+      "row": 0,
+      "col": 2,
+      "detail": "Módulo base de categorias sem dependências de domínio de outros módulos. Consumido por transactions, recurring-transactions, budgets, goals e admin.",
+      "sources": [
+        { "path": "backend/src/modules/categories/index.ts", "line": 1, "end_line": 10, "label": "categories/index.ts" }
+      ]
+    },
+    {
+      "id": "accounts",
+      "type": "database",
+      "icon": "briefcase",
+      "label": "accounts",
+      "sublabel": "Independente no domínio · saldos",
+      "tag": "0 deps · 3 usos",
+      "row": 0,
+      "col": 3,
+      "detail": "Módulo base de contas financeiras sem dependências de domínio de outros módulos. Consumido por transactions, recurring-transactions e dashboard.",
+      "sources": [
+        { "path": "backend/src/modules/accounts/index.ts", "line": 1, "end_line": 10, "label": "accounts/index.ts" }
+      ]
+    },
+    {
+      "id": "users",
+      "type": "security",
+      "icon": "person",
+      "label": "users",
+      "sublabel": "Importa storage e auth (ciclo)",
+      "tag": "2 deps · 2 usos",
+      "row": 1,
+      "col": 0,
+      "detail": "Depende de storage (avatar e expurgo) e auth (revogação de sessões e OAuth). Consumido no domínio por auth e admin, e nas rotas HTTP pelos demais módulos.",
+      "sources": [
+        { "path": "backend/src/modules/users/application/services/users.service.ts", "line": 4, "end_line": 23, "label": "users.service.ts" }
+      ]
+    },
+    {
+      "id": "auth",
+      "type": "security",
+      "icon": "lock",
+      "label": "auth",
+      "sublabel": "Importa users (ciclo) e notifications",
+      "tag": "2 deps · 2 usos",
+      "row": 1,
+      "col": 1,
+      "detail": "Depende de users (credenciais/cadastro) e notifications. Fornece middlewares JWT/CSRF/requireAdmin nas rotas HTTP de todos os módulos e é consumido por admin e users.",
+      "sources": [
+        { "path": "backend/src/modules/auth/application/services/auth.service.ts", "line": 44, "end_line": 53, "label": "auth.service.ts" }
+      ]
+    },
+    {
+      "id": "friendships",
+      "type": "cloud",
+      "icon": "star",
+      "label": "friendships",
+      "sublabel": "Importa notifications · usado por groups",
+      "tag": "1 dep · 1 uso",
+      "row": 1,
+      "col": 2,
+      "detail": "Depende apenas de notifications no domínio. Fornece validação de amizade e bloqueios consumida exclusivamente por groups.",
+      "sources": [
+        { "path": "backend/src/modules/friendships/application/services/friendships.service.ts", "line": 7, "end_line": 12, "label": "friendships.service.ts" }
+      ]
+    },
+    {
+      "id": "transactions",
+      "type": "backend",
+      "icon": "sync",
+      "label": "transactions",
+      "sublabel": "Hub financeiro · 3 deps, 3 usos",
+      "tag": "3 deps · 3 usos",
+      "row": 1,
+      "col": 3,
+      "detail": "Importa accounts, categories e notifications. Fornece enums, tipos e domínio consumidos por budgets, recurring-transactions e dashboard.",
+      "sources": [
+        { "path": "backend/src/modules/transactions/application/services/transactions.service.ts", "line": 4, "end_line": 12, "label": "transactions.service.ts" }
+      ]
+    },
+    {
+      "id": "goals",
+      "type": "messagebus",
+      "icon": "flag",
+      "label": "goals",
+      "sublabel": "Folha · importa categories e notifications",
+      "tag": "2 deps · 0 usos",
+      "row": 2,
+      "col": 1,
+      "detail": "Módulo folha (ninguém importa goals). Depende apenas de categories e notifications.",
+      "sources": [
+        { "path": "backend/src/modules/goals/application/services/goals.service.ts", "line": 5, "end_line": 11, "label": "goals.service.ts" }
+      ]
+    },
+    {
+      "id": "groups",
+      "type": "messagebus",
+      "icon": "globe",
+      "label": "groups",
+      "sublabel": "Folha · friendships e notifications",
+      "tag": "2 deps · 0 usos",
+      "row": 2,
+      "col": 2,
+      "detail": "Módulo folha social (ninguém importa groups). Depende de friendships para validar convites e de notifications para alertas.",
+      "sources": [
+        { "path": "backend/src/modules/groups/application/services/groups.service.ts", "line": 5, "end_line": 11, "label": "groups.service.ts" }
+      ]
+    },
+    {
+      "id": "budgets",
+      "type": "backend",
+      "icon": "calendar",
+      "label": "budgets",
+      "sublabel": "Importa categories e transactions",
+      "tag": "2 deps · 1 uso",
+      "row": 2,
+      "col": 3,
+      "detail": "Depende de categories (limites por categoria) e transactions (enums de movimentação). Consumido por dashboard.",
+      "sources": [
+        { "path": "backend/src/modules/budgets/application/services/budgets.service.ts", "line": 4, "end_line": 5, "label": "budgets.service.ts" },
+        { "path": "backend/src/modules/budgets/domain/enums/budget.enums.ts", "line": 1, "end_line": 2, "label": "budget.enums.ts" }
+      ]
+    },
+    {
+      "id": "admin",
+      "type": "security",
+      "icon": "security",
+      "label": "admin",
+      "sublabel": "Folha orquestradora · maior acoplamento",
+      "tag": "5 deps · 0 usos",
+      "row": 3,
+      "col": 0,
+      "detail": "Módulo folha administrativo (0 dependentes) com maior fan-out: importa auth, users, storage, categories e recurring-transactions.",
+      "sources": [
+        { "path": "backend/src/modules/admin/application/services/admin.service.ts", "line": 7, "end_line": 17, "label": "admin.service.ts" }
+      ]
+    },
+    {
+      "id": "recurring_transactions",
+      "type": "backend",
+      "icon": "clock",
+      "label": "recurring-transactions",
+      "sublabel": "Importa 4 módulos · usado por admin",
+      "tag": "4 deps · 1 uso",
+      "row": 3,
+      "col": 2,
+      "detail": "Importa transactions, accounts, categories e notifications. Seu serviço de processamento em lote é consumido por admin para disparo manual.",
+      "sources": [
+        { "path": "backend/src/modules/recurring-transactions/application/services/recurring-transactions.service.ts", "line": 4, "end_line": 9, "label": "recurring.service.ts" }
+      ]
+    },
+    {
+      "id": "dashboard",
+      "type": "messagebus",
+      "icon": "chart",
+      "label": "dashboard",
+      "sublabel": "Folha BFF · agrega 3 módulos",
+      "tag": "3 deps · 0 usos",
+      "row": 3,
+      "col": 3,
+      "detail": "Módulo folha de leitura (BFF). Consome accounts, budgets e transactions sem ser importado por nenhum outro módulo.",
+      "sources": [
+        { "path": "backend/src/modules/dashboard/application/services/dashboard.service.ts", "line": 3, "end_line": 6, "label": "dashboard.service.ts" }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "id": "independent_base",
+      "kind": "region",
+      "label": "Módulos Independentes (Base — só são consumidos no domínio)",
+      "wraps": ["storage", "notifications", "categories", "accounts"]
+    },
+    {
+      "id": "identity_cycle",
+      "kind": "security-group",
+      "label": "Identidade (ciclo mútuo)",
+      "wraps": ["users", "auth"]
+    }
+  ],
+  "connections": [
+    {
+      "from": "users",
+      "to": "storage",
+      "variant": "emphasis",
+      "detail": "users importa StorageOperations e StorageContextType de storage para upload de avatar e limpeza no expurgo.",
+      "citations": [
+        { "path": "backend/src/modules/users/application/services/users.service.ts", "line": 4, "end_line": 5 }
+      ]
+    },
+    {
+      "from": "users",
+      "to": "auth",
+      "label": "Ciclo",
+      "variant": "security",
+      "detail": "users importa PrismaRefreshTokenRepository, OAuthProvider e IOAuthAccountRepository de auth para revogar sessões e exibir vínculos sociais.",
+      "citations": [
+        { "path": "backend/src/modules/users/application/services/users.service.ts", "line": 21, "end_line": 23 }
+      ]
+    },
+    {
+      "from": "auth",
+      "to": "users",
+      "variant": "security",
+      "detail": "auth importa UserService, PrismaUsersRepository e enums de users para autenticação, cadastro e bloqueio de conta.",
+      "citations": [
+        { "path": "backend/src/modules/auth/application/services/auth.service.ts", "line": 44, "end_line": 47 }
+      ]
+    },
+    {
+      "from": "auth",
+      "to": "notifications",
+      "variant": "dashed",
+      "detail": "auth importa NotificationsService e enums de notifications para registrar alertas de segurança.",
+      "citations": [
+        { "path": "backend/src/modules/auth/application/services/auth.service.ts", "line": 48, "end_line": 52 }
+      ]
+    },
+    {
+      "from": "friendships",
+      "to": "notifications",
+      "variant": "dashed",
+      "detail": "friendships importa NotificationsService para notificar pedidos e aceites de amizade.",
+      "citations": [
+        { "path": "backend/src/modules/friendships/application/services/friendships.service.ts", "line": 7, "end_line": 12 }
+      ]
+    },
+    {
+      "from": "transactions",
+      "to": "accounts",
+      "variant": "emphasis",
+      "detail": "transactions importa AccountsService para validar contas de origem e destino.",
+      "citations": [
+        { "path": "backend/src/modules/transactions/application/services/transactions.service.ts", "line": 4, "end_line": 5 }
+      ]
+    },
+    {
+      "from": "transactions",
+      "to": "categories",
+      "variant": "emphasis",
+      "detail": "transactions importa CategoriesService para validar categorias ativas.",
+      "citations": [
+        { "path": "backend/src/modules/transactions/application/services/transactions.service.ts", "line": 6, "end_line": 7 }
+      ]
+    },
+    {
+      "from": "transactions",
+      "to": "notifications",
+      "variant": "dashed",
+      "detail": "transactions importa NotificationsService para alertas financeiros.",
+      "citations": [
+        { "path": "backend/src/modules/transactions/application/services/transactions.service.ts", "line": 8, "end_line": 12 }
+      ]
+    },
+    {
+      "from": "goals",
+      "to": "notifications",
+      "variant": "dashed",
+      "detail": "goals importa NotificationsService para notificar marcos e prazos de metas.",
+      "citations": [
+        { "path": "backend/src/modules/goals/application/services/goals.service.ts", "line": 7, "end_line": 11 }
+      ]
+    },
+    {
+      "from": "goals",
+      "to": "categories",
+      "detail": "goals importa CategoriesService para validar categorias nos aportes vinculados.",
+      "citations": [
+        { "path": "backend/src/modules/goals/application/services/goals.service.ts", "line": 5, "end_line": 6 }
+      ]
+    },
+    {
+      "from": "groups",
+      "to": "friendships",
+      "variant": "emphasis",
+      "detail": "groups importa FriendshipsService para validar relação de amizade e bloqueios antes de convidar membros.",
+      "citations": [
+        { "path": "backend/src/modules/groups/application/services/groups.service.ts", "line": 5, "end_line": 5 }
+      ]
+    },
+    {
+      "from": "groups",
+      "to": "notifications",
+      "variant": "dashed",
+      "detail": "groups importa NotificationsService para convites e eventos de grupo.",
+      "citations": [
+        { "path": "backend/src/modules/groups/application/services/groups.service.ts", "line": 6, "end_line": 11 }
+      ]
+    },
+    {
+      "from": "budgets",
+      "to": "transactions",
+      "variant": "emphasis",
+      "detail": "budgets importa enums de transactions para apurar despesas do período.",
+      "citations": [
+        { "path": "backend/src/modules/budgets/domain/enums/budget.enums.ts", "line": 1, "end_line": 1 }
+      ]
+    },
+    {
+      "from": "budgets",
+      "to": "categories",
+      "variant": "emphasis",
+      "detail": "budgets importa CategoriesService para vincular limites por categoria.",
+      "citations": [
+        { "path": "backend/src/modules/budgets/application/services/budgets.service.ts", "line": 4, "end_line": 5 }
+      ]
+    },
+    {
+      "from": "recurring_transactions",
+      "to": "transactions",
+      "variant": "emphasis",
+      "detail": "recurring-transactions importa contratos e enums de transactions para gerar lançamentos vencidos.",
+      "citations": [
+        { "path": "backend/src/modules/recurring-transactions/application/services/recurring-transactions.service.ts", "line": 9, "end_line": 9 }
+      ]
+    },
+    {
+      "from": "recurring_transactions",
+      "to": "accounts",
+      "detail": "recurring-transactions importa AccountsService para validar conta de origem/destino.",
+      "citations": [
+        { "path": "backend/src/modules/recurring-transactions/application/services/recurring-transactions.service.ts", "line": 4, "end_line": 5 }
+      ]
+    },
+    {
+      "from": "recurring_transactions",
+      "to": "categories",
+      "detail": "recurring-transactions importa CategoriesService para validar categoria da regra.",
+      "citations": [
+        { "path": "backend/src/modules/recurring-transactions/application/services/recurring-transactions.service.ts", "line": 6, "end_line": 7 }
+      ]
+    },
+    {
+      "from": "recurring_transactions",
+      "to": "notifications",
+      "variant": "dashed",
+      "detail": "recurring-transactions importa NotificationsService para avisar sobre lançamentos processados.",
+      "citations": [
+        { "path": "backend/src/modules/recurring-transactions/application/services/recurring-transactions.service.ts", "line": 8, "end_line": 8 }
+      ]
+    },
+    {
+      "from": "dashboard",
+      "to": "budgets",
+      "variant": "emphasis",
+      "detail": "dashboard importa BudgetsService para consolidar alertas de orçamento na Home.",
+      "citations": [
+        { "path": "backend/src/modules/dashboard/application/services/dashboard.service.ts", "line": 4, "end_line": 4 }
+      ]
+    },
+    {
+      "from": "dashboard",
+      "to": "transactions",
+      "detail": "dashboard importa tipos de transactions para compor resumos e pendências.",
+      "citations": [
+        { "path": "backend/src/modules/dashboard/application/services/dashboard.service.ts", "line": 6, "end_line": 6 }
+      ]
+    },
+    {
+      "from": "dashboard",
+      "to": "accounts",
+      "detail": "dashboard importa tipos de accounts para consolidar saldos e investimentos.",
+      "citations": [
+        { "path": "backend/src/modules/dashboard/application/services/dashboard.service.ts", "line": 3, "end_line": 3 }
+      ]
+    },
+    {
+      "from": "admin",
+      "to": "users",
+      "variant": "security",
+      "detail": "admin importa PurgeInactiveAccountsService e enums de users para gestão e expurgo manual.",
+      "citations": [
+        { "path": "backend/src/modules/admin/application/services/admin.service.ts", "line": 16, "end_line": 17 }
+      ]
+    },
+    {
+      "from": "admin",
+      "to": "auth",
+      "variant": "security",
+      "detail": "admin importa AuthService para emissão e gestão de convites de acesso.",
+      "citations": [
+        { "path": "backend/src/modules/admin/application/services/admin.service.ts", "line": 7, "end_line": 7 }
+      ]
+    },
+    {
+      "from": "admin",
+      "to": "storage",
+      "detail": "admin importa StorageOperations para remover avatares ao gerenciar contas.",
+      "citations": [
+        { "path": "backend/src/modules/admin/application/services/admin.service.ts", "line": 11, "end_line": 12 }
+      ]
+    },
+    {
+      "from": "admin",
+      "to": "categories",
+      "detail": "admin importa contratos de categories para manter categorias padrão globais.",
+      "citations": [
+        { "path": "backend/src/modules/admin/application/services/admin.service.ts", "line": 8, "end_line": 8 }
+      ]
+    },
+    {
+      "from": "admin",
+      "to": "recurring_transactions",
+      "detail": "admin importa ProcessDueRecurringTransactionsService para acionar processamento manual.",
+      "citations": [
+        { "path": "backend/src/modules/admin/application/services/admin.service.ts", "line": 9, "end_line": 10 }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Módulos independentes (só consumidos)",
+      "items": [
+        "storage é 100% isolado (0 deps em domínio e apresentação; sem rotas HTTP).",
+        "accounts, categories e notifications têm 0 deps de domínio (notifications é o mais consumido: 6 módulos)."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Único ciclo e dependência HTTP",
+      "items": [
+        "users ↔ auth é o único ciclo real no domínio; os outros 12 módulos formam um grafo acíclico (DAG).",
+        "Nas rotas HTTP (presentation/), todos os 13 módulos com API importam middlewares de auth + UserService."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Folhas (0 dependentes) e Shared",
+      "items": [
+        "goals, groups, dashboard e admin são folhas puras: nenhum outro módulo os importa.",
+        "Todos os 14 módulos consomem backend/src/shared/ (Prisma, Pino, AppError, Resend e JobExecutionLock)."
+      ]
+    }
+  ]
+}

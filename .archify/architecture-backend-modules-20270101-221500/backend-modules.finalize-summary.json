@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\Users\\teco0\\Documents\\GitHub\\minha-carteira\\.archify\\architecture-backend-modules-20270101-221500\\candidate.json",
+    "sha256": "3bca347614c99d5f17220d544e58b6fe3432b3eab245ea40101bc6048d8dc846",
+    "bytes": 17148
+  },
+  "artifact": {
+    "path": "C:\\Users\\teco0\\Documents\\GitHub\\minha-carteira\\.archify\\architecture-backend-modules-20270101-221500\\backend-modules.html",
+    "sha256": "6010f22a2cf3fbb055a78dea0aa4f0482b0f772e4af66f8d69ba421db185d3ed",
+    "bytes": 943874
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\Users\\teco0\\Documents\\GitHub\\minha-carteira\\.archify\\architecture-backend-modules-20270101-221500\\backend-modules.finalize.json",
+    "summaryReceipt": "C:\\Users\\teco0\\Documents\\GitHub\\minha-carteira\\.archify\\architecture-backend-modules-20270101-221500\\backend-modules.finalize-summary.json",
+    "browserCheckReceipt": "C:\\Users\\teco0\\Documents\\GitHub\\minha-carteira\\.archify\\architecture-backend-modules-20270101-221500\\backend-modules.browser-check.json"
+  },
+  "repositoryReferences": {
+    "status": "verified",
+    "revision": "5dcfbd0a27494b9ab5741d73528b8ae92db70902",
+    "count": 38
+  },
+  "codeAnalysisOffer": {
+    "action": "offer-code-analysis",
+    "reason": "Archify’s built-in Architecture Diagnosis adds component findings, a radial star map, and a rotatable 3D view of repository dependencies.",
+    "instruction": "Use the referenced pitch once per repository and wait for consent before starting.",
+    "dependencies": "installed",
+    "diagramButton": true,
+    "quality": "showcase",
+    "start": {
+      "argv": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\teco0\\.agents\\skills\\archify\\bin\\archify.mjs",
+        "start",
+        "C:\\Users\\teco0\\Documents\\GitHub\\minha-carteira",
+        "--ir",
+        "C:\\Users\\teco0\\Documents\\GitHub\\minha-carteira\\.archify\\architecture-backend-modules-20270101-221500\\candidate.json",
+        "--quality",
+        "showcase"
+      ]
+    },
+    "reference": "references/delivery-contract.md#architecture-diagnosis-offer"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.5.0",
+    "availableVersion": "3.5.0",
+    "releaseNotes": null,
+    "checkedAt": "2027-01-02T01:14:32.923Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 28704,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}
