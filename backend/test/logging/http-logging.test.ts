@@ -83,7 +83,13 @@ test("aliases use their first registered pattern and unmatched routes hide concr
   assert.equal(JSON.stringify(summaries).includes("private=value"), false);
 });
 
-test("expected and unexpected failures log one diagnostic plus one summary at centralized levels", async () => {
+test("expected and unexpected failures log one diagnostic plus one summary at centralized levels", async (t) => {
+  const previousNodeEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  t.after(() => {
+    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousNodeEnv;
+  });
   const logger = new CapturingLogger();
   await withServer(fixtureApp(logger), async (url) => {
     const expected = await fetch(`${url}/expected/concrete-id`);
@@ -104,7 +110,13 @@ test("expected and unexpected failures log one diagnostic plus one summary at ce
   assert.equal(failed[1]?.input.requestId, completed[1]?.input.requestId);
 });
 
-test("malformed JSON is normalized before logging and does not expose the submitted body", async () => {
+test("malformed JSON is normalized before logging and does not expose the submitted body", async (t) => {
+  const previousNodeEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  t.after(() => {
+    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousNodeEnv;
+  });
   const logger = new CapturingLogger();
   await withServer(createApp({ logger, authRouter: Router(), usersRouter: Router(), allowedOrigins: [] }), async (url) => {
     const response = await fetch(`${url}/health`, {
@@ -168,7 +180,13 @@ test("terminal handler destroys a started response without forwarding raw errors
   assert.equal(forwarded, false);
 });
 
-test("production adapter serializes sanitized HTTP diagnostics without changing the response", async () => {
+test("production adapter serializes sanitized HTTP diagnostics without changing the response", async (t) => {
+  const previousNodeEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  t.after(() => {
+    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousNodeEnv;
+  });
   let output = "";
   const destination = new Writable({
     write(chunk, _encoding, callback) { output += chunk.toString(); callback(); },

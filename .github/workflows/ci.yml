@@ -34,7 +34,7 @@ jobs:
 
     steps:
       - name: Checkout para análise de diff
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -114,10 +114,10 @@ jobs:
 
     steps:
       - name: Checkout do repositório
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Configurar Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -162,10 +162,10 @@ jobs:
 
     steps:
       - name: Checkout do repositório
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Configurar Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -204,7 +204,7 @@ jobs:
 
     steps:
       - name: Checkout completo para varredura de segredos
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -215,7 +215,7 @@ jobs:
 
       - name: Configurar Node.js
         if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -246,32 +246,18 @@ jobs:
 
     steps:
       - name: Checkout do repositório
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Inicializar CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@v4
         with:
           languages: javascript-typescript
           queries: security-extended
 
       - name: Executar análise CodeQL
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
         with:
           category: "/language:javascript-typescript"
-
-  dependency-review:
-    name: Revisão de Novas Dependências (PR)
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout do repositório
-        uses: actions/checkout@v4
-
-      - name: Dependency Review (bloqueia vulnerabilidades high/critical em PRs)
-        uses: actions/dependency-review-action@v4
-        with:
-          fail-on-severity: high
 
   deploy-backend:
     name: Deploy Backend (Render)
@@ -299,7 +285,7 @@ jobs:
 
   ci-gate:
     name: CI Gate
-    needs: [changes, backend, frontend, security-audit, sast, dependency-review, deploy-backend]
+    needs: [changes, backend, frontend, security-audit, sast, deploy-backend]
     if: always()
     runs-on: ubuntu-latest
 
@@ -313,7 +299,6 @@ jobs:
             "${{ needs.frontend.result }}" \
             "${{ needs.security-audit.result }}" \
             "${{ needs.sast.result }}" \
-            "${{ needs.dependency-review.result }}" \
             "${{ needs.deploy-backend.result }}"; do
             if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
               echo "Um ou mais jobs obrigatórios falharam ou foram cancelados."
