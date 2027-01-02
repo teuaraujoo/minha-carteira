@@ -1,0 +1,239 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Detectar áreas alteradas
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+
+    steps:
+      - name: Checkout para análise de diff
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Classificar arquivos alterados (backend / frontend)
+        id: filter
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+            echo "Disparo manual: backend=true frontend=true"
+            exit 0
+          fi
+
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            CHANGED_FILES=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
+          else
+            BEFORE="${{ github.event.before }}"
+            if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+              echo "backend=true" >> "$GITHUB_OUTPUT"
+              echo "frontend=true" >> "$GITHUB_OUTPUT"
+              echo "Push inicial: backend=true frontend=true"
+              exit 0
+            fi
+            CHANGED_FILES=$(git diff --name-only "$BEFORE" "${{ github.sha }}")
+          fi
+
+          BACKEND=false
+          FRONTEND=false
+
+          if echo "$CHANGED_FILES" | grep -qE '^\.github/workflows/ci\.yml$'; then
+            BACKEND=true
+            FRONTEND=true
+          fi
+
+          if echo "$CHANGED_FILES" | grep -qE '^backend/'; then
+            BACKEND=true
+          fi
+
+          if echo "$CHANGED_FILES" | grep -qE '^frontend/'; then
+            FRONTEND=true
+          fi
+
+          echo "backend=$BACKEND" >> "$GITHUB_OUTPUT"
+          echo "frontend=$FRONTEND" >> "$GITHUB_OUTPUT"
+          echo "Áreas detectadas: backend=$BACKEND frontend=$FRONTEND"
+
+  backend:
+    name: Backend (SQL, Typecheck e Testes)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Habilitar Corepack (Yarn 4)
+        run: corepack enable
+
+      - name: Cache do Yarn (Backend)
+        uses: actions/cache@v4
+        with:
+          path: backend/.yarn/cache
+          key: yarn-backend-${{ runner.os }}-${{ hashFiles('backend/yarn.lock') }}
+          restore-keys: yarn-backend-${{ runner.os }}-
+
+      - name: Instalar dependências (immutable)
+        run: yarn install --immutable
+
+      - name: Validar arquivos SQL das migrations
+        run: yarn migrations:validate
+
+      - name: Gerar tipos do Prisma Client
+        env:
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+        run: yarn prisma:generate
+
+      - name: Checagem de tipos (TypeScript)
+        run: yarn typecheck
+
+      - name: Executar suíte de testes
+        env:
+          NODE_ENV: test
+          JWT_SECRET: ci-test-jwt-secret-key-with-at-least-32-chars
+        run: yarn test
+
+  frontend:
+    name: Frontend (Typegen, Typecheck, Lint e Build)
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Habilitar Corepack (Yarn 4)
+        run: corepack enable
+
+      - name: Cache do Yarn (Frontend)
+        uses: actions/cache@v4
+        with:
+          path: frontend/.yarn/cache
+          key: yarn-frontend-${{ runner.os }}-${{ hashFiles('frontend/yarn.lock') }}
+          restore-keys: yarn-frontend-${{ runner.os }}-
+
+      - name: Instalar dependências (immutable)
+        run: yarn install --immutable
+
+      - name: Gerar tipos de rota do Next.js
+        run: yarn next typegen
+
+      - name: Checagem de tipos (TypeScript)
+        run: yarn tsc --noEmit
+
+      - name: Análise estática (ESLint)
+        run: yarn lint
+
+      - name: Build de produção (Next.js)
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8080
+        run: yarn build
+
+  security-audit:
+    name: Auditoria de Dependências e Segredos
+    needs: changes
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout completo para varredura de segredos
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Varredura de segredos (TruffleHog)
+        uses: trufflesecurity/trufflehog@main
+        with:
+          extra_args: --only-verified
+
+      - name: Configurar Node.js
+        if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Habilitar Corepack (Yarn 4)
+        if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true'
+        run: corepack enable
+
+      - name: Auditoria de dependências — Backend (high/critical)
+        if: needs.changes.outputs.backend == 'true'
+        working-directory: backend
+        run: yarn npm audit --severity high
+
+      - name: Auditoria de dependências — Frontend (high/critical)
+        if: needs.changes.outputs.frontend == 'true'
+        working-directory: frontend
+        run: yarn npm audit --severity high
+
+  dependency-review:
+    name: Revisão de Novas Dependências (PR)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Dependency Review (bloqueia vulnerabilidades high/critical em PRs)
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+
+  ci-gate:
+    name: CI Gate
+    needs: [changes, backend, frontend, security-audit, dependency-review]
+    if: always()
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Consolidar resultado da pipeline
+        shell: bash
+        run: |
+          for result in \
+            "${{ needs.changes.result }}" \
+            "${{ needs.backend.result }}" \
+            "${{ needs.frontend.result }}" \
+            "${{ needs.security-audit.result }}" \
+            "${{ needs.dependency-review.result }}"; do
+            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
+              echo "Um ou mais jobs obrigatórios falharam ou foram cancelados."
+              exit 1
+            fi
+          done
+          echo "CI Gate aprovado (backend=${{ needs.backend.result }}, frontend=${{ needs.frontend.result }}, security=${{ needs.security-audit.result }})."
