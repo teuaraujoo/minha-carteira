@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    # Execução semanal do SAST toda segunda-feira às 06:00 UTC
+    - cron: "0 6 * * 1"
   workflow_dispatch:
     inputs:
       deploy_backend:
@@ -27,6 +30,7 @@ jobs:
       backend: ${{ steps.filter.outputs.backend }}
       backend_deploy: ${{ steps.filter.outputs.backend_deploy }}
       frontend: ${{ steps.filter.outputs.frontend }}
+      sast: ${{ steps.filter.outputs.sast }}
 
     steps:
       - name: Checkout para análise de diff
@@ -34,15 +38,25 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Classificar arquivos alterados (backend / frontend)
+      - name: Classificar arquivos alterados (backend / frontend / SAST)
         id: filter
         shell: bash
         run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+            echo "backend_deploy=false" >> "$GITHUB_OUTPUT"
+            echo "frontend=false" >> "$GITHUB_OUTPUT"
+            echo "sast=true" >> "$GITHUB_OUTPUT"
+            echo "Agendamento semanal: executando apenas SAST."
+            exit 0
+          fi
+
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "backend=true" >> "$GITHUB_OUTPUT"
             echo "backend_deploy=${{ inputs.deploy_backend }}" >> "$GITHUB_OUTPUT"
             echo "frontend=true" >> "$GITHUB_OUTPUT"
-            echo "Disparo manual: backend=true backend_deploy=${{ inputs.deploy_backend }} frontend=true"
+            echo "sast=true" >> "$GITHUB_OUTPUT"
+            echo "Disparo manual: backend=true backend_deploy=${{ inputs.deploy_backend }} frontend=true sast=true"
             exit 0
           fi
 
@@ -54,7 +68,8 @@ jobs:
               echo "backend=true" >> "$GITHUB_OUTPUT"
               echo "backend_deploy=true" >> "$GITHUB_OUTPUT"
               echo "frontend=true" >> "$GITHUB_OUTPUT"
-              echo "Push inicial: backend=true backend_deploy=true frontend=true"
+              echo "sast=true" >> "$GITHUB_OUTPUT"
+              echo "Push inicial: backend=true backend_deploy=true frontend=true sast=true"
               exit 0
             fi
             CHANGED_FILES=$(git diff --name-only "$BEFORE" "${{ github.sha }}")
@@ -63,25 +78,30 @@ jobs:
           BACKEND=false
           BACKEND_DEPLOY=false
           FRONTEND=false
+          SAST=false
 
           if echo "$CHANGED_FILES" | grep -qE '^\.github/workflows/ci\.yml$'; then
             BACKEND=true
             FRONTEND=true
+            SAST=true
           fi
 
           if echo "$CHANGED_FILES" | grep -qE '^backend/'; then
             BACKEND=true
             BACKEND_DEPLOY=true
+            SAST=true
           fi
 
           if echo "$CHANGED_FILES" | grep -qE '^frontend/'; then
             FRONTEND=true
+            SAST=true
           fi
 
           echo "backend=$BACKEND" >> "$GITHUB_OUTPUT"
           echo "backend_deploy=$BACKEND_DEPLOY" >> "$GITHUB_OUTPUT"
           echo "frontend=$FRONTEND" >> "$GITHUB_OUTPUT"
-          echo "Áreas detectadas: backend=$BACKEND backend_deploy=$BACKEND_DEPLOY frontend=$FRONTEND"
+          echo "sast=$SAST" >> "$GITHUB_OUTPUT"
+          echo "Áreas detectadas: backend=$BACKEND backend_deploy=$BACKEND_DEPLOY frontend=$FRONTEND sast=$SAST"
 
   backend:
     name: Backend (SQL, Typecheck e Testes)
@@ -179,6 +199,7 @@ jobs:
   security-audit:
     name: Auditoria de Dependências e Segredos
     needs: changes
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
 
     steps:
@@ -212,6 +233,32 @@ jobs:
         working-directory: frontend
         run: yarn npm audit --severity high
 
+  sast:
+    name: Análise Estática de Segurança (CodeQL SAST)
+    needs: changes
+    if: needs.changes.outputs.sast == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      packages: read
+      security-events: write
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Inicializar CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+
+      - name: Executar análise CodeQL
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:javascript-typescript"
+
   dependency-review:
     name: Revisão de Novas Dependências (PR)
     if: github.event_name == 'pull_request'
@@ -228,7 +275,7 @@ jobs:
 
   deploy-backend:
     name: Deploy Backend (Render)
-    needs: [changes, backend, security-audit]
+    needs: [changes, backend, security-audit, sast]
     if: >-
       (
         (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
@@ -252,7 +299,7 @@ jobs:
 
   ci-gate:
     name: CI Gate
-    needs: [changes, backend, frontend, security-audit, dependency-review, deploy-backend]
+    needs: [changes, backend, frontend, security-audit, sast, dependency-review, deploy-backend]
     if: always()
     runs-on: ubuntu-latest
 
@@ -265,6 +312,7 @@ jobs:
             "${{ needs.backend.result }}" \
             "${{ needs.frontend.result }}" \
             "${{ needs.security-audit.result }}" \
+            "${{ needs.sast.result }}" \
             "${{ needs.dependency-review.result }}" \
             "${{ needs.deploy-backend.result }}"; do
             if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
@@ -272,4 +320,4 @@ jobs:
               exit 1
             fi
           done
-          echo "CI Gate aprovado (backend=${{ needs.backend.result }}, frontend=${{ needs.frontend.result }}, security=${{ needs.security-audit.result }}, deploy=${{ needs.deploy-backend.result }})."
+          echo "CI Gate aprovado (backend=${{ needs.backend.result }}, frontend=${{ needs.frontend.result }}, security=${{ needs.security-audit.result }}, sast=${{ needs.sast.result }}, deploy=${{ needs.deploy-backend.result }})."
